@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: "Service1"
+  datasource: # Assume Hikari in use
+    mysql:
+      jdbc-url: "jdbc:mysql://localhost:3306/inbox"
+      username: "root"
+    pg:
+      jdbc-url: "jdbc:postgresql://localhost:5432/work-misc"
+
+logging:
+  level:
+    org.springframework.jdbc.core: debug # To show SQLs
+    root: warn
+
+seata:
+  data-source-proxy-mode: XA
+  tx-service-group: default-group
+  service:
+    vgroup-mapping:
+      default-group: default-tc
+    grouplist:
+      default-tc: localhost:8091
