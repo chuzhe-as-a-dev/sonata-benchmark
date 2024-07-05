@@ -14,8 +14,8 @@ public class PgService {
 
     private final JdbcClient jdbcClient;
 
-    public PgService(@Qualifier("pgDataSource") DataSource postgresqlDataSource) {
-        this.jdbcClient = JdbcClient.create(postgresqlDataSource);
+    public PgService(@Qualifier("pgDataSource") DataSource pgDataSource) {
+        this.jdbcClient = JdbcClient.create(pgDataSource);
     }
 
     public Optional<Integer> getValueFor(String key) {
