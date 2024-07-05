@@ -15,6 +15,7 @@ logging:
 
 seata:
   data-source-proxy-mode: XA
+  sonata-dummy-table-size: 1000
   tx-service-group: default-group
   service:
     vgroup-mapping:
