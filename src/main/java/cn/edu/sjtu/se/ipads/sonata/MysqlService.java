@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.services;
+package cn.edu.sjtu.se.ipads.sonata;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;

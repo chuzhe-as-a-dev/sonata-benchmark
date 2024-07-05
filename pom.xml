@@ -9,7 +9,7 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>cn.edu.sjtu.se.ipads</groupId>
-    <artifactId>Services</artifactId>
+    <artifactId>sonata-server</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>Service1</name>
     <description>Service1</description>

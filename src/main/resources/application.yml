@@ -1,17 +1,17 @@
 spring:
   application:
-    name: "Service1"
+    name: "Sonata Server"
   datasource: # Assume Hikari in use
     mysql:
-      jdbc-url: "jdbc:mysql://localhost:3306/inbox"
+      jdbc-url: "jdbc:mysql://localhost:3306/sonata"
       username: "root"
     pg:
-      jdbc-url: "jdbc:postgresql://localhost:5432/work-misc"
+      jdbc-url: "jdbc:postgresql://localhost:5432/sonata"
 
 logging:
   level:
-    org.springframework.jdbc.core: debug # To show SQLs
-    root: warn
+#    org.springframework.jdbc.core: debug # To show SQLs
+    root: info
 
 seata:
   data-source-proxy-mode: XA

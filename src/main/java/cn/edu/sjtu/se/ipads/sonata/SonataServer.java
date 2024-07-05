@@ -1,32 +1,31 @@
-package cn.edu.sjtu.se.ipads.services;
+package cn.edu.sjtu.se.ipads.sonata;
 
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
-import com.alibaba.cloud.seata.web.SeataHandlerInterceptor;
-import io.seata.core.context.RootContext;
 import io.seata.spring.annotation.GlobalTransactional;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestTemplate;
 import org.springframework.web.context.request.WebRequest;
 
 @SpringBootApplication
 @RestController
-public class App {
+public class SonataServer {
 
-    private final Log log = LogFactory.getLog(App.class);
+    private final Log log = LogFactory.getLog(SonataServer.class);
 
     private final MysqlService mysqlService;
     private final PgService pgService;
 
     private final RestClient restClient;
 
-    public App(MysqlService mysqlService, PgService pgService, RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor) {
+    public SonataServer(MysqlService mysqlService, PgService pgService, RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor) {
         this.mysqlService = mysqlService;
         this.pgService = pgService;
         this.restClient = builder
@@ -37,7 +36,7 @@ public class App {
     }
 
     public static void main(String[] args) {
-        SpringApplication.run(App.class, args);
+        SpringApplication.run(SonataServer.class, args);
     }
 
     @GetMapping("/hello")
