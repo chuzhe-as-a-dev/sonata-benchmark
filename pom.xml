@@ -11,8 +11,8 @@
     <groupId>cn.edu.sjtu.se.ipads</groupId>
     <artifactId>sonata-server</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>Service1</name>
-    <description>Service1</description>
+    <name>Sonata Server</name>
+    <description>The Sonata Benchmarking Server</description>
     <properties>
         <java.version>21</java.version>
     </properties>
