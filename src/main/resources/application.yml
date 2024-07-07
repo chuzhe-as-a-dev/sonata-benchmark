@@ -11,6 +11,7 @@ spring:
 logging:
   level:
 #    org.springframework.jdbc.core: debug # To show SQLs
+    io.seata: warn
     root: info
 
 seata:
