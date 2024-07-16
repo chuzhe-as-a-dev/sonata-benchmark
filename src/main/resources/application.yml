@@ -3,10 +3,13 @@ spring:
     name: "Sonata Server"
   datasource: # Assume Hikari in use
     mysql:
-      jdbc-url: "jdbc:mysql://localhost:3306/sonata"
-      username: "root"
+      jdbc-url: "jdbc:mysql://mysql_host:port/sonata"
+      username: ""
+      password: ""
     pg:
-      jdbc-url: "jdbc:postgresql://localhost:5432/sonata"
+      jdbc-url: "jdbc:postgresql://pg_host:port/sonata"
+      username: ""
+      password: ""
 
 logging:
   level:
@@ -17,9 +20,11 @@ logging:
 seata:
   data-source-proxy-mode: XA
   sonata-dummy-table-size: 1000
+  sonata-mysql-dummy-table: sonata_dummy
+  sonata-pg-dummy-table: sonata_dummy
   tx-service-group: default-group
   service:
     vgroup-mapping:
       default-group: default-tc
     grouplist:
-      default-tc: localhost:8091
+      default-tc: tc_host:8091
