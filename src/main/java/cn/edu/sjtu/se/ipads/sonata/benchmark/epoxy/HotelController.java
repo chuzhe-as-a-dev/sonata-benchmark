@@ -30,21 +30,29 @@ import java.util.stream.Stream;
 public class HotelController {
     private final Logger logger = LoggerFactory.getLogger(HotelController.class);
 
-    private final RestClient restClient;
+    private final RestClient aggregateClient;
+    private final RestClient mysqlClient;
+    private final RestClient pgClient;
     private final HotelMysqlService hotelMysqlService;
     private final HotelPgService hotelPgService;
+    private final HotelProperties hotelProperties;
 
     public enum Mode {NO_TXN, SONATA}
 
 
-    public HotelController(HotelMysqlService hotelMysqlService, HotelPgService hotelPgService, RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor) {
+    public HotelController(HotelMysqlService hotelMysqlService, HotelPgService hotelPgService, RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor, HotelProperties hotelProperties) {
+        // Used when being requested as db service provider
         this.hotelMysqlService = hotelMysqlService;
         this.hotelPgService = hotelPgService;
-        this.restClient = builder
-                .clone() // avoid global customization
-                .requestInterceptor(seataRestTemplateInterceptor)
-                .baseUrl("http://localhost:8080")
-                .build();
+
+        // avoid global customization
+        RestClient.Builder builderClone = builder.clone().requestInterceptor(seataRestTemplateInterceptor);
+
+        // Used when being requested as business logic provider
+        this.hotelProperties = hotelProperties;
+        this.aggregateClient = builderClone.baseUrl("http://" + this.hotelProperties.getAggregateServiceHost() + ":8080").build();
+        this.mysqlClient = builderClone.baseUrl("http://" + this.hotelProperties.getMysqlServiceHost() + ":8080").build();
+        this.pgClient = builderClone.baseUrl("http://" + this.hotelProperties.getPgServiceHost() + ":8080").build();
     }
 
     @PostMapping("/init")
@@ -61,7 +69,7 @@ public class HotelController {
             @RequestParam(value = "num_customers", defaultValue = "100") int numCustomers,
             @RequestParam(value = "warmup", defaultValue = "5") int warmupInSec,
             @RequestParam(value = "duration", defaultValue = "5") int durationInSec,
-            @RequestParam(value = "interval", defaultValue = "1000") int intervalInUs,
+            @RequestParam(value = "qps", defaultValue = "100") int qps,
             @RequestParam(value = "thread_pool", defaultValue = "16") int threadPoolSize,
             @RequestParam(value = "search", defaultValue = "80") int percentageSearch,
             @RequestParam(value = "reserve", defaultValue = "20") int percentageReserve,
@@ -94,9 +102,9 @@ public class HotelController {
 
                         switch (mode) {
                             case NO_TXN ->
-                                    restClient.post().uri("/epoxy-hotel/search").body(params).retrieve().toBodilessEntity();
+                                    aggregateClient.post().uri("/epoxy-hotel/search").body(params).retrieve().toBodilessEntity();
                             case SONATA ->
-                                    restClient.post().uri("/epoxy-hotel/search-txn").body(params).retrieve().toBodilessEntity();
+                                    aggregateClient.post().uri("/epoxy-hotel/search-txn").body(params).retrieve().toBodilessEntity();
                         }
                         searchLatenciesInNs.add(System.nanoTime() - t0);
                     } else {
@@ -112,9 +120,9 @@ public class HotelController {
                         boolean ok = false;
                         switch (mode) {
                             case NO_TXN ->
-                                    ok = Boolean.TRUE.equals(restClient.post().uri("/epoxy-hotel/reserve").body(params).retrieve().body(Boolean.class));
+                                    ok = Boolean.TRUE.equals(aggregateClient.post().uri("/epoxy-hotel/reserve").body(params).retrieve().body(Boolean.class));
                             case SONATA ->
-                                    ok = Boolean.TRUE.equals(restClient.post().uri("/epoxy-hotel/reserve-txn").body(params).retrieve().body(Boolean.class));
+                                    ok = Boolean.TRUE.equals(aggregateClient.post().uri("/epoxy-hotel/reserve-txn").body(params).retrieve().body(Boolean.class));
                         }
 
                         if (ok) {
@@ -140,14 +148,14 @@ public class HotelController {
                     threadPool.submit(r);
                 }
 
-                while (System.nanoTime() - t < intervalInUs * 1000) {
+                while (System.nanoTime() - t < 1000000000 / qps) {
                     // Busy-spin
                 }
             }
 
             long elapsedTimeInMs = (System.currentTimeMillis() - startTimeInMs) - warmupInSec * 1000;
 
-            logger.info("[Epoxy Hotel] Duration: {}s, Submit Interval: {}μs (QPS={}), Mode: {} ========", elapsedTimeInMs / 1000, intervalInUs, 1e6 / intervalInUs, mode);
+            logger.info("[Epoxy Hotel] Duration: {}s, Submit QPS: {}, Mode: {} ========", elapsedTimeInMs / 1000, qps, mode);
             List<Long> searchLatenciesInUs = searchLatenciesInNs.stream().map(i -> i / 1000).sorted().collect(Collectors.toList());
             List<Long> reserveLatenciesInUs = reserveLatenciesInNs.stream().map(i -> i / 1000).sorted().collect(Collectors.toList());
             List<Long> aggregate = Stream.concat(searchLatenciesInUs.stream(), reserveLatenciesInUs.stream()).sorted().toList();
@@ -176,21 +184,21 @@ public class HotelController {
         MultiValueMap<String, Integer> params = new LinkedMultiValueMap<>();
         params.add("longitude", longitude);
         params.add("latitude", latitude);
-        ArrayList<Integer> hotelIds = restClient.post().uri("/epoxy-hotel/search-pg").body(params).retrieve().body(new ParameterizedTypeReference<>() {
+        ArrayList<Integer> hotelIds = pgClient.post().uri("/epoxy-hotel/search-pg").body(params).retrieve().body(new ParameterizedTypeReference<>() {
         });
         assert hotelIds != null;
         if (hotelIds.isEmpty()) {
             return new ArrayList<>();
         }
 
-        return restClient.post().uri("/epoxy-hotel/search-mysql").body(hotelIds).retrieve().body(new ParameterizedTypeReference<>() {
+        return mysqlClient.post().uri("/epoxy-hotel/search-mysql").body(hotelIds).retrieve().body(new ParameterizedTypeReference<>() {
         });
     }
 
     @PostMapping("reserve")
     public boolean makeReservation(int reservationId, int hotelId, int customerId) {
         try {
-            boolean available = Boolean.TRUE.equals(restClient.post().uri("/epoxy-hotel/reserve-mysql").body(hotelId).retrieve().body(Boolean.class));
+            boolean available = Boolean.TRUE.equals(mysqlClient.post().uri("/epoxy-hotel/reserve-mysql").body(hotelId).retrieve().body(Boolean.class));
             if (!available) {
                 return false;
             }
@@ -206,7 +214,7 @@ public class HotelController {
         params.add("reservationId", reservationId);
         params.add("hotelId", hotelId);
         params.add("customerId", customerId);
-        restClient.post().uri("/epoxy-hotel/reserve-pg").body(params).retrieve().toBodilessEntity();
+        pgClient.post().uri("/epoxy-hotel/reserve-pg").body(params).retrieve().toBodilessEntity();
         return true;
     }
 

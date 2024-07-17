@@ -11,6 +11,13 @@ spring:
       username: ""
       password: ""
 
+sonata:
+  epoxy:
+    hotel:
+      aggregateServiceHost:
+      mysqlServiceHost:
+      pgServiceHost:
+
 logging:
   level:
 #    org.springframework.jdbc.core: debug # To show SQLs
