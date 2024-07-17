@@ -172,7 +172,7 @@ public class HotelController {
 
     @PostMapping("search-txn")
     @GlobalTransactional(timeoutMills = 1000)
-    public Iterable<Integer> searchHotelTxn(int longitude, int latitude) throws SQLException {
+    public Iterable<Integer> searchHotelTxn(int longitude, int latitude) {
         return searchHotel(longitude, latitude);
     }
 
