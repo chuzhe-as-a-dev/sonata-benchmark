@@ -67,8 +67,8 @@ public class HotelController {
     public String run(
             @RequestParam(value = "num_hotels", defaultValue = "100") int numHotels,
             @RequestParam(value = "num_customers", defaultValue = "100") int numCustomers,
-            @RequestParam(value = "warmup", defaultValue = "5") int warmupInSec,
-            @RequestParam(value = "duration", defaultValue = "5") int durationInSec,
+            @RequestParam(value = "warmup", defaultValue = "5") long warmupInSec,
+            @RequestParam(value = "duration", defaultValue = "5") long durationInSec,
             @RequestParam(value = "qps", defaultValue = "100") int qps,
             @RequestParam(value = "thread_pool", defaultValue = "16") int threadPoolSize,
             @RequestParam(value = "search", defaultValue = "80") int percentageSearch,
