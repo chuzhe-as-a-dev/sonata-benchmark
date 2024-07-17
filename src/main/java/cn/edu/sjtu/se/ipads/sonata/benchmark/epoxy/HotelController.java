@@ -64,7 +64,7 @@ public class HotelController {
     }
 
     @PostMapping("/run")
-    public void run(
+    public String run(
             @RequestParam(value = "num_hotels", defaultValue = "100") int numHotels,
             @RequestParam(value = "num_customers", defaultValue = "100") int numCustomers,
             @RequestParam(value = "warmup", defaultValue = "5") int warmupInSec,
@@ -84,6 +84,7 @@ public class HotelController {
         long startTimeInMs = System.currentTimeMillis();
         long endTimeInMs = startTimeInMs + (durationInSec + warmupInSec) * 1000;
 
+        String summary = "";
         AtomicBoolean stop = new AtomicBoolean(false);
 
         try (ExecutorService threadPool = Executors.newFixedThreadPool(threadPoolSize)) {
@@ -155,16 +156,18 @@ public class HotelController {
 
             long elapsedTimeInMs = (System.currentTimeMillis() - startTimeInMs) - warmupInSec * 1000;
 
-            logger.info("[Epoxy Hotel] Duration: {}s, Submit QPS: {}, Mode: {} ========", elapsedTimeInMs / 1000, qps, mode);
+            summary += String.format("[Epoxy Hotel] Duration: %ds, Submit QPS: %d, Mode: %s ========\n", elapsedTimeInMs / 1000, qps, mode);
             List<Long> searchLatenciesInUs = searchLatenciesInNs.stream().map(i -> i / 1000).sorted().collect(Collectors.toList());
             List<Long> reserveLatenciesInUs = reserveLatenciesInNs.stream().map(i -> i / 1000).sorted().collect(Collectors.toList());
             List<Long> aggregate = Stream.concat(searchLatenciesInUs.stream(), reserveLatenciesInUs.stream()).sorted().toList();
-            statistics(searchLatenciesInUs, elapsedTimeInMs, "Search");
-            statistics(reserveLatenciesInUs, elapsedTimeInMs, "Reserve");
-            statistics(aggregate, elapsedTimeInMs, "Overall");
+            summary += statistics(searchLatenciesInUs, elapsedTimeInMs, "Search");
+            summary += statistics(reserveLatenciesInUs, elapsedTimeInMs, "Reserve");
+            summary += statistics(aggregate, elapsedTimeInMs, "Overall");
         } finally {
-            logger.info("[Epoxy Hotel] All queries finished in {}s (including {}s warmup)", (System.currentTimeMillis() - startTimeInMs) / 1000, warmupInSec);
+            summary += String.format("[Epoxy Hotel] All queries finished in %ds (including %ds warmup)\n", (System.currentTimeMillis() - startTimeInMs) / 1000, warmupInSec);
         }
+
+        return summary;
     }
 
     @PostMapping("search-txn")
@@ -238,7 +241,7 @@ public class HotelController {
         return hotelMysqlService.makeReservationMysql(hotelId);
     }
 
-    private void statistics(List<Long> latenciesInUs, long elapsedTimeInMs, String op) {
+    private String statistics(List<Long> latenciesInUs, long elapsedTimeInMs, String op) {
         int numOp = latenciesInUs.size();
         if (numOp > 0) {
             long average = latenciesInUs.stream().mapToLong(i -> i).sum() / numOp;
@@ -246,9 +249,9 @@ public class HotelController {
             long p50 = latenciesInUs.get(numOp / 2);
             long p99 = latenciesInUs.get((numOp * 99) / 100);
             long max = latenciesInUs.getLast();
-            logger.info("[{}] Total Ops: {}, QPS: {}, Average: {}μs, p50: {}μs, p99: {}μs, max: {}μs", op, numOp, String.format("%.01f", throughput), average, p50, p99, max);
+            return String.format("[%s] Total Ops: %d, QPS: %.01f, Average: %dμs, p50: %dμs, p99: %dμs, max: %dμs\n", op, numOp, throughput, average, p50, p99, max);
         } else {
-            logger.info("[{}] No op done", op);
+            return String.format("[%s] No op done\n", op);
         }
     }
 }
