@@ -17,6 +17,10 @@ sonata:
       aggregateServiceHost:
       mysqlServiceHost:
       pgServiceHost:
+  micro:
+    aggregateServiceHost:
+    mysqlServiceHost:
+    pgServiceHost:
 
 logging:
   level:
