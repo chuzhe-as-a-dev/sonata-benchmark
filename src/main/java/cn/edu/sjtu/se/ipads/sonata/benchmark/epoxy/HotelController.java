@@ -37,7 +37,7 @@ public class HotelController {
     private final HotelPgService hotelPgService;
     private final HotelProperties hotelProperties;
 
-    public enum Mode {NO_TXN, SONATA}
+    public enum Mode {NO_TXN, TXN}
 
 
     public HotelController(HotelMysqlService hotelMysqlService, HotelPgService hotelPgService, RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor, HotelProperties hotelProperties) {
@@ -104,7 +104,7 @@ public class HotelController {
                         switch (mode) {
                             case NO_TXN ->
                                     aggregateClient.post().uri("/epoxy-hotel/search").body(params).retrieve().toBodilessEntity();
-                            case SONATA ->
+                            case TXN ->
                                     aggregateClient.post().uri("/epoxy-hotel/search-txn").body(params).retrieve().toBodilessEntity();
                         }
                         searchLatenciesInNs.add(System.nanoTime() - t0);
@@ -122,7 +122,7 @@ public class HotelController {
                         switch (mode) {
                             case NO_TXN ->
                                     ok = Boolean.TRUE.equals(aggregateClient.post().uri("/epoxy-hotel/reserve").body(params).retrieve().body(Boolean.class));
-                            case SONATA ->
+                            case TXN ->
                                     ok = Boolean.TRUE.equals(aggregateClient.post().uri("/epoxy-hotel/reserve-txn").body(params).retrieve().body(Boolean.class));
                         }
 
