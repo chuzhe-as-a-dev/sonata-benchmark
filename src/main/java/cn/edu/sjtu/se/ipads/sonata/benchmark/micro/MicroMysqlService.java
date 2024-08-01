@@ -25,9 +25,15 @@ public class MicroMysqlService {
     private final RestClient restClient;
 
 
-    public MicroMysqlService(@Qualifier("mysqlDataSource") DataSource mysqlDataSource, RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor, MicroProperties microProperties) {
+    public MicroMysqlService(@Qualifier("mysqlDataSource") DataSource mysqlDataSource,
+                             RestClient.Builder builder,
+                             SeataRestTemplateInterceptor seataRestTemplateInterceptor,
+                             MicroProperties microProperties) {
         this.jdbcClient = JdbcClient.create(mysqlDataSource);
-        this.restClient = builder.clone().requestInterceptor(seataRestTemplateInterceptor).baseUrl("http://" + microProperties.getMysqlServiceHost() + ":8080").build();
+        this.restClient = builder.clone()
+                .requestInterceptor(seataRestTemplateInterceptor)
+                .baseUrl("http://" + microProperties.getMysqlServiceHost() + ":8080")
+                .build();
     }
 
     public void init(int tableSize) {
@@ -56,7 +62,10 @@ public class MicroMysqlService {
     public boolean doRw(int readReqs, int readsPerReq, int writeReqs, int writesPerReq, int tableSize) {
         for (int i = 0; i < readReqs; i++) {
             try {
-                boolean ok = Boolean.TRUE.equals(restClient.get().uri("/micro/mysql/do-read?readNum={rn}&tableSize={ts}", readsPerReq, tableSize).retrieve().body(Boolean.class));
+                boolean ok = Boolean.TRUE.equals(restClient.get()
+                        .uri("/micro/mysql/do-read?readNum={rn}&tableSize={ts}", readsPerReq, tableSize)
+                        .retrieve()
+                        .body(Boolean.class));
                 if (!ok) {
                     return false;
                 }
@@ -71,7 +80,11 @@ public class MicroMysqlService {
                 MultiValueMap<String, Integer> params = new LinkedMultiValueMap<>();
                 params.add("writeNum", writesPerReq);
                 params.add("tableSize", tableSize);
-                boolean ok = Boolean.TRUE.equals(restClient.post().uri("/micro/mysql/do-write").body(params).retrieve().body(Boolean.class));
+                boolean ok = Boolean.TRUE.equals(restClient.post()
+                        .uri("/micro/mysql/do-write")
+                        .body(params)
+                        .retrieve()
+                        .body(Boolean.class));
                 if (!ok) {
                     return false;
                 }

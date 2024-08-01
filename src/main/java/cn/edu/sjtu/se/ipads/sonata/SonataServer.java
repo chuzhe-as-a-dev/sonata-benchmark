@@ -25,7 +25,10 @@ public class SonataServer {
 
     private final RestClient restClient;
 
-    public SonataServer(MysqlService mysqlService, PgService pgService, RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor) {
+    public SonataServer(MysqlService mysqlService,
+                        PgService pgService,
+                        RestClient.Builder builder,
+                        SeataRestTemplateInterceptor seataRestTemplateInterceptor) {
         this.mysqlService = mysqlService;
         this.pgService = pgService;
         this.restClient = builder

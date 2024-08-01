@@ -15,7 +15,14 @@ public class Utils {
             long p50 = sortedInUs.get(numOp / 2);
             long p99 = sortedInUs.get((numOp * 99) / 100);
             long max = sortedInUs.getLast();
-            return String.format("[%s] Total Ops: %d, QPS: %.01f, Average: %dμs, p50: %dμs, p99: %dμs, max: %dμs\n", label, numOp, throughput, average, p50, p99, max);
+            return String.format("[%s] Total Ops: %d, QPS: %.01f, Average: %dμs, p50: %dμs, p99: %dμs, max: %dμs\n",
+                    label,
+                    numOp,
+                    throughput,
+                    average,
+                    p50,
+                    p99,
+                    max);
         } else {
             return String.format("[%s] No op done\n", label);
         }

@@ -40,7 +40,9 @@ public class HotelController {
     public enum Mode {NO_TXN, TXN}
 
 
-    public HotelController(HotelMysqlService hotelMysqlService, HotelPgService hotelPgService, RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor, HotelProperties hotelProperties) {
+    public HotelController(HotelMysqlService hotelMysqlService, HotelPgService hotelPgService,
+                           RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor,
+                           HotelProperties hotelProperties) {
         // Used when being requested as db service provider
         this.hotelMysqlService = hotelMysqlService;
         this.hotelPgService = hotelPgService;
@@ -50,8 +52,10 @@ public class HotelController {
 
         // Used when being requested as business logic provider
         this.hotelProperties = hotelProperties;
-        this.aggregateClient = builderClone.baseUrl("http://" + this.hotelProperties.getAggregateServiceHost() + ":8080").build();
-        this.mysqlClient = builderClone.baseUrl("http://" + this.hotelProperties.getMysqlServiceHost() + ":8080").build();
+        this.aggregateClient = builderClone.baseUrl("http://" + this.hotelProperties.getAggregateServiceHost() + ":8080")
+                .build();
+        this.mysqlClient = builderClone.baseUrl("http://" + this.hotelProperties.getMysqlServiceHost() + ":8080")
+                .build();
         this.pgClient = builderClone.baseUrl("http://" + this.hotelProperties.getPgServiceHost() + ":8080").build();
     }
 
@@ -102,10 +106,16 @@ public class HotelController {
                         params.add("latitude", latitude);
 
                         switch (mode) {
-                            case NO_TXN ->
-                                    aggregateClient.post().uri("/epoxy-hotel/search").body(params).retrieve().toBodilessEntity();
-                            case TXN ->
-                                    aggregateClient.post().uri("/epoxy-hotel/search-txn").body(params).retrieve().toBodilessEntity();
+                            case NO_TXN -> aggregateClient.post()
+                                    .uri("/epoxy-hotel/search")
+                                    .body(params)
+                                    .retrieve()
+                                    .toBodilessEntity();
+                            case TXN -> aggregateClient.post()
+                                    .uri("/epoxy-hotel/search-txn")
+                                    .body(params)
+                                    .retrieve()
+                                    .toBodilessEntity();
                         }
                         searchLatenciesInNs.add(System.nanoTime() - t0);
                     } else {
@@ -120,10 +130,16 @@ public class HotelController {
 
                         boolean ok = false;
                         switch (mode) {
-                            case NO_TXN ->
-                                    ok = Boolean.TRUE.equals(aggregateClient.post().uri("/epoxy-hotel/reserve").body(params).retrieve().body(Boolean.class));
-                            case TXN ->
-                                    ok = Boolean.TRUE.equals(aggregateClient.post().uri("/epoxy-hotel/reserve-txn").body(params).retrieve().body(Boolean.class));
+                            case NO_TXN -> ok = Boolean.TRUE.equals(aggregateClient.post()
+                                    .uri("/epoxy-hotel/reserve")
+                                    .body(params)
+                                    .retrieve()
+                                    .body(Boolean.class));
+                            case TXN -> ok = Boolean.TRUE.equals(aggregateClient.post()
+                                    .uri("/epoxy-hotel/reserve-txn")
+                                    .body(params)
+                                    .retrieve()
+                                    .body(Boolean.class));
                         }
 
                         if (ok) {
@@ -156,15 +172,28 @@ public class HotelController {
 
             long elapsedTimeInMs = (System.currentTimeMillis() - startTimeInMs) - warmupInSec * 1000;
 
-            summary += String.format("[Epoxy Hotel] Duration: %ds, Submit QPS: %d, Mode: %s ========\n", elapsedTimeInMs / 1000, qps, mode);
-            List<Long> searchLatenciesInUs = searchLatenciesInNs.stream().map(i -> i / 1000).sorted().collect(Collectors.toList());
-            List<Long> reserveLatenciesInUs = reserveLatenciesInNs.stream().map(i -> i / 1000).sorted().collect(Collectors.toList());
-            List<Long> aggregate = Stream.concat(searchLatenciesInUs.stream(), reserveLatenciesInUs.stream()).sorted().toList();
+            summary += String.format("[Epoxy Hotel] Duration: %ds, Submit QPS: %d, Mode: %s ========\n",
+                    elapsedTimeInMs / 1000,
+                    qps,
+                    mode);
+            List<Long> searchLatenciesInUs = searchLatenciesInNs.stream()
+                    .map(i -> i / 1000)
+                    .sorted()
+                    .collect(Collectors.toList());
+            List<Long> reserveLatenciesInUs = reserveLatenciesInNs.stream()
+                    .map(i -> i / 1000)
+                    .sorted()
+                    .collect(Collectors.toList());
+            List<Long> aggregate = Stream.concat(searchLatenciesInUs.stream(), reserveLatenciesInUs.stream())
+                    .sorted()
+                    .toList();
             summary += statistics(searchLatenciesInUs, elapsedTimeInMs, "Search");
             summary += statistics(reserveLatenciesInUs, elapsedTimeInMs, "Reserve");
             summary += statistics(aggregate, elapsedTimeInMs, "Overall");
         } finally {
-            summary += String.format("[Epoxy Hotel] All queries finished in %ds (including %ds warmup)\n", (System.currentTimeMillis() - startTimeInMs) / 1000, warmupInSec);
+            summary += String.format("[Epoxy Hotel] All queries finished in %ds (including %ds warmup)\n",
+                    (System.currentTimeMillis() - startTimeInMs) / 1000,
+                    warmupInSec);
         }
 
         return summary;
@@ -187,21 +216,33 @@ public class HotelController {
         MultiValueMap<String, Integer> params = new LinkedMultiValueMap<>();
         params.add("longitude", longitude);
         params.add("latitude", latitude);
-        ArrayList<Integer> hotelIds = pgClient.post().uri("/epoxy-hotel/search-pg").body(params).retrieve().body(new ParameterizedTypeReference<>() {
-        });
+        ArrayList<Integer> hotelIds = pgClient.post()
+                .uri("/epoxy-hotel/search-pg")
+                .body(params)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() {
+                });
         assert hotelIds != null;
         if (hotelIds.isEmpty()) {
             return new ArrayList<>();
         }
 
-        return mysqlClient.post().uri("/epoxy-hotel/search-mysql").body(hotelIds).retrieve().body(new ParameterizedTypeReference<>() {
-        });
+        return mysqlClient.post()
+                .uri("/epoxy-hotel/search-mysql")
+                .body(hotelIds)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() {
+                });
     }
 
     @PostMapping("reserve")
     public boolean makeReservation(int reservationId, int hotelId, int customerId) {
         try {
-            boolean available = Boolean.TRUE.equals(mysqlClient.post().uri("/epoxy-hotel/reserve-mysql").body(hotelId).retrieve().body(Boolean.class));
+            boolean available = Boolean.TRUE.equals(mysqlClient.post()
+                    .uri("/epoxy-hotel/reserve-mysql")
+                    .body(hotelId)
+                    .retrieve()
+                    .body(Boolean.class));
             if (!available) {
                 return false;
             }
@@ -249,7 +290,14 @@ public class HotelController {
             long p50 = latenciesInUs.get(numOp / 2);
             long p99 = latenciesInUs.get((numOp * 99) / 100);
             long max = latenciesInUs.getLast();
-            return String.format("[%s] Total Ops: %d, QPS: %.01f, Average: %dμs, p50: %dμs, p99: %dμs, max: %dμs\n", op, numOp, throughput, average, p50, p99, max);
+            return String.format("[%s] Total Ops: %d, QPS: %.01f, Average: %dμs, p50: %dμs, p99: %dμs, max: %dμs\n",
+                    op,
+                    numOp,
+                    throughput,
+                    average,
+                    p50,
+                    p99,
+                    max);
         } else {
             return String.format("[%s] No op done\n", op);
         }

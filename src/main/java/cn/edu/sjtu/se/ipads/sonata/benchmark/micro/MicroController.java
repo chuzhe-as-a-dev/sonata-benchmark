@@ -37,7 +37,9 @@ public class MicroController {
 
     public enum Mode {NO_TXN, TXN}
 
-    public MicroController(MicroMysqlService microMysqlService, MicroPgService microPgService, RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor, MicroProperties microProperties) {
+    public MicroController(MicroMysqlService microMysqlService, MicroPgService microPgService,
+                           RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor,
+                           MicroProperties microProperties) {
         // Used when being requested as db service provider
         this.microMysqlService = microMysqlService;
         this.microPgService = microPgService;
@@ -46,7 +48,8 @@ public class MicroController {
         RestClient.Builder builderClone = builder.clone().requestInterceptor(seataRestTemplateInterceptor);
 
         // Used when being requested as business logic provider
-        this.aggregateClient = builderClone.baseUrl("http://" + microProperties.getAggregateServiceHost() + ":8080").build();
+        this.aggregateClient = builderClone.baseUrl("http://" + microProperties.getAggregateServiceHost() + ":8080")
+                .build();
         this.pgClient = builderClone.baseUrl("http://" + microProperties.getPgServiceHost() + ":8080").build();
     }
 
@@ -58,7 +61,16 @@ public class MicroController {
     }
 
     @PostMapping("/mysql-only")
-    public String runMysql(@RequestParam(defaultValue = "100") int tableSize, @RequestParam(defaultValue = "2") Duration warmUp, @RequestParam(defaultValue = "4") Duration duration, @RequestParam(defaultValue = "2") Duration coolDown, @RequestParam(defaultValue = "16") int concurrency, @RequestParam(defaultValue = "1") int readReqs, @RequestParam(defaultValue = "1") int readsPerReq, @RequestParam(defaultValue = "1") int writeReqs, @RequestParam(defaultValue = "1") int writesPerReq, @RequestParam(defaultValue = "NO_TXN") Mode mode) throws SQLException {
+    public String runMysql(@RequestParam(defaultValue = "100") int tableSize,
+                           @RequestParam(defaultValue = "2") Duration warmUp,
+                           @RequestParam(defaultValue = "4") Duration duration,
+                           @RequestParam(defaultValue = "2") Duration coolDown,
+                           @RequestParam(defaultValue = "16") int concurrency,
+                           @RequestParam(defaultValue = "1") int readReqs,
+                           @RequestParam(defaultValue = "1") int readsPerReq,
+                           @RequestParam(defaultValue = "1") int writeReqs,
+                           @RequestParam(defaultValue = "1") int writesPerReq,
+                           @RequestParam(defaultValue = "NO_TXN") Mode mode) throws SQLException {
         init(tableSize);
 
         Collection<Long> successLatenciesInNs = new ConcurrentLinkedQueue<>();
@@ -88,17 +100,24 @@ public class MicroController {
                     long t0 = System.nanoTime();
 
                     switch (mode) {
-                        case NO_TXN ->
-                                ok = Boolean.TRUE.equals(aggregateClient.post().uri("/micro/mysql/do-rw").body(params).retrieve().body(Boolean.class));
-                        case TXN ->
-                                ok = Boolean.TRUE.equals(aggregateClient.post().uri("/micro/mysql/do-rw-txn").body(params).retrieve().body(Boolean.class));
+                        case NO_TXN -> ok = Boolean.TRUE.equals(aggregateClient.post()
+                                .uri("/micro/mysql/do-rw")
+                                .body(params)
+                                .retrieve()
+                                .body(Boolean.class));
+                        case TXN -> ok = Boolean.TRUE.equals(aggregateClient.post()
+                                .uri("/micro/mysql/do-rw-txn")
+                                .body(params)
+                                .retrieve()
+                                .body(Boolean.class));
                         default -> throw new IllegalStateException("Unexpected value: " + mode);
                     }
 
                     long latency = System.nanoTime() - t0;
 
                     // Record only in measuring period.
-                    if (nowInMs - startTimeInMs > warmUp.toMillis() & nowInMs - startTimeInMs < warmUp.plus(duration).toMillis()) {
+                    if (nowInMs - startTimeInMs > warmUp.toMillis() & nowInMs - startTimeInMs < warmUp.plus(duration)
+                            .toMillis()) {
                         if (ok) {
                             successLatenciesInNs.add(latency);
                         } else {
@@ -120,9 +139,18 @@ public class MicroController {
                 threadPool.submit(worker);
             }
         } finally {
-            summary += String.format("[Micro] All queries finished in %.01fs (including %.01fs warm-up and %.01fs cool-down)\n", (System.currentTimeMillis() - startTimeInMs) / 1000.0, warmUp.toMillis() / 1000.0, coolDown.toMillis() / 1000.0);
-            summary += String.format("[Micro] Duration: %.01fs, Concurrency: %d, Mode: %s ========\n", duration.toMillis() / 1000.0, concurrency, mode);
-            List<Long> aggregateInNs = Stream.concat(successLatenciesInNs.stream(), failureLatenciesInNs.stream()).sorted().toList();
+            summary += String.format(
+                    "[Micro] All queries finished in %.01fs (including %.01fs warm-up and %.01fs cool-down)\n",
+                    (System.currentTimeMillis() - startTimeInMs) / 1000.0,
+                    warmUp.toMillis() / 1000.0,
+                    coolDown.toMillis() / 1000.0);
+            summary += String.format("[Micro] Duration: %.01fs, Concurrency: %d, Mode: %s ========\n",
+                    duration.toMillis() / 1000.0,
+                    concurrency,
+                    mode);
+            List<Long> aggregateInNs = Stream.concat(successLatenciesInNs.stream(), failureLatenciesInNs.stream())
+                    .sorted()
+                    .toList();
             summary += statistics(successLatenciesInNs, duration, "Success");
             summary += statistics(failureLatenciesInNs, duration, "Failure");
             summary += statistics(aggregateInNs, duration, "Overall");
@@ -136,7 +164,8 @@ public class MicroController {
     }
 
     @PostMapping("/mysql/do-rw-txn")
-    public boolean mysqlRwTxn(int readReqs, int readsPerReq, int writeReqs, int writesPerReq, int tableSize) throws Throwable {
+    public boolean mysqlRwTxn(int readReqs, int readsPerReq, int writeReqs, int writesPerReq,
+                              int tableSize) throws Throwable {
         try {
             microMysqlService.doRwTxn(readReqs, readsPerReq, writeReqs, writesPerReq, tableSize);
         } catch (GracefulTransactionFailure e) {
