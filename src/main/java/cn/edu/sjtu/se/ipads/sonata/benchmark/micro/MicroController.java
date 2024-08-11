@@ -73,7 +73,7 @@ public class MicroController {
                                            @RequestParam(defaultValue = "1") int branchesPerTxn,
                                            @RequestParam(defaultValue = "1") int readsPerBranch,
                                            @RequestParam(defaultValue = "1") int writesPerBranch,
-                                           @RequestParam(defaultValue = "NO_TXN") Mode mode) throws SQLException {
+                                           @RequestParam(defaultValue = "NO_TXN") Mode mode) {
         if (pgPercentage < 0 || pgPercentage > 100) {
             return ResponseEntity.badRequest().body("pgPercentage should be within [0, 100].");
         }
