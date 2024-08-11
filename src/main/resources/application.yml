@@ -6,10 +6,15 @@ spring:
       jdbc-url: "jdbc:mysql://mysql_host:port/sonata"
       username: ""
       password: ""
+      data-source-properties:
+        rewriteBatchedStatements: true
     pg:
       jdbc-url: "jdbc:postgresql://pg_host:port/sonata"
       username: ""
       password: ""
+      data-source-properties:
+        reWriteBatchedInserts: true
+
 
 sonata:
   epoxy:
