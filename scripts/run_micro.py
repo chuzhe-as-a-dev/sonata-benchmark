@@ -9,13 +9,15 @@ def send_post_request(url, data):
 
 
 # Example usage
-url = "http://localhost:8080/micro/benchmark/mysql-only"
+url = "http://localhost:8080/micro/benchmark"
 data = {
     "mode": "TXN",
     "warmUp": "pt0s",
     "duration": "pt3s",
     "coolDown": "pt0s",
     "concurrency": "1",
+    "pgPercentage": "100",
+    "tableSize": "1000000",
     "branchesPerTxn": "10",
     "readsPerBranch": "1",
     "writesPerBranch": "1",
