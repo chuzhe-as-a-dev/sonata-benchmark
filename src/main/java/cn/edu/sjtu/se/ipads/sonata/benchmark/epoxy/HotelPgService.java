@@ -21,6 +21,7 @@ public class HotelPgService {
     }
 
     public void init(int numHotels) throws SQLException {
+        pgClient.sql("create schema if not exists epoxy_hotel").update();
         pgClient.sql("drop table if exists epoxy_hotel.hotels").update();
         pgClient.sql("""
                 create table epoxy_hotel.hotels (

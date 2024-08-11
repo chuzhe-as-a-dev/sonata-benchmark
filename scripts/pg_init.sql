@@ -17,5 +17,4 @@ create table if not exists public.test
     v  integer        not null
 );
 
-create schema if not exists epoxy_hotel;
 create extension if not exists pg_sphere;
