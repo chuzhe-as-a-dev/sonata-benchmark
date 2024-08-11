@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,19 +36,21 @@ public class MicroController {
     private final Logger logger = LoggerFactory.getLogger(MicroController.class);
 
     private final RestClient aggregateClient;
-    private final MicroMysqlService microMysqlService;
-    private final MicroPgService microPgService;
+    private final MicroWorkService workService;
+    private final MicroMysqlService mysqlService;
+    private final MicroPgService pgService;
 
     public enum Mode {NO_TXN, TXN}
 
-    public MicroController(MicroMysqlService microMysqlService,
-                           MicroPgService microPgService,
+    public MicroController(MicroMysqlService mysqlService,
+                           MicroPgService pgService,
                            RestClient.Builder builder,
                            SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                           MicroProperties microProperties) {
+                           MicroProperties microProperties, MicroWorkService workService) {
         // Used when being requested as db service provider
-        this.microMysqlService = microMysqlService;
-        this.microPgService = microPgService;
+        this.workService = workService;
+        this.mysqlService = mysqlService;
+        this.pgService = pgService;
 
         // avoid global customization
         RestClient.Builder builderClone = builder.clone().requestInterceptor(seataRestTemplateInterceptor);
@@ -60,16 +63,21 @@ public class MicroController {
     /**
      * The entry point for MySQL-only microbenchmark.
      */
-    @PostMapping("/benchmark/mysql-only")
+    @PostMapping("/benchmark")
     public ResponseEntity<String> runMysql(@RequestParam(defaultValue = "100") int tableSize,
                                            @RequestParam(defaultValue = "2") Duration warmUp,
                                            @RequestParam(defaultValue = "4") Duration duration,
                                            @RequestParam(defaultValue = "2") Duration coolDown,
                                            @RequestParam(defaultValue = "16") int concurrency,
+                                           @RequestParam(defaultValue = "50") int pgPercentage,
                                            @RequestParam(defaultValue = "1") int branchesPerTxn,
                                            @RequestParam(defaultValue = "1") int readsPerBranch,
                                            @RequestParam(defaultValue = "1") int writesPerBranch,
                                            @RequestParam(defaultValue = "NO_TXN") Mode mode) throws SQLException {
+        if (pgPercentage < 0 || pgPercentage > 100) {
+            return ResponseEntity.badRequest().body("pgPercentage should be within [0, 100].");
+        }
+
         init(tableSize);
 
         Collection<Long> successLatenciesInNs = new ConcurrentLinkedQueue<>();
@@ -87,6 +95,7 @@ public class MicroController {
             long nowInMs = System.currentTimeMillis();
             while (nowInMs < endTimeInMs && !stop.get()) {
                 MultiValueMap<String, Integer> params = new LinkedMultiValueMap<>();
+                params.add("pgPercentage", pgPercentage);
                 params.add("branches", branchesPerTxn);
                 params.add("readsPerBranch", readsPerBranch);
                 params.add("writesPerBranch", writesPerBranch);
@@ -98,12 +107,12 @@ public class MicroController {
                 try {
                     switch (mode) {
                         case NO_TXN -> ok = Boolean.TRUE.equals(aggregateClient.post()
-                                .uri("/micro/unit-of-work/mysql-only")
+                                .uri("/micro/unit-of-work")
                                 .body(params)
                                 .retrieve()
                                 .body(Boolean.class));
                         case TXN -> ok = Boolean.TRUE.equals(aggregateClient.post()
-                                .uri("/micro/unit-of-work/mysql-only-txn")
+                                .uri("/micro/unit-of-work-txn")
                                 .body(params)
                                 .retrieve()
                                 .body(Boolean.class));
@@ -163,10 +172,14 @@ public class MicroController {
     /**
      * Entry point of a MySQL-only global transaction.
      */
-    @PostMapping("/unit-of-work/mysql-only-txn")
-    public boolean mysqlOnlyTxn(int branches, int readsPerBranch, int writesPerBranch, int tableSize) throws Throwable {
+    @PostMapping("/unit-of-work-txn")
+    public boolean mysqlOnlyTxn(int pgPercentage,
+                                int branches,
+                                int readsPerBranch,
+                                int writesPerBranch,
+                                int tableSize) throws Throwable {
         try {
-            microMysqlService.doWorkTxn(branches, readsPerBranch, writesPerBranch, tableSize);
+            workService.doWorkTxn(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
         } catch (GlobalTransactionAbort e) {
             return false;
         } catch (UndeclaredThrowableException e) {
@@ -180,15 +193,15 @@ public class MicroController {
         return true;
     }
 
-    @PostMapping("/unit-of-work/mysql-only")
-    public boolean mysqlOnly(int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
-        return microMysqlService.doWork(branches, readsPerBranch, writesPerBranch, tableSize);
+    @PostMapping("/unit-of-work")
+    public boolean mysqlOnly(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
+        return workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
     }
 
     @PostMapping("/branch/mysql")
     public boolean mysqlBranch(int readsPerBranch, int writesPerBranch, int tableSize) {
         try {
-            microMysqlService.doBranch(readsPerBranch, writesPerBranch, tableSize);
+            mysqlService.doBranch(readsPerBranch, writesPerBranch, tableSize);
         } catch (PessimisticLockingFailureException e) {
             // Likely intra-branch deadlock
             return false;
@@ -199,10 +212,27 @@ public class MicroController {
         return true;
     }
 
-    private void init(int tableSize) throws SQLException {
+    @PostMapping("/branch/pg")
+    public boolean pgBranch(int readsPerBranch, int writesPerBranch, int tableSize) {
+        try {
+            pgService.doBranch(readsPerBranch, writesPerBranch, tableSize);
+        } catch (PessimisticLockingFailureException e) {
+            // Likely intra-branch deadlock
+            return false;
+        } catch (CannotCreateTransactionException e) {
+            // Likely timeout caused by inter-branch deadlock
+            return false;
+        } catch (TransactionSystemException e) {
+            // Likely caused by commit (which is branch prepare indeed) failure
+            return false;
+        }
+        return true;
+    }
+
+    private void init(int tableSize) {
         long loadStart = System.currentTimeMillis();
-        microMysqlService.init(tableSize);
-        microPgService.init(tableSize);
+        mysqlService.init(tableSize);
+        pgService.init(tableSize);
         logger.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
     }
 }
