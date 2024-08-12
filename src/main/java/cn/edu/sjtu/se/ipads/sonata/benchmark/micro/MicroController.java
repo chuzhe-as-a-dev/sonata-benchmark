@@ -36,6 +36,8 @@ public class MicroController {
     private final Logger logger = LoggerFactory.getLogger(MicroController.class);
 
     private final RestClient aggregateClient;
+    private final RestClient mysqlClient;
+    private final RestClient pgClient;
     private final MicroWorkService workService;
     private final MicroMysqlService mysqlService;
     private final MicroPgService pgService;
@@ -57,6 +59,10 @@ public class MicroController {
 
         // Used when being requested as business logic provider
         this.aggregateClient = builderClone.baseUrl("http://" + microProperties.getAggregateServiceHost() + ":8080")
+                .build();
+        this.mysqlClient = builderClone.baseUrl("http://" + microProperties.getMysqlServiceHost() + ":8080")
+                .build();
+        this.pgClient = builderClone.baseUrl("http://" + microProperties.getPgServiceHost() + ":8080")
                 .build();
     }
 
@@ -231,8 +237,22 @@ public class MicroController {
 
     private void init(int tableSize) {
         long loadStart = System.currentTimeMillis();
-        mysqlService.init(tableSize);
-        pgService.init(tableSize);
+
+        MultiValueMap<String, Integer> params = new LinkedMultiValueMap<>();
+        params.add("tableSize", tableSize);
+        mysqlClient.post().uri("/micro/init/mysql").body(params).retrieve().toBodilessEntity();
+        pgClient.post().uri("/micro/init/pg").body(params).retrieve().toBodilessEntity();
+
         logger.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
+    }
+
+    @PostMapping("/init/mysql")
+    private void mysqlInit(int tableSize) {
+        mysqlService.init(tableSize);
+    }
+
+    @PostMapping("/init/pg")
+    private void pgInit(int tableSize) {
+        pgService.init(tableSize);
     }
 }
