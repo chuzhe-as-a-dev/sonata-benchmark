@@ -1,8 +1,4 @@
-select 'create database sonata'
-where not exists (select * from pg_database where datname = 'sonata');
-\gexec
-
-\c sonata
+-- IMPORTANT: This script should be executed by the same PostgreSQL user that this server use to connect
 
 create table if not exists public.sonata_dummy
 (
@@ -11,6 +7,7 @@ create table if not exists public.sonata_dummy
     updated_at timestamp with time zone default CURRENT_TIMESTAMP not null
 );
 
+-- TODO: remove later, and embed it in code
 create table if not exists public.test
 (
     pk character(256) not null primary key,
