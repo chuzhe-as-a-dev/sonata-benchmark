@@ -5,7 +5,6 @@ import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.lang.NonNull;
-import org.springframework.lang.NonNullApi;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,7 +32,6 @@ public class MicroPgService {
                   key   integer not null primary key,
                   value integer not null )""").update();
 
-        jdbcTemplate.update("set log_statement = 'mod'");
         jdbcTemplate.batchUpdate("insert into micro.micro (key, value) values (?, ?)",
                 new BatchPreparedStatementSetter() {
                     @Override
