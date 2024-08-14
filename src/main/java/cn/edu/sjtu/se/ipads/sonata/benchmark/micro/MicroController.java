@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import io.seata.core.exception.TmTransactionException;
@@ -20,14 +21,15 @@ import org.springframework.web.client.RestClient;
 import java.lang.reflect.UndeclaredThrowableException;
 import java.time.Duration;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
-import static cn.edu.sjtu.se.ipads.sonata.benchmark.Utils.statistics;
 
 @RestController
 @RequestMapping("/micro")
@@ -69,18 +71,19 @@ public class MicroController {
      * The entry point for MySQL-only microbenchmark.
      */
     @PostMapping("/benchmark")
-    public ResponseEntity<String> runMysql(@RequestParam(defaultValue = "100") int tableSize,
-                                           @RequestParam(defaultValue = "2") Duration warmUp,
-                                           @RequestParam(defaultValue = "4") Duration duration,
-                                           @RequestParam(defaultValue = "2") Duration coolDown,
-                                           @RequestParam(defaultValue = "16") int concurrency,
-                                           @RequestParam(defaultValue = "50") int pgPercentage,
-                                           @RequestParam(defaultValue = "1") int branchesPerTxn,
-                                           @RequestParam(defaultValue = "1") int readsPerBranch,
-                                           @RequestParam(defaultValue = "1") int writesPerBranch,
-                                           @RequestParam(defaultValue = "NO_TXN") Mode mode) {
+    public ResponseEntity<RunResult> runMysql(@RequestParam(defaultValue = "100") int tableSize,
+                                              @RequestParam(defaultValue = "2") Duration warmUp,
+                                              @RequestParam(defaultValue = "4") Duration duration,
+                                              @RequestParam(defaultValue = "2") Duration coolDown,
+                                              @RequestParam(defaultValue = "16") int concurrency,
+                                              @RequestParam(defaultValue = "50") int pgPercentage,
+                                              @RequestParam(defaultValue = "1") int branchesPerTxn,
+                                              @RequestParam(defaultValue = "1") int readsPerBranch,
+                                              @RequestParam(defaultValue = "1") int writesPerBranch,
+                                              @RequestParam(defaultValue = "NO_TXN") Mode mode) {
         if (pgPercentage < 0 || pgPercentage > 100) {
-            return ResponseEntity.badRequest().body("pgPercentage should be within [0, 100].");
+            return ResponseEntity.badRequest()
+                    .body(new RunResult("bad request", "pgPercentage should be within [0, 100].", 0, null));
         }
 
         init(tableSize);
@@ -92,6 +95,7 @@ public class MicroController {
         long endTimeInMs = startTimeInMs + warmUp.plus(duration).plus(coolDown).toMillis();
 
         AtomicBoolean stop = new AtomicBoolean(false);
+        ConcurrentLinkedQueue<String> stopReasons = new ConcurrentLinkedQueue<>();
 
         Runnable worker = () -> {
             long warmUpInMs = warmUp.toMillis();
@@ -126,10 +130,11 @@ public class MicroController {
                 } catch (Exception e) {
                     logger.error("Worker stopped due to error: {}", e.getMessage());
                     stop.set(true);
+                    stopReasons.add(e.toString());
                     break;
                 }
 
-                // Record only if started in measuring period.
+                // Record only if *started* in measuring period.
                 long latency = System.nanoTime() - t0;
                 if (nowInMs - startTimeInMs > warmUpInMs & nowInMs - startTimeInMs < warmUpAndMeasureInMs) {
                     if (ok) {
@@ -143,35 +148,48 @@ public class MicroController {
             }
         };
 
-        String summary = "";
+        StringBuilder metaSummary;
+        double totalRunTimeInSec;
         try (ExecutorService threadPool = Executors.newFixedThreadPool(concurrency)) {
             for (int i = 0; i < concurrency; i++) {
                 threadPool.submit(worker);
             }
         } finally {
-            summary += String.format(
+            totalRunTimeInSec = (System.currentTimeMillis() - startTimeInMs) / 1000.0;
+            metaSummary = new StringBuilder(String.format(
                     "[Micro] All queries finished in %.01fs (including %.01fs/%.01fs warm-up/cool-down)\n",
-                    (System.currentTimeMillis() - startTimeInMs) / 1000.0,
+                    totalRunTimeInSec,
                     warmUp.toMillis() / 1000.0,
-                    coolDown.toMillis() / 1000.0);
-            summary += String.format("[Micro] Measure Duration: %.01fs, Concurrency: %d, Mode: %s ========\n",
+                    coolDown.toMillis() / 1000.0));
+            metaSummary.append(String.format("[Micro] Measure Duration: %.01fs, Concurrency: %d, Mode: %s ========\n",
                     duration.toMillis() / 1000.0,
                     concurrency,
-                    mode);
-            List<Long> aggregateInNs = Stream.concat(successLatenciesInNs.stream(), failureLatenciesInNs.stream())
-                    .sorted()
-                    .toList();
-            summary += statistics(successLatenciesInNs, duration, "Success");
-            summary += statistics(failureLatenciesInNs, duration, "Failure");
-            summary += statistics(aggregateInNs, duration, "Overall");
+                    mode));
         }
+
+        List<Long> aggregateInNs = Stream.concat(successLatenciesInNs.stream(), failureLatenciesInNs.stream())
+                .sorted()
+                .toList();
+        Map<String, RunResult.Entry> entries = new HashMap<>();
+        entries.put("success", RunResult.Entry.make(successLatenciesInNs, duration, "Success"));
+        entries.put("failure", RunResult.Entry.make(failureLatenciesInNs, duration, "Failure"));
+        entries.put("overall", RunResult.Entry.make(aggregateInNs, duration, "Overall"));
 
         if (stop.get()) {
-            summary += "WARNING: some worker threads have encountered unexpected errors, check logs!\n";
-            return ResponseEntity.internalServerError().body(summary);
+            StringBuilder warning = new StringBuilder(
+                    "WARNING: some worker threads have encountered unexpected errors:\n");
+            var reason = stopReasons.poll();
+            while (reason != null) {
+                warning.append(reason);
+                warning.append("\n");
+                reason = stopReasons.poll();
+            }
+
+            return ResponseEntity.internalServerError()
+                    .body(new RunResult(metaSummary.toString(), warning.toString(), totalRunTimeInSec, entries));
         }
 
-        return ResponseEntity.ok(summary);
+        return ResponseEntity.ok(new RunResult(metaSummary.toString(), null, totalRunTimeInSec, entries));
     }
 
     /**
