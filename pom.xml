@@ -44,7 +44,6 @@
             <groupId>io.seata</groupId>
             <artifactId>seata-spring-boot-starter</artifactId>
             <version>2.0.0-SONATA_5</version>
-<!--            <version>2.0.0-PATCH_3</version>-->
         </dependency>
 
         <dependency>

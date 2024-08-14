@@ -9,9 +9,9 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>cn.edu.sjtu.se.ipads</groupId>
-    <artifactId>sonata-server</artifactId>
+    <artifactId>sonata-server-xa</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>Sonata Server</name>
+    <name>Sonata Server (XA)</name>
     <description>The Sonata Benchmarking Server</description>
     <properties>
         <java.version>21</java.version>
