@@ -11,6 +11,10 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
@@ -44,16 +48,21 @@ public class MicroWorkService {
 
     public boolean doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
+
+        Set<Integer> usedKeys = new HashSet<>();
+
         for (int i = 0; i < branches; i++) {
+            var readSet = makeWorkingSet(readsPerBranch, tableSize, usedKeys);
+            var writeSet = makeWorkingSet(writesPerBranch, tableSize, usedKeys);
+
             boolean callPg = random.nextInt(100) < pgPercentage;
             String url = callPg ? "/micro/branch/pg" : "/micro/branch/mysql";
             RestClient client = callPg ? mysqlRestClient : pgRestClient;
 
             try {
-                MultiValueMap<String, Integer> params = new LinkedMultiValueMap<>();
-                params.add("readsPerBranch", readsPerBranch);
-                params.add("writesPerBranch", writesPerBranch);
-                params.add("tableSize", tableSize);
+                MultiValueMap<String, List<Integer>> params = new LinkedMultiValueMap<>();
+                params.add("readSet", readSet);
+                params.add("writeSet", writeSet);
                 boolean ok = Boolean.TRUE.equals(client.post()
                         .uri(url)
                         .body(params)
@@ -64,11 +73,26 @@ public class MicroWorkService {
                     return false;
                 }
             } catch (RestClientResponseException e) {
-                logger.error("{}-th branch request ({}) failed in an unknown manner", i, callPg ? "PostgreSQL" : "MySQL");
+                logger.error("{}-th branch request ({}) failed in an unknown manner",
+                        i,
+                        callPg ? "PostgreSQL" : "MySQL");
                 throw e;
             }
         }
 
         return true;
+    }
+
+    private List<Integer> makeWorkingSet(int writesPerBranch, int tableSize, Set<Integer> usedKeys) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        List<Integer> workingSet = new ArrayList<>();
+        while (workingSet.size() < writesPerBranch) {
+            int candidate = random.nextInt(tableSize);
+            if (!usedKeys.contains(candidate)) {
+                usedKeys.add(candidate);
+                workingSet.add(candidate);
+            }
+        }
+        return workingSet;
     }
 }

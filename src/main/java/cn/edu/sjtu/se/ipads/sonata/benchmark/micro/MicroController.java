@@ -20,10 +20,7 @@ import org.springframework.web.client.RestClient;
 
 import java.lang.reflect.UndeclaredThrowableException;
 import java.time.Duration;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -84,6 +81,11 @@ public class MicroController {
         if (pgPercentage < 0 || pgPercentage > 100) {
             return ResponseEntity.badRequest()
                     .body(new RunResult("bad request", "pgPercentage should be within [0, 100].", 0, null));
+        }
+
+        if ((readsPerBranch + writesPerBranch) * branchesPerTxn > tableSize) {
+            return ResponseEntity.badRequest()
+                    .body(new RunResult("bad request", "Table too small to avoid intra-txn conflicts.", 0, null));
         }
 
         init(tableSize);
@@ -222,9 +224,9 @@ public class MicroController {
     }
 
     @PostMapping("/branch/mysql")
-    public boolean mysqlBranch(int readsPerBranch, int writesPerBranch, int tableSize) {
+    public boolean mysqlBranch(ArrayList<Integer> readSet, ArrayList<Integer> writeSet) {
         try {
-            mysqlService.doBranch(readsPerBranch, writesPerBranch, tableSize);
+            mysqlService.doBranch(readSet, writeSet);
         } catch (PessimisticLockingFailureException e) {
             // Likely intra-branch deadlock
             return false;
@@ -236,9 +238,9 @@ public class MicroController {
     }
 
     @PostMapping("/branch/pg")
-    public boolean pgBranch(int readsPerBranch, int writesPerBranch, int tableSize) {
+    public boolean pgBranch(ArrayList<Integer> readSet, ArrayList<Integer> writeSet) {
         try {
-            pgService.doBranch(readsPerBranch, writesPerBranch, tableSize);
+            pgService.doBranch(readSet, writeSet);
         } catch (PessimisticLockingFailureException e) {
             // Likely intra-branch deadlock
             return false;

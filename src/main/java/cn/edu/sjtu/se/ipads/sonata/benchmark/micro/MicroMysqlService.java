@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.sql.DataSource;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.List;
 
 @Service
 public class MicroMysqlService {
@@ -48,18 +48,14 @@ public class MicroMysqlService {
     }
 
     @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doBranch(int readNum, int writeNum, int tableSize) {
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-
+    public void doBranch(List<Integer> readSet, List<Integer> writeSet) {
         // Do read first
-        for (int i = 0; i < readNum; i++) {
-            int key = random.nextInt(tableSize);
+        for (int key : readSet) {
             jdbcClient.sql("select value from micro where `key`=:key").param("key", key).query(Integer.class).single();
         }
 
         // Do write then
-        for (int i = 0; i < writeNum; i++) {
-            int key = random.nextInt(tableSize);
+        for (int key : writeSet) {
             jdbcClient.sql("update micro set value=value+1 where `key`=:key").param("key", key).update();
         }
     }
