@@ -6,7 +6,8 @@ import json
 
 def print_header():
     fields = [
-        "PG Percentage",
+        "Mode",
+        "PG %",
         "Concurrency",
         "Branches",
         "Reads",
@@ -27,43 +28,23 @@ def print_header():
     print(",".join(fields))
 
 
-def print_row(
-        pg_percentage,
-        concurrency,
-        branchesPerTxn,
-        readsPerBranch,
-        writesPerBranch,
-        duration_in_sec,
-        json_result,
-):
+def print_row(duration_in_sec, json_result):
     def part_to_csv(part):
         if part["totalOps"] != 0:
             return ",".join(
                 [
                     str(part["totalOps"] / duration_in_sec),
-                    str(part["latency"]["avg"]),
-                    str(part["latency"]["p50"]),
-                    str(part["latency"]["p90"]),
-                    str(part["latency"]["p99"]),
-                    str(part["latency"]["max"]),
+                    str(part["latency"]["avg"] / 1000.0),
+                    str(part["latency"]["p50"] / 1000.0),
+                    str(part["latency"]["p90"] / 1000.0),
+                    str(part["latency"]["p99"] / 1000.0),
+                    str(part["latency"]["max"] / 1000.0),
                 ]
             )
         else:
             return ",".join(["", "", "", "", "", ""])
 
-    print(
-        ",".join(
-            [
-                str(pg_percentage),
-                str(concurrency),
-                str(branchesPerTxn),
-                str(readsPerBranch),
-                str(writesPerBranch),
-                part_to_csv(json_result["entries"]["success"]),
-                part_to_csv(json_result["entries"]["failure"]),
-            ]
-        )
-    )
+    print(",".join([part_to_csv(json_result["entries"]["success"]), part_to_csv(json_result["entries"]["failure"])]))
 
 
 def to_iso8601_seconds(duration_in_sec):
@@ -77,12 +58,12 @@ def from_iso8601_seconds(duration_in_iso8601):
 url = "http://localhost:8080/micro/benchmark"
 data = {
     "mode": "TXN",
-    "warmUp": to_iso8601_seconds(0),
-    "duration": to_iso8601_seconds(1),
-    "coolDown": to_iso8601_seconds(0),
+    "warmUp": to_iso8601_seconds(5),
+    "duration": to_iso8601_seconds(20),
+    "coolDown": to_iso8601_seconds(5),
     "concurrency": 1,
     "pgPercentage": 100,
-    "tableSize": 10000,
+    "tableSize": 100000,
     "branchesPerTxn": 1,
     "readsPerBranch": 1,
     "writesPerBranch": 1,
@@ -90,39 +71,37 @@ data = {
 
 print_header()
 
-for pg_percentage in [0, 100, 50]:
-    data["pgPercentage"] = pg_percentage
+for mode in ["TXN", "NO_TXN"]:
+    data["mode"] = mode
 
-    # for concurrency in [1, 4, 8, 12, 16]:
-    for concurrency in [1]:
-        data["concurrency"] = concurrency
+    for pg_percentage in [0, 100, 50]:
+        data["pgPercentage"] = pg_percentage
 
-        # for branch_num in [1]:
-        for branch_num in [1, 5, 10, 20]:
-            data["branchesPerTxn"] = branch_num
+        # for concurrency in [1]:
+        for concurrency in [1, 4, 8, 12, 16]:
+            data["concurrency"] = concurrency
 
-            for reads, writes in [(5, 5)]:
-                data["readsPerBranch"] = reads
-                data["writesPerBranch"] = writes
+            # for branch_num in [1]:
+            for branch_num in [1, 2, 4, 8]:
+                data["branchesPerTxn"] = branch_num
 
-                response = requests.post(url, data=data)
-                json_result = json.loads(response.text)
+                for reads, writes in [(5, 5)]:
+                    data["readsPerBranch"] = reads
+                    data["writesPerBranch"] = writes
 
-                if response.status_code == 200:
-                    print_row(
-                        pg_percentage,
-                        concurrency,
-                        branch_num,
-                        reads,
-                        writes,
-                        from_iso8601_seconds(data["duration"]),
-                        json_result,
-                    )
-                elif (
-                    json_result["warning"] is not None
-                    and len(json_result["warning"]) != 0
-                ):
-                    print(json_result["warning"])
-                else:
-                    print("Non-200 response but no warning")
-                    print(response.text)
+                    response = requests.post(url, data=data)
+                    json_result = json.loads(response.text)
+
+                    if response.status_code == 200:
+                        print(",".join(
+                            [mode, str(pg_percentage), str(concurrency), str(branch_num), str(reads), str(writes)]),
+                            end=",")
+                        print_row(
+                            from_iso8601_seconds(data["duration"]),
+                            json_result,
+                        )
+                    elif json_result["warning"] is not None and len(json_result["warning"]) != 0:
+                        print(json_result["warning"])
+                    else:
+                        print("Non-200 response but no warning")
+                        print(response.text)
