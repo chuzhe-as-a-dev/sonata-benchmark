@@ -27,15 +27,13 @@ def print_header():
 
 
 def print_row(
-    concurrency,
-    branchesPerTxn,
-    readsPerBranch,
-    writesPerBranch,
-    duration_in_sec,
-    response,
+        concurrency,
+        branchesPerTxn,
+        readsPerBranch,
+        writesPerBranch,
+        duration_in_sec,
+        json_result,
 ):
-    result = json.loads(response.text)
-
     def part_to_csv(part):
         if part["totalOps"] != 0:
             return ",".join(
@@ -58,8 +56,8 @@ def print_row(
                 str(branchesPerTxn),
                 str(readsPerBranch),
                 str(writesPerBranch),
-                part_to_csv(result["entries"]["success"]),
-                part_to_csv(result["entries"]["failure"]),
+                part_to_csv(json_result["entries"]["success"]),
+                part_to_csv(json_result["entries"]["failure"]),
             ]
         )
     )
@@ -87,7 +85,6 @@ data = {
     "writesPerBranch": 1,
 }
 
-
 print_header()
 # for concurrency in [1, 4, 8, 12, 16]:
 for concurrency in [1]:
@@ -99,6 +96,8 @@ for concurrency in [1]:
             data["writesPerBranch"] = writes
 
             response = requests.post(url, data=data)
+            json_result = json.loads(response.text)
+
             if response.status_code == 200:
                 print_row(
                     concurrency,
@@ -106,10 +105,10 @@ for concurrency in [1]:
                     reads,
                     writes,
                     from_iso8601_seconds(data["duration"]),
-                    response,
+                    json_result,
                 )
-            elif response.warning is not None and len(response.warning) != 0:
-                print(response.warning)
+            elif json_result["warning"] is not None and len(json_result["warning"]) != 0:
+                print(json_result["warning"])
             else:
                 print("Non-200 response but no warning")
                 print(response.text)
