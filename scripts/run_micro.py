@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 
 import requests
 import json
@@ -6,27 +6,29 @@ import json
 
 def print_header():
     fields = [
+        "PG Percentage",
         "Concurrency",
         "Branches",
         "Reads",
         "Writes",
-        "Success TPS",
-        "Success Avg (ms)",
-        "Success P50 (ms)",
-        "Success P90 (ms)",
-        "Success P99 (ms)",
-        "Success Max (ms)",
-        "Success TPS",
-        "Success Avg (ms)",
-        "Success P50 (ms)",
-        "Success P90 (ms)",
-        "Success P99 (ms)",
-        "Success Max (ms)",
+        "Ok TPS",
+        "Ok Avg (ms)",
+        "Ok P50 (ms)",
+        "Ok P90 (ms)",
+        "Ok P99 (ms)",
+        "Ok Max (ms)",
+        "Fail TPS",
+        "Fail Avg (ms)",
+        "Fail P50 (ms)",
+        "Fail P90 (ms)",
+        "Fail P99 (ms)",
+        "Fail Max (ms)",
     ]
     print(",".join(fields))
 
 
 def print_row(
+        pg_percentage,
         concurrency,
         branchesPerTxn,
         readsPerBranch,
@@ -52,6 +54,7 @@ def print_row(
     print(
         ",".join(
             [
+                str(pg_percentage),
                 str(concurrency),
                 str(branchesPerTxn),
                 str(readsPerBranch),
@@ -86,29 +89,40 @@ data = {
 }
 
 print_header()
-# for concurrency in [1, 4, 8, 12, 16]:
-for concurrency in [1]:
-    # for branch_num in [1, 5, 10, 20]:
-    for branch_num in [1]:
-        for reads, writes in [(5, 5)]:
+
+for pg_percentage in [0, 100, 50]:
+    data["pgPercentage"] = pg_percentage
+
+    # for concurrency in [1, 4, 8, 12, 16]:
+    for concurrency in [1]:
+        data["concurrency"] = concurrency
+
+        # for branch_num in [1]:
+        for branch_num in [1, 5, 10, 20]:
             data["branchesPerTxn"] = branch_num
-            data["readsPerBranch"] = reads
-            data["writesPerBranch"] = writes
 
-            response = requests.post(url, data=data)
-            json_result = json.loads(response.text)
+            for reads, writes in [(5, 5)]:
+                data["readsPerBranch"] = reads
+                data["writesPerBranch"] = writes
 
-            if response.status_code == 200:
-                print_row(
-                    concurrency,
-                    branch_num,
-                    reads,
-                    writes,
-                    from_iso8601_seconds(data["duration"]),
-                    json_result,
-                )
-            elif json_result["warning"] is not None and len(json_result["warning"]) != 0:
-                print(json_result["warning"])
-            else:
-                print("Non-200 response but no warning")
-                print(response.text)
+                response = requests.post(url, data=data)
+                json_result = json.loads(response.text)
+
+                if response.status_code == 200:
+                    print_row(
+                        pg_percentage,
+                        concurrency,
+                        branch_num,
+                        reads,
+                        writes,
+                        from_iso8601_seconds(data["duration"]),
+                        json_result,
+                    )
+                elif (
+                    json_result["warning"] is not None
+                    and len(json_result["warning"]) != 0
+                ):
+                    print(json_result["warning"])
+                else:
+                    print("Non-200 response but no warning")
+                    print(response.text)
