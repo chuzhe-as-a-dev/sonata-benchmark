@@ -15,6 +15,8 @@ spring:
       data-source-properties:
         reWriteBatchedInserts: true
 
+server:
+  port: 4778
 
 sonata:
   epoxy:
