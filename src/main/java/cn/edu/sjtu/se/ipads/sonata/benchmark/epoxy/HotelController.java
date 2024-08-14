@@ -4,6 +4,7 @@ import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import io.seata.spring.annotation.GlobalTransactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.util.LinkedMultiValueMap;
@@ -35,14 +36,14 @@ public class HotelController {
     private final RestClient pgClient;
     private final HotelMysqlService hotelMysqlService;
     private final HotelPgService hotelPgService;
-    private final HotelProperties hotelProperties;
 
     public enum Mode {NO_TXN, TXN}
 
 
     public HotelController(HotelMysqlService hotelMysqlService, HotelPgService hotelPgService,
                            RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                           HotelProperties hotelProperties) {
+                           HotelProperties hotelProperties,
+                           ServerProperties serverProperties) {
         // Used when being requested as db service provider
         this.hotelMysqlService = hotelMysqlService;
         this.hotelPgService = hotelPgService;
@@ -51,12 +52,12 @@ public class HotelController {
         RestClient.Builder builderClone = builder.clone().requestInterceptor(seataRestTemplateInterceptor);
 
         // Used when being requested as business logic provider
-        this.hotelProperties = hotelProperties;
-        this.aggregateClient = builderClone.baseUrl("http://" + this.hotelProperties.getAggregateServiceHost() + ":8080")
+        this.aggregateClient = builderClone.baseUrl("http://" + hotelProperties.getAggregateServiceHost() + ":" + serverProperties.getPort())
                 .build();
-        this.mysqlClient = builderClone.baseUrl("http://" + this.hotelProperties.getMysqlServiceHost() + ":8080")
+        this.mysqlClient = builderClone.baseUrl("http://" + hotelProperties.getMysqlServiceHost() + ":" + serverProperties.getPort())
                 .build();
-        this.pgClient = builderClone.baseUrl("http://" + this.hotelProperties.getPgServiceHost() + ":8080").build();
+        this.pgClient = builderClone.baseUrl("http://" + hotelProperties.getPgServiceHost() + ":" + serverProperties.getPort())
+                .build();
     }
 
     @PostMapping("/init")

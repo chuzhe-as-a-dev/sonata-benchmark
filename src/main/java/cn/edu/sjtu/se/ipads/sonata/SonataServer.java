@@ -6,13 +6,13 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.context.request.WebRequest;
 
 @SpringBootApplication
 @RestController
@@ -28,13 +28,14 @@ public class SonataServer {
     public SonataServer(MysqlService mysqlService,
                         PgService pgService,
                         RestClient.Builder builder,
-                        SeataRestTemplateInterceptor seataRestTemplateInterceptor) {
+                        SeataRestTemplateInterceptor seataRestTemplateInterceptor,
+                        ServerProperties serverProperties) {
         this.mysqlService = mysqlService;
         this.pgService = pgService;
         this.restClient = builder
                 .clone() // avoid global customization
                 .requestInterceptor(seataRestTemplateInterceptor)
-                .baseUrl("http://localhost:8080")
+                .baseUrl("http://localhost:" + serverProperties.getPort())
                 .build();
     }
 
@@ -66,14 +67,14 @@ public class SonataServer {
 
     @PutMapping("/pg")
     @GlobalTransactional(timeoutMills = 5000)
-    public String setPgValue(String key, int value, WebRequest request) {
+    public String setPgValue(String key, int value) {
         pgService.setValueForTwice(key, value);
         return "Done!";
     }
 
     @PutMapping("/both")
     @GlobalTransactional(timeoutMills = 5000)
-    public String setBothValue(String key, String value) throws InterruptedException {
+    public String setBothValue(String key, String value) {
         MultiValueMap<String, String> params = new org.springframework.util.LinkedMultiValueMap<>();
         params.add("key", key);
         params.add("value", value);

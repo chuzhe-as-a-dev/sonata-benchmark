@@ -5,6 +5,7 @@ import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import io.seata.spring.annotation.GlobalTransactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -26,15 +27,27 @@ public class MicroWorkService {
 
     public MicroWorkService(RestClient.Builder builder,
                             SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                            MicroProperties microProperties) {
+                            MicroProperties microProperties,
+                            ServerProperties serverProperties) {
         this.mysqlRestClient = builder.clone()
                 .requestInterceptor(seataRestTemplateInterceptor)
-                .baseUrl("http://" + microProperties.getMysqlServiceHost() + ":8080")
+                .baseUrl("http://" + microProperties.getMysqlServiceHost() + ":" + serverProperties.getPort())
                 .build();
         this.pgRestClient = builder.clone()
                 .requestInterceptor(seataRestTemplateInterceptor)
-                .baseUrl("http://" + microProperties.getPgServiceHost() + ":8080")
+                .baseUrl("http://" + microProperties.getPgServiceHost() + ":" + serverProperties.getPort())
                 .build();
+    }
+
+    public void init(int tableSize) {
+        long loadStart = System.currentTimeMillis();
+
+        MultiValueMap<String, Integer> params = new LinkedMultiValueMap<>();
+        params.add("tableSize", tableSize);
+        mysqlRestClient.post().uri("/micro/init/mysql").body(params).retrieve().toBodilessEntity();
+        pgRestClient.post().uri("/micro/init/pg").body(params).retrieve().toBodilessEntity();
+
+        logger.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
     }
 
     @GlobalTransactional(timeoutMills = 1000)

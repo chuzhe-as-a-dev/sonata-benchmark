@@ -6,6 +6,7 @@ import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import io.seata.core.exception.TmTransactionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.CannotCreateTransactionException;
@@ -34,8 +35,6 @@ public class MicroController {
     private final Logger logger = LoggerFactory.getLogger(MicroController.class);
 
     private final RestClient aggregateClient;
-    private final RestClient mysqlClient;
-    private final RestClient pgClient;
     private final MicroWorkService workService;
     private final MicroMysqlService mysqlService;
     private final MicroPgService pgService;
@@ -46,7 +45,9 @@ public class MicroController {
                            MicroPgService pgService,
                            RestClient.Builder builder,
                            SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                           MicroProperties microProperties, MicroWorkService workService) {
+                           MicroProperties microProperties,
+                           MicroWorkService workService,
+                           ServerProperties serverProperties) {
         // Used when being requested as db service provider
         this.workService = workService;
         this.mysqlService = mysqlService;
@@ -56,11 +57,7 @@ public class MicroController {
         RestClient.Builder builderClone = builder.clone().requestInterceptor(seataRestTemplateInterceptor);
 
         // Used when being requested as business logic provider
-        this.aggregateClient = builderClone.baseUrl("http://" + microProperties.getAggregateServiceHost() + ":8080")
-                .build();
-        this.mysqlClient = builderClone.baseUrl("http://" + microProperties.getMysqlServiceHost() + ":8080")
-                .build();
-        this.pgClient = builderClone.baseUrl("http://" + microProperties.getPgServiceHost() + ":8080")
+        this.aggregateClient = builderClone.baseUrl("http://" + microProperties.getAggregateServiceHost() + ":" + serverProperties.getPort())
                 .build();
     }
 
@@ -88,7 +85,7 @@ public class MicroController {
                     .body(new RunResult("bad request", "Table too small to avoid intra-txn conflicts.", 0, null));
         }
 
-        init(tableSize);
+        workService.init(tableSize);
 
         Collection<Long> successLatenciesInNs = new ConcurrentLinkedQueue<>();
         Collection<Long> failureLatenciesInNs = new ConcurrentLinkedQueue<>();
@@ -252,17 +249,6 @@ public class MicroController {
             return false;
         }
         return true;
-    }
-
-    private void init(int tableSize) {
-        long loadStart = System.currentTimeMillis();
-
-        MultiValueMap<String, Integer> params = new LinkedMultiValueMap<>();
-        params.add("tableSize", tableSize);
-        mysqlClient.post().uri("/micro/init/mysql").body(params).retrieve().toBodilessEntity();
-        pgClient.post().uri("/micro/init/pg").body(params).retrieve().toBodilessEntity();
-
-        logger.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
     }
 
     @PostMapping("/init/mysql")
