@@ -25,6 +25,9 @@ public class MicroWorkService {
     private final RestClient mysqlRestClient;
     private final RestClient pgRestClient;
 
+    static public record BranchRequest(List<Integer> readSet, List<Integer> writeSet) {
+    }
+
     public MicroWorkService(RestClient.Builder builder,
                             SeataRestTemplateInterceptor seataRestTemplateInterceptor,
                             MicroProperties microProperties,
@@ -73,9 +76,7 @@ public class MicroWorkService {
             RestClient client = callPg ? mysqlRestClient : pgRestClient;
 
             try {
-                MultiValueMap<String, List<Integer>> params = new LinkedMultiValueMap<>();
-                params.add("readSet", readSet);
-                params.add("writeSet", writeSet);
+                BranchRequest params = new BranchRequest(readSet, writeSet);
                 boolean ok = Boolean.TRUE.equals(client.post()
                         .uri(url)
                         .body(params)

@@ -14,6 +14,7 @@ import org.springframework.transaction.TransactionSystemException;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -221,9 +222,9 @@ public class MicroController {
     }
 
     @PostMapping("/branch/mysql")
-    public boolean mysqlBranch(ArrayList<Integer> readSet, ArrayList<Integer> writeSet) {
+    public boolean mysqlBranch(@RequestBody MicroWorkService.BranchRequest request) {
         try {
-            mysqlService.doBranch(readSet, writeSet);
+            mysqlService.doBranch(request.readSet(), request.writeSet());
         } catch (PessimisticLockingFailureException e) {
             // Likely intra-branch deadlock
             return false;
@@ -235,9 +236,9 @@ public class MicroController {
     }
 
     @PostMapping("/branch/pg")
-    public boolean pgBranch(ArrayList<Integer> readSet, ArrayList<Integer> writeSet) {
+    public boolean pgBranch(@RequestBody MicroWorkService.BranchRequest request) {
         try {
-            pgService.doBranch(readSet, writeSet);
+            pgService.doBranch(request.readSet(), request.writeSet());
         } catch (PessimisticLockingFailureException e) {
             // Likely intra-branch deadlock
             return false;
