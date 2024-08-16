@@ -27,25 +27,33 @@ public class MicroMysqlService {
 
     public void init(int tables, int tableSize) {
         for (int i = 0; i < tables; i++) {
-            jdbcClient.sql("drop table if exists `micro-" + i + "`").update();
-            jdbcClient.sql("""
-                    create table `micro-""" + i + """
-                    ` (`key`   int not null primary key,
-                       `value` int not null )""").update();
+            if (jdbcClient.sql("show tables like 'micro-" + i + "'").query().listOfRows().isEmpty()) {
+                jdbcClient.sql("""
+                        create table `micro-""" + i + """
+                        ` (`key`   int not null primary key,
+                           `value` int not null )""").update();
+            }
 
-            jdbcTemplate.batchUpdate("insert into `micro-" + i + "` (`key`, value) values (?, ?)",
-                    new BatchPreparedStatementSetter() {
-                        @Override
-                        public void setValues(@NonNull PreparedStatement ps, int i) throws SQLException {
-                            ps.setInt(1, i);
-                            ps.setInt(2, 0);
-                        }
+            int existingSize = jdbcClient.sql("select count(*) from `micro-" + i + "`").query(Integer.class).single();
+            if (existingSize > tableSize) {
+                jdbcClient.sql("delete from `micro-" + i + "` where `key` >= :table_size")
+                        .param("table_size", tableSize)
+                        .update();
+            } else {
+                jdbcTemplate.batchUpdate("insert into `micro-" + i + "` (`key`, value) values (?, ?)",
+                        new BatchPreparedStatementSetter() {
+                            @Override
+                            public void setValues(@NonNull PreparedStatement ps, int i) throws SQLException {
+                                ps.setInt(1, existingSize + i);
+                                ps.setInt(2, 0);
+                            }
 
-                        @Override
-                        public int getBatchSize() {
-                            return tableSize;
-                        }
-                    });
+                            @Override
+                            public int getBatchSize() {
+                                return tableSize - existingSize;
+                            }
+                        });
+            }
         }
     }
 
