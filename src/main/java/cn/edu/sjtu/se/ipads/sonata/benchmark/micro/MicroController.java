@@ -86,7 +86,7 @@ public class MicroController {
                     .body(new RunResult("bad request", "Table too small to avoid intra-txn conflicts.", 0, null));
         }
 
-        workService.init(tableSize);
+        workService.init(branchesPerTxn, tableSize);
 
         Collection<Long> successLatenciesInNs = new ConcurrentLinkedQueue<>();
         Collection<Long> failureLatenciesInNs = new ConcurrentLinkedQueue<>();
@@ -224,7 +224,7 @@ public class MicroController {
     @PostMapping("/branch/mysql")
     public boolean mysqlBranch(@RequestBody MicroWorkService.BranchRequest request) {
         try {
-            mysqlService.doBranch(request.readSet(), request.writeSet());
+            mysqlService.doBranch(request.tableId(), request.readSet(), request.writeSet());
         } catch (PessimisticLockingFailureException e) {
             // Likely intra-branch deadlock
             return false;
@@ -238,7 +238,7 @@ public class MicroController {
     @PostMapping("/branch/pg")
     public boolean pgBranch(@RequestBody MicroWorkService.BranchRequest request) {
         try {
-            pgService.doBranch(request.readSet(), request.writeSet());
+            pgService.doBranch(request.tableId(), request.readSet(), request.writeSet());
         } catch (PessimisticLockingFailureException e) {
             // Likely intra-branch deadlock
             return false;
@@ -253,12 +253,12 @@ public class MicroController {
     }
 
     @PostMapping("/init/mysql")
-    private void mysqlInit(int tableSize) {
-        mysqlService.init(tableSize);
+    private void mysqlInit(int tables, int tableSize) {
+        mysqlService.init(tables, tableSize);
     }
 
     @PostMapping("/init/pg")
-    private void pgInit(int tableSize) {
-        pgService.init(tableSize);
+    private void pgInit(int tables, int tableSize) {
+        pgService.init(tables, tableSize);
     }
 }

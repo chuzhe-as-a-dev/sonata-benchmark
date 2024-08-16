@@ -24,34 +24,37 @@ public class MicroPgService {
         this.jdbcTemplate = new JdbcTemplate(pgDataSource);
     }
 
-    public void init(int tableSize) {
+    public void init(int tables, int tableSize) {
         jdbcClient.sql("create schema if not exists micro").update();
-        jdbcClient.sql("drop table if exists micro.micro").update();
-        jdbcClient.sql("""
-                create table micro.micro (
-                  key   integer not null primary key,
-                  value integer not null )""").update();
 
-        jdbcTemplate.batchUpdate("insert into micro.micro (key, value) values (?, ?)",
-                new BatchPreparedStatementSetter() {
-                    @Override
-                    public void setValues(@NonNull PreparedStatement ps, int i) throws SQLException {
-                        ps.setInt(1, i);
-                        ps.setInt(2, 0);
-                    }
+        for (int i = 0; i < tables; i++) {
+            jdbcClient.sql("drop table if exists micro.\"micro-" + i + "\"").update();
+            jdbcClient.sql("""
+                    create table micro."micro-""" + i + """
+                    " (key   integer not null primary key,
+                       value integer not null )""").update();
 
-                    @Override
-                    public int getBatchSize() {
-                        return tableSize;
-                    }
-                });
+            jdbcTemplate.batchUpdate("insert into micro.\"micro-" + i + "\" (key, value) values (?, ?)",
+                    new BatchPreparedStatementSetter() {
+                        @Override
+                        public void setValues(@NonNull PreparedStatement ps, int i) throws SQLException {
+                            ps.setInt(1, i);
+                            ps.setInt(2, 0);
+                        }
+
+                        @Override
+                        public int getBatchSize() {
+                            return tableSize;
+                        }
+                    });
+        }
     }
 
     @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doBranch(List<Integer> readSet, List<Integer> writeSet) {
+    public void doBranch(int tableId, List<Integer> readSet, List<Integer> writeSet) {
         // Do read first
         for (int key : readSet) {
-            jdbcClient.sql("select value from micro.micro where key=:key")
+            jdbcClient.sql("select value from micro.\"micro-" + tableId + "\" where key=:key")
                     .param("key", key)
                     .query(Integer.class)
                     .single();
@@ -59,7 +62,9 @@ public class MicroPgService {
 
         // Do write then
         for (int key : writeSet) {
-            jdbcClient.sql("update micro.micro set value=value+1 where key=:key").param("key", key).update();
+            jdbcClient.sql("update micro.\"micro-" + tableId + "\" set value=value+1 where key=:key")
+                    .param("key", key)
+                    .update();
         }
     }
 }

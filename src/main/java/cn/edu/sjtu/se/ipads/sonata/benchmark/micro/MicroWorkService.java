@@ -25,7 +25,7 @@ public class MicroWorkService {
     private final RestClient mysqlRestClient;
     private final RestClient pgRestClient;
 
-    static public record BranchRequest(List<Integer> readSet, List<Integer> writeSet) {
+    static public record BranchRequest(int tableId, List<Integer> readSet, List<Integer> writeSet) {
     }
 
     public MicroWorkService(RestClient.Builder builder,
@@ -42,11 +42,12 @@ public class MicroWorkService {
                 .build();
     }
 
-    public void init(int tableSize) {
+    public void init(int tables, int tableSize) {
         long loadStart = System.currentTimeMillis();
 
         MultiValueMap<String, Integer> params = new LinkedMultiValueMap<>();
         params.add("tableSize", tableSize);
+        params.add("tables", tables);
         mysqlRestClient.post().uri("/micro/init/mysql").body(params).retrieve().toBodilessEntity();
         pgRestClient.post().uri("/micro/init/pg").body(params).retrieve().toBodilessEntity();
 
@@ -76,7 +77,7 @@ public class MicroWorkService {
             RestClient client = callPg ? mysqlRestClient : pgRestClient;
 
             try {
-                BranchRequest params = new BranchRequest(readSet, writeSet);
+                BranchRequest params = new BranchRequest(i, readSet, writeSet);
                 boolean ok = Boolean.TRUE.equals(client.post()
                         .uri(url)
                         .body(params)

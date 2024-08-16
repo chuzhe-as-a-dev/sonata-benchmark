@@ -25,38 +25,45 @@ public class MicroMysqlService {
         this.jdbcTemplate = new JdbcTemplate(mysqlDataSource);
     }
 
-    public void init(int tableSize) {
-        jdbcClient.sql("drop table if exists micro").update();
-        jdbcClient.sql("""
-                create table micro (
-                  `key`   int not null primary key,
-                  `value` int not null )""").update();
+    public void init(int tables, int tableSize) {
+        for (int i = 0; i < tables; i++) {
+            jdbcClient.sql("drop table if exists `micro-" + i + "`").update();
+            jdbcClient.sql("""
+                    create table `micro-""" + i + """
+                    ` (`key`   int not null primary key,
+                       `value` int not null )""").update();
 
+            jdbcTemplate.batchUpdate("insert into `micro-" + i + "` (`key`, value) values (?, ?)",
+                    new BatchPreparedStatementSetter() {
+                        @Override
+                        public void setValues(@NonNull PreparedStatement ps, int i) throws SQLException {
+                            ps.setInt(1, i);
+                            ps.setInt(2, 0);
+                        }
 
-        jdbcTemplate.batchUpdate("insert into micro (`key`, value) values (?, ?)", new BatchPreparedStatementSetter() {
-            @Override
-            public void setValues(@NonNull PreparedStatement ps, int i) throws SQLException {
-                ps.setInt(1, i);
-                ps.setInt(2, 0);
-            }
-
-            @Override
-            public int getBatchSize() {
-                return tableSize;
-            }
-        });
+                        @Override
+                        public int getBatchSize() {
+                            return tableSize;
+                        }
+                    });
+        }
     }
 
     @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doBranch(List<Integer> readSet, List<Integer> writeSet) {
+    public void doBranch(int tableId, List<Integer> readSet, List<Integer> writeSet) {
         // Do read first
         for (int key : readSet) {
-            jdbcClient.sql("select value from micro where `key`=:key").param("key", key).query(Integer.class).single();
+            jdbcClient.sql("select value from `micro-" + tableId + "` where `key`=:key")
+                    .param("key", key)
+                    .query(Integer.class)
+                    .single();
         }
 
         // Do write then
         for (int key : writeSet) {
-            jdbcClient.sql("update micro set value=value+1 where `key`=:key").param("key", key).update();
+            jdbcClient.sql("update `micro-" + tableId + "` set value=value+1 where `key`=:key")
+                    .param("key", key)
+                    .update();
         }
     }
 }
