@@ -25,7 +25,7 @@ public class MicroWorkService {
     private final RestClient mysqlRestClient;
     private final RestClient pgRestClient;
 
-    static public record BranchRequest(int tableId, List<Integer> readSet, List<Integer> writeSet) {
+    public record BranchRequest(int tableId, List<Integer> readSet, List<Integer> writeSet) {
     }
 
     public MicroWorkService(RestClient.Builder builder,
@@ -52,6 +52,15 @@ public class MicroWorkService {
         pgRestClient.post().uri("/micro/init/pg").body(params).retrieve().toBodilessEntity();
 
         logger.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
+    }
+
+    public void prepareDummyTable() {
+        long loadStart = System.currentTimeMillis();
+
+        mysqlRestClient.post().uri("/helper/populate-dummy-table/mysql").retrieve().toBodilessEntity();
+        pgRestClient.post().uri("/helper/populate-dummy-table/pg").retrieve().toBodilessEntity();
+
+        logger.info("Done populating dummy tables in {}ms", System.currentTimeMillis() - loadStart);
     }
 
     @GlobalTransactional(timeoutMills = 1000)

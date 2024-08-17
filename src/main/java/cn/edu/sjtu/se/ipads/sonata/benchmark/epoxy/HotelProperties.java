@@ -1,10 +1,8 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.epoxy;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.context.annotation.Configuration;
 
-@Configuration
-@ConfigurationProperties(prefix = "sonata.epoxy.hotel")
+@ConfigurationProperties(prefix = "sonata.benchmark.epoxy.hotel")
 public class HotelProperties {
     private String aggregateServiceHost;
     private String mysqlServiceHost;

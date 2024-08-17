@@ -1,0 +1,48 @@
+package cn.edu.sjtu.se.ipads.sonata.benchmark.helper;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.BatchPreparedStatementSetter;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.lang.NonNull;
+import org.springframework.stereotype.Service;
+
+import javax.sql.DataSource;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+
+@Service
+public class HelperMysqlService {
+    private final JdbcClient jdbcClient;
+    private final JdbcTemplate jdbcTemplate;
+    private final String dummyTableName;
+    private final int dummyTableSize;
+
+    public HelperMysqlService(@Qualifier("mysqlDataSource") DataSource mysqlDataSource, CcProperties ccProperties) {
+        this.jdbcClient = JdbcClient.create(mysqlDataSource);
+        this.jdbcTemplate = new JdbcTemplate(mysqlDataSource);
+        this.dummyTableName = ccProperties.getMysqlDummyTable();
+        this.dummyTableSize = ccProperties.getDummyTableSize();
+    }
+
+    public void populateDummyTable() {
+        int existingSize = jdbcClient.sql("select count(*) from `" + dummyTableName + "`")
+                .query(Integer.class)
+                .single();
+        if (existingSize < dummyTableSize) {
+            jdbcTemplate.batchUpdate("insert into `" + dummyTableName + "` (`key`, value) values (?, ?)",
+                    new BatchPreparedStatementSetter() {
+                        @Override
+                        public void setValues(@NonNull PreparedStatement ps, int i) throws SQLException {
+                            ps.setInt(1, existingSize + i);
+                            ps.setInt(2, 0);
+                        }
+
+                        @Override
+                        public int getBatchSize() {
+                            return dummyTableSize - existingSize;
+                        }
+                    });
+        }
+    }
+}

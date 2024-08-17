@@ -7,14 +7,10 @@ import io.seata.core.exception.TmTransactionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.web.ServerProperties;
-import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.CannotCreateTransactionException;
-import org.springframework.transaction.TransactionSystemException;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,33 +28,25 @@ import java.util.stream.Stream;
 
 @RestController
 @RequestMapping("/micro")
-public class MicroController {
-    private final Logger logger = LoggerFactory.getLogger(MicroController.class);
+public class MicroRootController {
+    private final Logger logger = LoggerFactory.getLogger(MicroRootController.class);
 
     private final RestClient aggregateClient;
     private final MicroWorkService workService;
-    private final MicroMysqlService mysqlService;
-    private final MicroPgService pgService;
 
     public enum Mode {NO_TXN, TXN}
 
-    public MicroController(MicroMysqlService mysqlService,
-                           MicroPgService pgService,
-                           RestClient.Builder builder,
-                           SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                           MicroProperties microProperties,
-                           MicroWorkService workService,
-                           ServerProperties serverProperties) {
-        // Used when being requested as db service provider
+    public MicroRootController(RestClient.Builder builder,
+                               SeataRestTemplateInterceptor seataRestTemplateInterceptor,
+                               MicroProperties microProperties,
+                               MicroWorkService workService,
+                               ServerProperties serverProperties) {
         this.workService = workService;
-        this.mysqlService = mysqlService;
-        this.pgService = pgService;
-
-        // avoid global customization
-        RestClient.Builder builderClone = builder.clone().requestInterceptor(seataRestTemplateInterceptor);
 
         // Used when being requested as business logic provider
-        this.aggregateClient = builderClone.baseUrl("http://" + microProperties.getAggregateServiceHost() + ":" + serverProperties.getPort())
+        this.aggregateClient = builder.clone()
+                .requestInterceptor(seataRestTemplateInterceptor)
+                .baseUrl("http://" + microProperties.getAggregateServiceHost() + ":" + serverProperties.getPort())
                 .build();
     }
 
@@ -66,16 +54,16 @@ public class MicroController {
      * The entry point for MySQL-only microbenchmark.
      */
     @PostMapping("/benchmark")
-    public ResponseEntity<RunResult> runMysql(@RequestParam(defaultValue = "100") int tableSize,
-                                              @RequestParam(defaultValue = "2") Duration warmUp,
-                                              @RequestParam(defaultValue = "4") Duration duration,
-                                              @RequestParam(defaultValue = "2") Duration coolDown,
-                                              @RequestParam(defaultValue = "16") int concurrency,
-                                              @RequestParam(defaultValue = "50") int pgPercentage,
-                                              @RequestParam(defaultValue = "1") int branchesPerTxn,
-                                              @RequestParam(defaultValue = "1") int readsPerBranch,
-                                              @RequestParam(defaultValue = "1") int writesPerBranch,
-                                              @RequestParam(defaultValue = "NO_TXN") Mode mode) {
+    public ResponseEntity<RunResult> run(@RequestParam(defaultValue = "100") int tableSize,
+                                         @RequestParam(defaultValue = "2") Duration warmUp,
+                                         @RequestParam(defaultValue = "4") Duration duration,
+                                         @RequestParam(defaultValue = "2") Duration coolDown,
+                                         @RequestParam(defaultValue = "16") int concurrency,
+                                         @RequestParam(defaultValue = "50") int pgPercentage,
+                                         @RequestParam(defaultValue = "1") int branchesPerTxn,
+                                         @RequestParam(defaultValue = "1") int readsPerBranch,
+                                         @RequestParam(defaultValue = "1") int writesPerBranch,
+                                         @RequestParam(defaultValue = "NO_TXN") Mode mode) {
         if (pgPercentage < 0 || pgPercentage > 100) {
             return ResponseEntity.badRequest()
                     .body(new RunResult("bad request", "pgPercentage should be within [0, 100].", 0, null));
@@ -87,6 +75,7 @@ public class MicroController {
         }
 
         workService.init(branchesPerTxn, tableSize);
+        workService.prepareDummyTable();
 
         Collection<Long> successLatenciesInNs = new ConcurrentLinkedQueue<>();
         Collection<Long> failureLatenciesInNs = new ConcurrentLinkedQueue<>();
@@ -196,11 +185,11 @@ public class MicroController {
      * Entry point of a MySQL-only global transaction.
      */
     @PostMapping("/unit-of-work-txn")
-    public boolean mysqlOnlyTxn(int pgPercentage,
-                                int branches,
-                                int readsPerBranch,
-                                int writesPerBranch,
-                                int tableSize) throws Throwable {
+    public boolean workUnitTxn(int pgPercentage,
+                               int branches,
+                               int readsPerBranch,
+                               int writesPerBranch,
+                               int tableSize) throws Throwable {
         try {
             workService.doWorkTxn(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
         } catch (GlobalTransactionAbort e) {
@@ -217,48 +206,7 @@ public class MicroController {
     }
 
     @PostMapping("/unit-of-work")
-    public boolean mysqlOnly(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
+    public boolean workUnit(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
         return workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
-    }
-
-    @PostMapping("/branch/mysql")
-    public boolean mysqlBranch(@RequestBody MicroWorkService.BranchRequest request) {
-        try {
-            mysqlService.doBranch(request.tableId(), request.readSet(), request.writeSet());
-        } catch (PessimisticLockingFailureException e) {
-            // Likely intra-branch deadlock
-            return false;
-        } catch (CannotCreateTransactionException e) {
-            // Likely timeout caused by inter-branch deadlock
-            return false;
-        }
-        return true;
-    }
-
-    @PostMapping("/branch/pg")
-    public boolean pgBranch(@RequestBody MicroWorkService.BranchRequest request) {
-        try {
-            pgService.doBranch(request.tableId(), request.readSet(), request.writeSet());
-        } catch (PessimisticLockingFailureException e) {
-            // Likely intra-branch deadlock
-            return false;
-        } catch (CannotCreateTransactionException e) {
-            // Likely timeout caused by inter-branch deadlock
-            return false;
-        } catch (TransactionSystemException e) {
-            // Likely caused by commit (which is branch prepare indeed) failure
-            return false;
-        }
-        return true;
-    }
-
-    @PostMapping("/init/mysql")
-    private void mysqlInit(int tables, int tableSize) {
-        mysqlService.init(tables, tableSize);
-    }
-
-    @PostMapping("/init/pg")
-    private void pgInit(int tables, int tableSize) {
-        pgService.init(tables, tableSize);
     }
 }

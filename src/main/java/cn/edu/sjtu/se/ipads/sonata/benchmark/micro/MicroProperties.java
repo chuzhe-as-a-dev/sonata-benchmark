@@ -1,10 +1,8 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.context.annotation.Configuration;
 
-@Configuration
-@ConfigurationProperties(prefix = "sonata.micro")
+@ConfigurationProperties(prefix = "sonata.benchmark.micro")
 public class MicroProperties {
     private String aggregateServiceHost;
     private String mysqlServiceHost;
