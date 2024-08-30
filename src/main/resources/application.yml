@@ -22,15 +22,9 @@ sonata:
       data-source-properties:
         reWriteBatchedInserts: true
   benchmark:
-    epoxy:
-      hotel:
-        aggregateServiceHost:
-        mysqlServiceHost:
-        pgServiceHost:
-    micro:
-      aggregateServiceHost:
-      mysqlServiceHost:
-      pgServiceHost:
+    aggregateServiceHost:
+    mysqlServiceHost:
+    pgServiceHost:
   cc:
     dummy-table-size: 1000
     mysql-dummy-table: sonata_dummy

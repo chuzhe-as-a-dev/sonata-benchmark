@@ -6,4 +6,8 @@ public class GlobalTransactionAbort extends TransactionException {
     public GlobalTransactionAbort() {
         super("Global transaction aborted.");
     }
+
+    public GlobalTransactionAbort(String message) {
+        super(message);
+    }
 }

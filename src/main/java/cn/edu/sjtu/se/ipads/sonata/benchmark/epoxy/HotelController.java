@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import io.seata.spring.annotation.GlobalTransactional;
 import org.slf4j.Logger;
@@ -40,9 +41,11 @@ public class HotelController {
     public enum Mode {NO_TXN, TXN}
 
 
-    public HotelController(HotelMysqlService hotelMysqlService, HotelPgService hotelPgService,
-                           RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                           HotelProperties hotelProperties,
+    public HotelController(HotelMysqlService hotelMysqlService,
+                           HotelPgService hotelPgService,
+                           RestClient.Builder builder,
+                           SeataRestTemplateInterceptor seataRestTemplateInterceptor,
+                           BenchmarkProperties benchmarkProperties,
                            ServerProperties serverProperties) {
         // Used when being requested as db service provider
         this.hotelMysqlService = hotelMysqlService;
@@ -52,11 +55,11 @@ public class HotelController {
         RestClient.Builder builderClone = builder.clone().requestInterceptor(seataRestTemplateInterceptor);
 
         // Used when being requested as business logic provider
-        this.aggregateClient = builderClone.baseUrl("http://" + hotelProperties.getAggregateServiceHost() + ":" + serverProperties.getPort())
+        this.aggregateClient = builderClone.baseUrl("http://" + benchmarkProperties.getAggregateServiceHost() + ":" + serverProperties.getPort())
                 .build();
-        this.mysqlClient = builderClone.baseUrl("http://" + hotelProperties.getMysqlServiceHost() + ":" + serverProperties.getPort())
+        this.mysqlClient = builderClone.baseUrl("http://" + benchmarkProperties.getMysqlServiceHost() + ":" + serverProperties.getPort())
                 .build();
-        this.pgClient = builderClone.baseUrl("http://" + hotelProperties.getPgServiceHost() + ":" + serverProperties.getPort())
+        this.pgClient = builderClone.baseUrl("http://" + benchmarkProperties.getPgServiceHost() + ":" + serverProperties.getPort())
                 .build();
     }
 
@@ -69,16 +72,15 @@ public class HotelController {
     }
 
     @PostMapping("/run")
-    public String run(
-            @RequestParam(value = "num_hotels", defaultValue = "100") int numHotels,
-            @RequestParam(value = "num_customers", defaultValue = "100") int numCustomers,
-            @RequestParam(value = "warmup", defaultValue = "5") long warmupInSec,
-            @RequestParam(value = "duration", defaultValue = "5") long durationInSec,
-            @RequestParam(value = "qps", defaultValue = "100") int qps,
-            @RequestParam(value = "thread_pool", defaultValue = "16") int threadPoolSize,
-            @RequestParam(value = "search", defaultValue = "80") int percentageSearch,
-            @RequestParam(value = "reserve", defaultValue = "20") int percentageReserve,
-            @RequestParam(value = "mode", defaultValue = "NO_TXN") Mode mode) throws SQLException {
+    public String run(@RequestParam(value = "num_hotels", defaultValue = "100") int numHotels,
+                      @RequestParam(value = "num_customers", defaultValue = "100") int numCustomers,
+                      @RequestParam(value = "warmup", defaultValue = "5") long warmupInSec,
+                      @RequestParam(value = "duration", defaultValue = "5") long durationInSec,
+                      @RequestParam(value = "qps", defaultValue = "100") int qps,
+                      @RequestParam(value = "thread_pool", defaultValue = "16") int threadPoolSize,
+                      @RequestParam(value = "search", defaultValue = "80") int percentageSearch,
+                      @RequestParam(value = "reserve", defaultValue = "20") int percentageReserve,
+                      @RequestParam(value = "mode", defaultValue = "NO_TXN") Mode mode) throws SQLException {
         assert (percentageSearch + percentageReserve == 100);
 
         init(numHotels);

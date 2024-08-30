@@ -1,8 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.epoxy.HotelProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.helper.CcProperties;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.MicroProperties;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.jdbc.DataSourceBuilder;
@@ -16,7 +15,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import javax.sql.DataSource;
 
 @Configuration
-@EnableConfigurationProperties({CcProperties.class, MicroProperties.class, HotelProperties.class})
+@EnableConfigurationProperties({CcProperties.class, BenchmarkProperties.class})
 @EnableTransactionManagement
 public class Config {
 

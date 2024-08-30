@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
@@ -38,7 +39,7 @@ public class MicroRootController {
 
     public MicroRootController(RestClient.Builder builder,
                                SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                               MicroProperties microProperties,
+                               BenchmarkProperties benchmarkProperties,
                                MicroWorkService workService,
                                ServerProperties serverProperties) {
         this.workService = workService;
@@ -46,7 +47,7 @@ public class MicroRootController {
         // Used when being requested as business logic provider
         this.aggregateClient = builder.clone()
                 .requestInterceptor(seataRestTemplateInterceptor)
-                .baseUrl("http://" + microProperties.getAggregateServiceHost() + ":" + serverProperties.getPort())
+                .baseUrl("http://" + benchmarkProperties.getAggregateServiceHost() + ":" + serverProperties.getPort())
                 .build();
     }
 
@@ -55,9 +56,9 @@ public class MicroRootController {
      */
     @PostMapping("/benchmark")
     public ResponseEntity<RunResult> run(@RequestParam(defaultValue = "100") int tableSize,
-                                         @RequestParam(defaultValue = "2") Duration warmUp,
-                                         @RequestParam(defaultValue = "4") Duration duration,
-                                         @RequestParam(defaultValue = "2") Duration coolDown,
+                                         @RequestParam(defaultValue = "PT0S") Duration warmUp,
+                                         @RequestParam(defaultValue = "PT1S") Duration duration,
+                                         @RequestParam(defaultValue = "PT0S") Duration coolDown,
                                          @RequestParam(defaultValue = "16") int concurrency,
                                          @RequestParam(defaultValue = "50") int pgPercentage,
                                          @RequestParam(defaultValue = "1") int branchesPerTxn,
@@ -181,9 +182,6 @@ public class MicroRootController {
         return ResponseEntity.ok(new RunResult(metaSummary.toString(), null, totalRunTimeInSec, entries));
     }
 
-    /**
-     * Entry point of a MySQL-only global transaction.
-     */
     @PostMapping("/unit-of-work-txn")
     public boolean workUnitTxn(int pgPercentage,
                                int branches,

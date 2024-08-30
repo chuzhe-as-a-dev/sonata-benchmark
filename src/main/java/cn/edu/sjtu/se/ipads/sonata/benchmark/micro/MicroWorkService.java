@@ -1,5 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.BaseWorkService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import io.seata.spring.annotation.GlobalTransactional;
@@ -19,27 +21,17 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
-public class MicroWorkService {
+public class MicroWorkService extends BaseWorkService {
     private final Logger logger = LoggerFactory.getLogger(MicroWorkService.class);
-
-    private final RestClient mysqlRestClient;
-    private final RestClient pgRestClient;
 
     public record BranchRequest(int tableId, List<Integer> readSet, List<Integer> writeSet) {
     }
 
     public MicroWorkService(RestClient.Builder builder,
                             SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                            MicroProperties microProperties,
+                            BenchmarkProperties benchmarkProperties,
                             ServerProperties serverProperties) {
-        this.mysqlRestClient = builder.clone()
-                .requestInterceptor(seataRestTemplateInterceptor)
-                .baseUrl("http://" + microProperties.getMysqlServiceHost() + ":" + serverProperties.getPort())
-                .build();
-        this.pgRestClient = builder.clone()
-                .requestInterceptor(seataRestTemplateInterceptor)
-                .baseUrl("http://" + microProperties.getPgServiceHost() + ":" + serverProperties.getPort())
-                .build();
+        super(builder, seataRestTemplateInterceptor, benchmarkProperties, serverProperties);
     }
 
     public void init(int tables, int tableSize) {
@@ -52,15 +44,6 @@ public class MicroWorkService {
         pgRestClient.post().uri("/micro/init/pg").body(params).retrieve().toBodilessEntity();
 
         logger.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
-    }
-
-    public void prepareDummyTable() {
-        long loadStart = System.currentTimeMillis();
-
-        mysqlRestClient.post().uri("/helper/populate-dummy-table/mysql").retrieve().toBodilessEntity();
-        pgRestClient.post().uri("/helper/populate-dummy-table/pg").retrieve().toBodilessEntity();
-
-        logger.info("Done populating dummy tables in {}ms", System.currentTimeMillis() - loadStart);
     }
 
     @GlobalTransactional(timeoutMills = 1000)
@@ -93,7 +76,6 @@ public class MicroWorkService {
                         .retrieve()
                         .body(Boolean.class));
                 if (!ok) {
-                    logger.trace("{}-th branch request ({}) aborted", i, callPg ? "PostgreSQL" : "MySQL");
                     return false;
                 }
             } catch (RestClientResponseException e) {
