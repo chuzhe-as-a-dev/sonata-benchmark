@@ -27,12 +27,10 @@ public class MicroMysqlService {
 
     public void init(int tables, int tableSize) {
         for (int i = 0; i < tables; i++) {
-            if (jdbcClient.sql("show tables like 'micro-" + i + "'").query().listOfRows().isEmpty()) {
-                jdbcClient.sql("""
-                        create table `micro-""" + i + """
-                        ` (`key`   int not null primary key,
-                           `value` int not null )""").update();
-            }
+            jdbcClient.sql("""
+                    create table if not exists `micro-""" + i + """
+                    ` (`key`   int not null primary key,
+                       `value` int not null )""").update();
 
             int existingSize = jdbcClient.sql("select count(*) from `micro-" + i + "`").query(Integer.class).single();
             if (existingSize > tableSize) {
