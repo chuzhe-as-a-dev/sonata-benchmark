@@ -2,9 +2,8 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BaseService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.Order;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.MysqlLoader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.LoaderMysql;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
@@ -28,25 +27,25 @@ import java.util.List;
 public class TpccMysqlService extends BaseService {
     private final Logger logger = LoggerFactory.getLogger(TpccMysqlService.class);
 
-    private final MysqlLoader mysqlLoader;
+    private final LoaderMysql loaderMysql;
 
     private final JdbcClient jdbcClient;
     private final NamedParameterJdbcTemplate jdbcTemplate;
 
-    public TpccMysqlService(MysqlLoader mysqlLoader,
+    public TpccMysqlService(LoaderMysql loaderMysql,
                             @Qualifier("mysqlDataSource") DataSource mysqlDataSource,
                             RestClient.Builder builder,
                             SeataRestTemplateInterceptor seataRestTemplateInterceptor,
                             BenchmarkProperties benchmarkProperties,
                             ServerProperties serverProperties) {
         super(builder, seataRestTemplateInterceptor, benchmarkProperties, serverProperties);
-        this.mysqlLoader = mysqlLoader;
+        this.loaderMysql = loaderMysql;
         this.jdbcClient = JdbcClient.create(mysqlDataSource);
         this.jdbcTemplate = new NamedParameterJdbcTemplate(mysqlDataSource);
     }
 
-    public void init(int whCount) {
-        mysqlLoader.init(whCount);
+    public void init(int whCount, boolean clearHistories) {
+        loaderMysql.init(whCount, clearHistories);
     }
 
     @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)

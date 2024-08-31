@@ -56,13 +56,14 @@ public class TpccRootController {
                                          @RequestParam(defaultValue = "PT0S") Duration coolDown,
                                          @RequestParam(defaultValue = "4") int concurrency,
                                          @RequestParam(defaultValue = "50") int pgPercentage,
-                                         @RequestParam(defaultValue = "NO_TXN") MicroRootController.Mode mode) {
+                                         @RequestParam(defaultValue = "NO_TXN") MicroRootController.Mode mode,
+                                         @RequestParam(defaultValue = "true") boolean clearHistories) {
         if (pgPercentage < 0 || pgPercentage > 100) {
             return ResponseEntity.badRequest()
                     .body(new RunResult("bad request", "pgPercentage should be within [0, 100].", 0, null));
         }
 
-        workService.init(warehouses);
+        workService.init(warehouses, clearHistories);
         workService.prepareDummyTable();
 
         Mix mix = Mix.getDefault();

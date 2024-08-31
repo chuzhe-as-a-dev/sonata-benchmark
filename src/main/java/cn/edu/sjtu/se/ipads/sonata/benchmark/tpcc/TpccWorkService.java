@@ -11,6 +11,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.stereotype.Service;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
@@ -31,11 +33,15 @@ public class TpccWorkService extends BaseWorkService {
         super(builder, seataRestTemplateInterceptor, benchmarkProperties, serverProperties);
     }
 
-    public void init(int warehouses) {
+    public void init(int warehouses, boolean clearHistories) {
         long loadStart = System.currentTimeMillis();
 
-        mysqlRestClient.post().uri("/tpcc/init/mysql").body(warehouses).retrieve().toBodilessEntity();
-        pgRestClient.post().uri("/tpcc/init/pg").body(warehouses).retrieve().toBodilessEntity();
+        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+        params.add("warehouses", String.valueOf(warehouses));
+        params.add("clearHistories", String.valueOf(clearHistories));
+
+        mysqlRestClient.post().uri("/tpcc/init/mysql").body(params).retrieve().toBodilessEntity();
+        pgRestClient.post().uri("/tpcc/init/pg").body(params).retrieve().toBodilessEntity();
 
         logger.info("Done loading TPC-C database in {}ms", System.currentTimeMillis() - loadStart);
     }

@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exceptions.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,57 +19,68 @@ public class TpccBranchController {
     }
 
     @PostMapping("/init/mysql")
-    public void mysqlInit(@RequestBody int warehouses) {
-        mysqlService.init(warehouses);
+    public void mysqlInit(int warehouses, boolean clearHistories) {
+        mysqlService.init(warehouses, clearHistories);
     }
 
     @PostMapping("/init/pg")
-    public void pgInit(@RequestBody int warehouses) {
-        pgService.init(warehouses);
+    public void pgInit(int warehouses, boolean clearHistories) {
+        pgService.init(warehouses, clearHistories);
     }
 
     @PostMapping("/new-order/mysql")
-    public void mysqlNewOrder(@RequestBody Distribution distribution) {
-        mysqlService.doNewOrder(distribution);
+    public boolean mysqlNewOrder(@RequestBody Distribution distribution) {
+        try {
+            mysqlService.doNewOrder(distribution);
+        } catch (ItemNotFoundException e) {
+            return false;
+        }
+
+        return true;
     }
 
     @PostMapping("/new-order/pg")
-    public void pgNewOrder(@RequestBody Distribution distribution) {
+    public boolean pgNewOrder(@RequestBody Distribution distribution) {
+        return false;
     }
 
     @PostMapping("/payment/mysql")
-    public void mysqlPayment(@RequestBody Distribution distribution) {
-        mysqlService.doNewOrder(distribution);
+    public boolean mysqlPayment(@RequestBody Distribution distribution) {
+        return false;
     }
 
     @PostMapping("/payment/pg")
-    public void pgPayment(@RequestBody Distribution distribution) {
+    public boolean pgPayment(@RequestBody Distribution distribution) {
+        return false;
     }
 
     @PostMapping("/order-status/mysql")
-    public void mysqlOrderStatus(@RequestBody Distribution distribution) {
-        mysqlService.doNewOrder(distribution);
+    public boolean mysqlOrderStatus(@RequestBody Distribution distribution) {
+        return false;
     }
 
     @PostMapping("/order-status/pg")
-    public void pgOrderStatus(@RequestBody Distribution distribution) {
+    public boolean pgOrderStatus(@RequestBody Distribution distribution) {
+        return false;
     }
 
     @PostMapping("/delivery/mysql")
-    public void mysqlDelivery(@RequestBody Distribution distribution) {
-        mysqlService.doNewOrder(distribution);
+    public boolean mysqlDelivery(@RequestBody Distribution distribution) {
+        return false;
     }
 
     @PostMapping("/delivery/pg")
-    public void pgDelivery(@RequestBody Distribution distribution) {
+    public boolean pgDelivery(@RequestBody Distribution distribution) {
+        return false;
     }
 
     @PostMapping("/stock-level/mysql")
-    public void mysqlStockLevel(@RequestBody Distribution distribution) {
-        mysqlService.doNewOrder(distribution);
+    public boolean mysqlStockLevel(@RequestBody Distribution distribution) {
+        return false;
     }
 
     @PostMapping("/stock-level/pg")
-    public void pgStockLevel(@RequestBody Distribution distribution) {
+    public boolean pgStockLevel(@RequestBody Distribution distribution) {
+        return false;
     }
 }

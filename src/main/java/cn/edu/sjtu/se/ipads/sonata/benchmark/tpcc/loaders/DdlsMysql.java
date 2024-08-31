@@ -1,12 +1,12 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders;
 
-public class PgStatements implements Statements {
-    //language=PostgreSQL
-    static final public String SCHEMA_DDL = "create schema if not exists tpcc";
+import org.springframework.stereotype.Component;
 
-    //language=PostgreSQL
+@Component
+public class DdlsMysql implements Ddls {
+    //language=MySQL
     static final public String WH_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.warehouse (
+            CREATE TABLE IF NOT EXISTS tpcc_warehouse (
                 w_id       int            NOT NULL,
                 w_ytd      decimal(12, 2) NOT NULL,
                 w_tax      decimal(4, 4)  NOT NULL,
@@ -19,9 +19,9 @@ public class PgStatements implements Statements {
                 PRIMARY KEY (w_id)
             )""";
 
-    //language=PostgreSQL
+    //language=MySQL
     static final public String ITEM_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.item (
+            CREATE TABLE IF NOT EXISTS tpcc_item (
                 i_id    int           NOT NULL,
                 i_name  varchar(24)   NOT NULL,
                 i_price decimal(5, 2) NOT NULL,
@@ -30,9 +30,9 @@ public class PgStatements implements Statements {
                 PRIMARY KEY (i_id)
             )""";
 
-    //language=PostgreSQL
+    //language=MySQL
     static final public String ST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.stock (
+            CREATE TABLE IF NOT EXISTS tpcc_stock (
                 s_w_id       int           NOT NULL,
                 s_i_id       int           NOT NULL,
                 s_quantity   int           NOT NULL,
@@ -50,14 +50,14 @@ public class PgStatements implements Statements {
                 s_dist_08    char(24)      NOT NULL,
                 s_dist_09    char(24)      NOT NULL,
                 s_dist_10    char(24)      NOT NULL,
-                FOREIGN KEY (s_w_id) REFERENCES tpcc.warehouse (w_id) ON DELETE CASCADE,
-                FOREIGN KEY (s_i_id) REFERENCES tpcc.item (i_id) ON DELETE CASCADE,
+                FOREIGN KEY (s_w_id) REFERENCES tpcc_warehouse (w_id) ON DELETE CASCADE,
+                FOREIGN KEY (s_i_id) REFERENCES tpcc_item (i_id) ON DELETE CASCADE,
                 PRIMARY KEY (s_w_id, s_i_id)
             )""";
 
-    //language=PostgreSQL
+    //language=MySQL
     static final public String DIST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.district (
+            CREATE TABLE IF NOT EXISTS tpcc_district (
                 d_w_id      int            NOT NULL,
                 d_id        int            NOT NULL,
                 d_ytd       decimal(12, 2) NOT NULL,
@@ -69,13 +69,13 @@ public class PgStatements implements Statements {
                 d_city      varchar(20)    NOT NULL,
                 d_state     char(2)        NOT NULL,
                 d_zip       char(9)        NOT NULL,
-                FOREIGN KEY (d_w_id) REFERENCES tpcc.warehouse (w_id) ON DELETE CASCADE,
+                FOREIGN KEY (d_w_id) REFERENCES tpcc_warehouse (w_id) ON DELETE CASCADE,
                 PRIMARY KEY (d_w_id, d_id)
             )""";
 
-    //language=PostgreSQL
+    //language=MySQL
     static final public String CUST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.customer (
+            CREATE TABLE IF NOT EXISTS tpcc_customer (
                 c_w_id         int            NOT NULL,
                 c_d_id         int            NOT NULL,
                 c_id           int            NOT NULL,
@@ -97,13 +97,13 @@ public class PgStatements implements Statements {
                 c_since        timestamp      NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 c_middle       char(2)        NOT NULL,
                 c_data         varchar(500)   NOT NULL,
-                FOREIGN KEY (c_w_id, c_d_id) REFERENCES tpcc.district (d_w_id, d_id) ON DELETE CASCADE,
+                FOREIGN KEY (c_w_id, c_d_id) REFERENCES tpcc_district (d_w_id, d_id) ON DELETE CASCADE,
                 PRIMARY KEY (c_w_id, c_d_id, c_id)
             )""";
 
-    //language=PostgreSQL
+    //language=MySQL
     static final public String HIST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.history (
+            CREATE TABLE IF NOT EXISTS tpcc_history (
                 h_c_id   int           NOT NULL,
                 h_c_d_id int           NOT NULL,
                 h_c_w_id int           NOT NULL,
@@ -112,13 +112,13 @@ public class PgStatements implements Statements {
                 h_date   timestamp     NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 h_amount decimal(6, 2) NOT NULL,
                 h_data   varchar(24)   NOT NULL,
-                FOREIGN KEY (h_c_w_id, h_c_d_id, h_c_id) REFERENCES tpcc.customer (c_w_id, c_d_id, c_id) ON DELETE CASCADE,
-                FOREIGN KEY (h_w_id, h_d_id) REFERENCES tpcc.district (d_w_id, d_id) ON DELETE CASCADE
+                FOREIGN KEY (h_c_w_id, h_c_d_id, h_c_id) REFERENCES tpcc_customer (c_w_id, c_d_id, c_id) ON DELETE CASCADE,
+                FOREIGN KEY (h_w_id, h_d_id) REFERENCES tpcc_district (d_w_id, d_id) ON DELETE CASCADE
             )""";
 
-    //language=PostgreSQL
+    //language=MySQL
     static final public String ORD_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc."order" (
+            CREATE TABLE IF NOT EXISTS tpcc_order (
                 o_w_id       int       NOT NULL,
                 o_d_id       int       NOT NULL,
                 o_id         int       NOT NULL,
@@ -128,23 +128,23 @@ public class PgStatements implements Statements {
                 o_all_local  int       NOT NULL,
                 o_entry_d    timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (o_w_id, o_d_id, o_id),
-                FOREIGN KEY (o_w_id, o_d_id, o_c_id) REFERENCES tpcc.customer (c_w_id, c_d_id, c_id) ON DELETE CASCADE,
+                FOREIGN KEY (o_w_id, o_d_id, o_c_id) REFERENCES tpcc_customer (c_w_id, c_d_id, c_id) ON DELETE CASCADE,
                 UNIQUE (o_w_id, o_d_id, o_c_id, o_id)
             )""";
 
-    //language=PostgreSQL
+    //language=MySQL
     static final public String NO_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.new_order (
+            CREATE TABLE IF NOT EXISTS tpcc_new_order (
                 no_w_id int NOT NULL,
                 no_d_id int NOT NULL,
                 no_o_id int NOT NULL,
-                FOREIGN KEY (no_w_id, no_d_id, no_o_id) REFERENCES tpcc."order" (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
+                FOREIGN KEY (no_w_id, no_d_id, no_o_id) REFERENCES tpcc_order (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
                 PRIMARY KEY (no_w_id, no_d_id, no_o_id)
             )""";
 
-    //language=PostgreSQL
+    //language=MySQL
     static final public String OL_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.order_line (
+            CREATE TABLE IF NOT EXISTS tpcc_order_line (
                 ol_w_id        int           NOT NULL,
                 ol_d_id        int           NOT NULL,
                 ol_o_id        int           NOT NULL,
@@ -153,63 +153,63 @@ public class PgStatements implements Statements {
                 ol_delivery_d  timestamp     NULL DEFAULT NULL,
                 ol_amount      decimal(6, 2) NOT NULL,
                 ol_supply_w_id int           NOT NULL,
-                ol_quantity    decimal(6,2)  NOT NULL,
+                ol_quantity    int           NOT NULL,
                 ol_dist_info   char(24)      NOT NULL,
-                FOREIGN KEY (ol_w_id, ol_d_id, ol_o_id) REFERENCES tpcc."order" (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
-                FOREIGN KEY (ol_supply_w_id, ol_i_id) REFERENCES tpcc.stock (s_w_id, s_i_id) ON DELETE CASCADE,
+                FOREIGN KEY (ol_w_id, ol_d_id, ol_o_id) REFERENCES tpcc_order (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
+                FOREIGN KEY (ol_supply_w_id, ol_i_id) REFERENCES tpcc_stock (s_w_id, s_i_id) ON DELETE CASCADE,
                 PRIMARY KEY (ol_w_id, ol_d_id, ol_o_id, ol_number)
             )""";
 
-    //language=PostgreSQL
-    static final public String CUST_IDX_DDL = "CREATE INDEX IF NOT EXISTS idx_customer_name ON tpcc.customer (c_w_id, c_d_id, c_last, c_first)";
+    //language=MySQL
+    static final public String CUST_IDX_DDL = "CREATE INDEX idx_customer_name ON tpcc_customer (c_w_id, c_d_id, c_last, c_first)";
 
     @Override
-    public String warehouseDdl() {
+    public String warehouse() {
         return WH_DDL;
     }
 
     @Override
-    public String itemDdl() {
+    public String item() {
         return ITEM_DDL;
     }
 
     @Override
-    public String stockDdl() {
+    public String stock() {
         return ST_DDL;
     }
 
     @Override
-    public String districtDdl() {
+    public String district() {
         return DIST_DDL;
     }
 
     @Override
-    public String customerDdl() {
+    public String customer() {
         return CUST_DDL;
     }
 
     @Override
-    public String historyDdl() {
+    public String history() {
         return HIST_DDL;
     }
 
     @Override
-    public String orderDdl() {
+    public String order() {
         return ORD_DDL;
     }
 
     @Override
-    public String newOrderDdl() {
+    public String newOrder() {
         return NO_DDL;
     }
 
     @Override
-    public String orderLineDdl() {
+    public String orderLine() {
         return OL_DDL;
     }
 
     @Override
-    public String customerIdxDdl() {
+    public String customerIdx() {
         return CUST_IDX_DDL;
     }
 }
