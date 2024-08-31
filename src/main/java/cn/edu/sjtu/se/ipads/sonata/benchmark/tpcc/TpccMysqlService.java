@@ -4,16 +4,13 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.BaseService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.LoaderMysql;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.TablesMysql;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,23 +22,18 @@ import java.util.List;
 
 @Service
 public class TpccMysqlService extends BaseService {
-    private final Logger logger = LoggerFactory.getLogger(TpccMysqlService.class);
-
     private final LoaderMysql loaderMysql;
-
-    private final JdbcClient jdbcClient;
-    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private final NewOrder newOrder;
 
     public TpccMysqlService(LoaderMysql loaderMysql,
                             @Qualifier("mysqlDataSource") DataSource mysqlDataSource,
                             RestClient.Builder builder,
                             SeataRestTemplateInterceptor seataRestTemplateInterceptor,
                             BenchmarkProperties benchmarkProperties,
-                            ServerProperties serverProperties) {
+                            ServerProperties serverProperties, TablesMysql tablesMysql) {
         super(builder, seataRestTemplateInterceptor, benchmarkProperties, serverProperties);
         this.loaderMysql = loaderMysql;
-        this.jdbcClient = JdbcClient.create(mysqlDataSource);
-        this.jdbcTemplate = new NamedParameterJdbcTemplate(mysqlDataSource);
+        this.newOrder = new NewOrder(tablesMysql, mysqlDataSource);
     }
 
     public void init(int whCount, boolean clearHistories) {
@@ -50,7 +42,7 @@ public class TpccMysqlService extends BaseService {
 
     @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
     public void doNewOrder(Distribution dist) {
-        var result = NewOrder.runPt1(dist, jdbcClient, jdbcTemplate);
+        var result = newOrder.runPt1(dist);
         var orderLines = result.getLeft();
 
         // for each remote_warehouse -> items
@@ -58,9 +50,8 @@ public class TpccMysqlService extends BaseService {
             int remoteWarehouseId = work.supplierWarehouseId();
             List<OrderLine> remoteOrderLines;
 
-            boolean callPg = TpccWorkService.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
-            if (callPg) {
-                boolean ok;
+            boolean atPg = TpccWorkService.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
+            if (atPg) {
                 try {
                     var typeRef = new ParameterizedTypeReference<List<OrderLine>>() {
                     };
@@ -74,13 +65,18 @@ public class TpccMysqlService extends BaseService {
                     throw e;
                 }
             } else {
-                remoteOrderLines = NewOrder.newOrderRemote(work, jdbcClient, jdbcTemplate);
+                remoteOrderLines = newOrder.newOrderRemote(work);
             }
 
             assert remoteOrderLines != null;
             orderLines.addAll(remoteOrderLines);
         }
 
-        NewOrder.newOrderLocalPt2(orderLines, jdbcTemplate);
+        newOrder.newOrderLocalPt2(orderLines);
+    }
+
+    @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
+    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork work) {
+        return newOrder.newOrderRemote(work);
     }
 }

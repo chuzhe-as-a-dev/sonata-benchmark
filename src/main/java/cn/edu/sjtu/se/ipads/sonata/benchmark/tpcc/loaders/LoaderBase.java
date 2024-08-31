@@ -4,6 +4,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.*;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Tables;
+import cn.edu.sjtu.se.ipads.sonata.utils.TimedRunner;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -15,8 +16,7 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.concurrent.ThreadLocalRandom;
 
-public abstract class LoaderBase {
-    private static final Logger log = LoggerFactory.getLogger(LoaderBase.class);
+public abstract class LoaderBase extends TimedRunner {
     protected final JdbcClient jdbcClient;
     protected final NamedParameterJdbcTemplate jdbcTemplate;
     protected final Tables tables;
@@ -49,36 +49,31 @@ public abstract class LoaderBase {
 
         initCustomerIndex();
 
-        Logger logger = LoggerFactory.getLogger(getClass());
-
-        long start = System.currentTimeMillis();
-        long end;
-
-        timeIt(this::initItems, "item table initialization");
-        timeIt(() -> {
+        runWithTiming(this::initItems, "item table initialization");
+        runWithTiming(() -> {
             initWarehouses(whCount);
         }, "warehouse table initialization");
-        timeIt(() -> {
+        runWithTiming(() -> {
             initStocks(whCount);
         }, "stock table initialization");
-        timeIt(() -> {
+        runWithTiming(() -> {
             initDistricts(whCount);
         }, "district table initialization");
-        timeIt(() -> {
+        runWithTiming(() -> {
             initCustomers(whCount);
         }, "customer table initialization");
         if (clearHistories) {
-            timeIt(() -> {
+            runWithTiming(() -> {
                 initHistories(whCount);
             }, "history table initialization");
         }
-        timeIt(() -> {
+        runWithTiming(() -> {
             initOrders(whCount, clearHistories);
         }, "order table initialization");
-        timeIt(() -> {
+        runWithTiming(() -> {
             initNewOrders(whCount, clearHistories);
         }, "new order table initialization");
-        timeIt(() -> {
+        runWithTiming(() -> {
             initOrderLines(whCount, clearHistories);
         }, "order line table initialization");
 
@@ -294,14 +289,6 @@ public abstract class LoaderBase {
             checkTableRowCount(tables.orderLine(), whCount * Constants.DIST_PER_WH * Constants.CUST_PER_DIST * 5,
                     whCount * Constants.DIST_PER_WH * Constants.CUST_PER_DIST * 15);
         }
-    }
-
-    private void timeIt(Runnable runnable, String task) {
-        long start = System.currentTimeMillis();
-        runnable.run();
-        long end = System.currentTimeMillis();
-        Logger logger = LoggerFactory.getLogger(getClass());
-        logger.info("Finished {} in {} ms", task, end - start);
     }
 
     private void checkTableRowCount(String table, int expected) {

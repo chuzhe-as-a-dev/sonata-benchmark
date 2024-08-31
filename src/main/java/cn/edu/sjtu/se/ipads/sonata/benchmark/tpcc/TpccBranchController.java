@@ -1,11 +1,15 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exceptions.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/tpcc")
@@ -41,7 +45,23 @@ public class TpccBranchController {
 
     @PostMapping("/new-order/pg")
     public boolean pgNewOrder(@RequestBody Distribution distribution) {
-        return false;
+        try {
+            pgService.doNewOrder(distribution);
+        } catch (ItemNotFoundException e) {
+            return false;
+        }
+
+        return true;
+    }
+
+    @PostMapping("/new-order-remote/mysql")
+    public List<OrderLine> mysqlNewOrderRemote(@RequestBody NewOrder.RemoteWork work) {
+        return mysqlService.doNewOrderRemote(work);
+    }
+
+    @PostMapping("/new-order-remote/pg")
+    public List<OrderLine> pgNewOrderRemote(@RequestBody NewOrder.RemoteWork work) {
+        return pgService.doNewOrderRemote(work);
     }
 
     @PostMapping("/payment/mysql")
