@@ -5,7 +5,10 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exceptions.ItemNotFoundExcepti
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
+import com.mysql.cj.jdbc.exceptions.MySQLTimeoutException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.sql.BatchUpdateException;
 import java.util.List;
 
 @RestController
@@ -46,6 +50,12 @@ public class TpccBranchController {
                  | GlobalTransactionAbort // Failure of nested branch
                 e) {
             return false;
+        } catch (UncategorizedSQLException e) {
+            if (e.getCause() instanceof BatchUpdateException && e.getCause()
+                    .getCause() instanceof MySQLTimeoutException) {
+                return false;
+            }
+            throw e;
         }
 
         return true;
@@ -62,6 +72,12 @@ public class TpccBranchController {
                  | GlobalTransactionAbort // Failure of nested branch
                 e) {
             return false;
+        } catch (UncategorizedSQLException e) {
+            if (e.getCause() instanceof BatchUpdateException && e.getCause()
+                    .getCause() instanceof MySQLTimeoutException) {
+                return false;
+            }
+            throw e;
         }
 
         return true;
@@ -74,8 +90,15 @@ public class TpccBranchController {
         } catch (ItemNotFoundException // Error by TPC-C spec
                  | PessimisticLockingFailureException  // Intra-branch deadlock
                  | CannotCreateTransactionException  // Timeout caused by inter-branch deadlock
+                 | QueryTimeoutException  // Timeout caused by inter-branch deadlock
                 e) {
             return null;
+        } catch (UncategorizedSQLException e) {
+            if (e.getCause() instanceof BatchUpdateException && e.getCause()
+                    .getCause() instanceof MySQLTimeoutException) {
+                return null;
+            }
+            throw e;
         }
     }
 
@@ -86,9 +109,16 @@ public class TpccBranchController {
         } catch (ItemNotFoundException // Error by TPC-C spec
                  | PessimisticLockingFailureException  // Intra-branch deadlock
                  | CannotCreateTransactionException  // Timeout caused by inter-branch deadlock
+                 | QueryTimeoutException  // Timeout caused by inter-branch deadlock
                  | TransactionSystemException  // PG prepare time failures
                 e) {
             return null;
+        } catch (UncategorizedSQLException e) {
+            if (e.getCause() instanceof BatchUpdateException && e.getCause()
+                    .getCause() instanceof MySQLTimeoutException) {
+                return null;
+            }
+            throw e;
         }
     }
 
