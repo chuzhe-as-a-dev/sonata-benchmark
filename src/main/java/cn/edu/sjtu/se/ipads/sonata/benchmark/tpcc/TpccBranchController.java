@@ -4,6 +4,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exceptions.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionSystemException;
@@ -42,6 +43,7 @@ public class TpccBranchController {
         } catch (ItemNotFoundException // Error by TPC-C spec
                  | PessimisticLockingFailureException  // Intra-branch deadlock
                  | CannotCreateTransactionException  // Timeout caused by inter-branch deadlock
+                 | GlobalTransactionAbort // Failure of nested branch
                 e) {
             return false;
         }
@@ -57,6 +59,7 @@ public class TpccBranchController {
                  | PessimisticLockingFailureException  // Intra-branch deadlock
                  | CannotCreateTransactionException  // Timeout caused by inter-branch deadlock
                  | TransactionSystemException  // PG prepare time failures
+                 | GlobalTransactionAbort // Failure of nested branch
                 e) {
             return false;
         }

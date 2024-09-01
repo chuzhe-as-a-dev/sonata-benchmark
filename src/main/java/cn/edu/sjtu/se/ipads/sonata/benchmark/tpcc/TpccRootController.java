@@ -28,18 +28,17 @@ import java.util.stream.Stream;
 @RestController
 @RequestMapping("/tpcc")
 public class TpccRootController {
+    public record WorkRequest(Distribution distribution, Mix mix) {
+    }
+
     private final Logger logger = LoggerFactory.getLogger(TpccRootController.class);
 
     private final RestClient aggregateClient;
     private final TpccWorkService workService;
 
-    public record WorkRequest(Distribution distribution, Mix mix) {
-    }
 
-    public TpccRootController(RestClient.Builder builder,
-                              SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                              BenchmarkProperties benchmarkProperties,
-                              TpccWorkService workService,
+    public TpccRootController(RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor,
+                              BenchmarkProperties benchmarkProperties, TpccWorkService workService,
                               ServerProperties serverProperties) {
         this.workService = workService;
 
@@ -51,6 +50,7 @@ public class TpccRootController {
 
     @PostMapping("/run")
     public ResponseEntity<RunResult> run(@RequestParam(defaultValue = "10") int warehouses,
+                                         @RequestParam(defaultValue = "1") int remoteOrderPercentage,
                                          @RequestParam(defaultValue = "PT0S") Duration warmUp,
                                          @RequestParam(defaultValue = "PT1S") Duration duration,
                                          @RequestParam(defaultValue = "PT0S") Duration coolDown,
@@ -61,6 +61,11 @@ public class TpccRootController {
         if (pgPercentage < 0 || pgPercentage > 100) {
             return ResponseEntity.badRequest()
                     .body(new RunResult("bad request", "pgPercentage should be within [0, 100].", 0, null));
+        }
+
+        if (remoteOrderPercentage < 0 || remoteOrderPercentage > 100) {
+            return ResponseEntity.badRequest()
+                    .body(new RunResult("bad request", "remoteItemChance should be within [0, 100].", 0, null));
         }
 
         workService.init(warehouses, clearHistories);
@@ -100,11 +105,8 @@ public class TpccRootController {
                 }
                 lowerDistrictId += 1;
 
-                Distribution distribution = new Distribution(w_id,
-                        lowerDistrictId,
-                        upperDistrictId,
-                        warehouses,
-                        pgPercentage);
+                Distribution distribution = new Distribution(w_id, lowerDistrictId, upperDistrictId, warehouses,
+                        pgPercentage, remoteOrderPercentage);
                 distributions.add(distribution);
             }
         }
@@ -172,13 +174,9 @@ public class TpccRootController {
             totalRunTimeInSec = (System.currentTimeMillis() - startTimeInMs) / 1000.0;
             metaSummary = new StringBuilder(String.format(
                     "[Micro] All queries finished in %.01fs (including %.01fs/%.01fs warm-up/cool-down)\n",
-                    totalRunTimeInSec,
-                    warmUp.toMillis() / 1000.0,
-                    coolDown.toMillis() / 1000.0));
+                    totalRunTimeInSec, warmUp.toMillis() / 1000.0, coolDown.toMillis() / 1000.0));
             metaSummary.append(String.format("[Micro] Measure Duration: %.01fs, Concurrency: %d, Mode: %s ========\n",
-                    duration.toMillis() / 1000.0,
-                    concurrency,
-                    mode));
+                    duration.toMillis() / 1000.0, concurrency, mode));
         }
 
         List<Long> aggregateInNs = Stream.concat(successLatenciesInNs.stream(), failureLatenciesInNs.stream())

@@ -112,7 +112,7 @@ public class NewOrder {
             int itemId = Routines.getItemID();
             int orderQuantity = Routines.randomNumber(1, 10);
 
-            if (Routines.randomNumber(1, 100) > 1) {
+            if (Routines.randomNumber(1, 100) > dist.remoteItemChance()) {
                 itemIDs.add(itemId);
                 orderQuantities.add(orderQuantity);
                 orderLineNumbers.add(orderLineNumber);
