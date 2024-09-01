@@ -4,6 +4,9 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exceptions.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -36,7 +39,10 @@ public class TpccBranchController {
     public boolean mysqlNewOrder(@RequestBody Distribution distribution) {
         try {
             mysqlService.doNewOrder(distribution);
-        } catch (ItemNotFoundException e) {
+        } catch (ItemNotFoundException // Error by TPC-C spec
+                 | PessimisticLockingFailureException  // Intra-branch deadlock
+                 | CannotCreateTransactionException  // Timeout caused by inter-branch deadlock
+                e) {
             return false;
         }
 
@@ -47,7 +53,11 @@ public class TpccBranchController {
     public boolean pgNewOrder(@RequestBody Distribution distribution) {
         try {
             pgService.doNewOrder(distribution);
-        } catch (ItemNotFoundException e) {
+        } catch (ItemNotFoundException // Error by TPC-C spec
+                 | PessimisticLockingFailureException  // Intra-branch deadlock
+                 | CannotCreateTransactionException  // Timeout caused by inter-branch deadlock
+                 | TransactionSystemException  // PG prepare time failures
+                e) {
             return false;
         }
 
@@ -56,12 +66,27 @@ public class TpccBranchController {
 
     @PostMapping("/new-order-remote/mysql")
     public List<OrderLine> mysqlNewOrderRemote(@RequestBody NewOrder.RemoteWork work) {
-        return mysqlService.doNewOrderRemote(work);
+        try {
+            return mysqlService.doNewOrderRemote(work);
+        } catch (ItemNotFoundException // Error by TPC-C spec
+                 | PessimisticLockingFailureException  // Intra-branch deadlock
+                 | CannotCreateTransactionException  // Timeout caused by inter-branch deadlock
+                e) {
+            return null;
+        }
     }
 
     @PostMapping("/new-order-remote/pg")
     public List<OrderLine> pgNewOrderRemote(@RequestBody NewOrder.RemoteWork work) {
-        return pgService.doNewOrderRemote(work);
+        try {
+            return pgService.doNewOrderRemote(work);
+        } catch (ItemNotFoundException // Error by TPC-C spec
+                 | PessimisticLockingFailureException  // Intra-branch deadlock
+                 | CannotCreateTransactionException  // Timeout caused by inter-branch deadlock
+                 | TransactionSystemException  // PG prepare time failures
+                e) {
+            return null;
+        }
     }
 
     @PostMapping("/payment/mysql")
