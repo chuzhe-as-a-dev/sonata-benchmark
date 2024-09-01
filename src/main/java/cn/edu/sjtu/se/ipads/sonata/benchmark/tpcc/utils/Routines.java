@@ -200,7 +200,11 @@ public class Routines {
     }
 
     public static int randomNumber(int min, int max) {
-        return (int) (ThreadLocalRandom.current().nextDouble() * (max - min + 1) + min);
+        return randomNumber(min, max, ThreadLocalRandom.current());
+    }
+
+    public static int randomNumber(int min, int max, Random random) {
+        return (int) (random.nextDouble() * (max - min + 1) + min);
     }
 
     public static int nonUniformRandom(int A, int C, int min, int max) {
@@ -208,29 +212,26 @@ public class Routines {
     }
 
     public static int getRandomCount(int w_id, int c, int d) {
-        Customer customer = new Customer(c,
-                d,
-                w_id,
-                0,
-                0,
-                null,
-                0,
-                0,
-                0,
-                0,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null);
+        Customer customer = new Customer(c, d, w_id, 0, 0, null, 0, 0, 0, 0, null, null, null, null, null, null, null,
+                null, null, null, null);
         Random random = new Random(customer.hashCode());
 
-        return randomNumber(5, 15);
+        return randomNumber(5, 15, random);
+    }
+
+    public static String makeDataField() {
+        int randPct = randomNumber(1, 100);
+        int len = randomNumber(26, 50);
+        String data;
+        if (randPct > 10) {
+            // 90% of time i/s_data isa random string of length [26 ... 50]
+            data = randomStr(len);
+        } else {
+            // 10% of time i/s_data has "ORIGINAL" crammed somewhere in middle
+            int startORIGINAL = randomNumber(2, (len - 8));
+            data = randomStr(startORIGINAL - 1) + "ORIGINAL" + randomStr(len - startORIGINAL - 9);
+        }
+
+        return data;
     }
 }

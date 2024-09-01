@@ -7,7 +7,7 @@ public record Warehouse(int w_id, float w_ytd, double w_tax, String w_name, Stri
     static public Warehouse makeOne(int w_id) {
         float w_ytd = 300000;
 
-        // random within [0.0000 .. 0.2000]
+        // random within [0.0000 ... 0.2000]
         double w_tax = (Routines.randomNumber(0, 2000)) / 10000.0;
         String w_name = Routines.randomStr(Routines.randomNumber(6, 10));
         String w_street_1 = Routines.randomStr(Routines.randomNumber(10, 20));

@@ -5,8 +5,6 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Tables;
 import cn.edu.sjtu.se.ipads.sonata.utils.TimedRunner;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -210,7 +208,7 @@ public abstract class LoaderBase extends TimedRunner {
                     }
 
                     for (int o_id = 1; o_id <= Constants.CUST_PER_DIST; o_id++) {
-                        orders.add(Order.makeOne(o_id, w_id, d_id, c_ids[o_id - 1]));
+                        orders.add(Order.makeOne(o_id, d_id, w_id, c_ids[o_id - 1]));
                     }
                 }
 
@@ -237,7 +235,7 @@ public abstract class LoaderBase extends TimedRunner {
                         // 900 rows in the ORDER table for that district (i.e.,
                         // with NO_O_ID between 2,101 and 3,000)
                         if (o_id >= Constants.FIRST_UNPROCESSED_O_ID) {
-                            newOrders.add(new NewOrder(w_id, d_id, o_id));
+                            newOrders.add(new NewOrder(o_id, d_id, w_id));
                         }
                     }
                 }
@@ -261,7 +259,7 @@ public abstract class LoaderBase extends TimedRunner {
                     for (int o_id = 1; o_id <= Constants.CUST_PER_DIST; o_id++) {
                         var count = Routines.getRandomCount(w_id, o_id, d_id);
                         for (int l = 1; l <= count; l++) {
-                            orderLines.add(OrderLine.makeOne(w_id, d_id, o_id, l));
+                            orderLines.add(OrderLine.makeOne(o_id, d_id, w_id, l));
                         }
                     }
                     jdbcTemplate.batchUpdate(stmts.insertOrderLines, SqlParameterSourceUtils.createBatch(orderLines));

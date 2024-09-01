@@ -19,16 +19,7 @@ public record District(int d_id, int d_w_id, int d_next_o_id, float d_ytd, float
         String d_state = Routines.randomStr(3).toUpperCase();
         String d_zip = "123456789";
 
-        return new District(d_id,
-                d_w_id,
-                d_next_o_id,
-                d_ytd,
-                d_tax,
-                d_name,
-                d_street_1,
-                d_street_2,
-                d_city,
-                d_state,
+        return new District(d_id, d_w_id, d_next_o_id, d_ytd, d_tax, d_name, d_street_1, d_street_2, d_city, d_state,
                 d_zip);
     }
 }

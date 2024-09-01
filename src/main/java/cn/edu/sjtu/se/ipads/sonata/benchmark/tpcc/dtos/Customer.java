@@ -42,26 +42,8 @@ public record Customer(int c_id, int c_d_id, int c_w_id, int c_payment_cnt, int 
         var c_middle = "OE";
         var c_data = Routines.randomStr(Routines.randomNumber(300, 500));
 
-        return new Customer(c_id,
-                c_d_id,
-                c_w_id,
-                c_payment_cnt,
-                c_delivery_cnt,
-                new Timestamp(System.currentTimeMillis()),
-                c_discount,
-                c_credit_lim,
-                c_balance,
-                c_ytd_payment,
-                c_credit,
-                c_last,
-                c_first,
-                c_street_1,
-                c_street_2,
-                c_city,
-                c_state,
-                c_zip,
-                c_phone,
-                c_middle,
-                c_data);
+        return new Customer(c_id, c_d_id, c_w_id, c_payment_cnt, c_delivery_cnt,
+                new Timestamp(System.currentTimeMillis()), c_discount, c_credit_lim, c_balance, c_ytd_payment, c_credit,
+                c_last, c_first, c_street_1, c_street_2, c_city, c_state, c_zip, c_phone, c_middle, c_data);
     }
 }
