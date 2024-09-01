@@ -49,33 +49,17 @@ public abstract class LoaderBase extends TimedRunner {
 
         initCustomerIndex();
 
-        runWithTiming(this::initItems, "item table initialization");
-        runWithTiming(() -> {
-            initWarehouses(whCount);
-        }, "warehouse table initialization");
-        runWithTiming(() -> {
-            initStocks(whCount);
-        }, "stock table initialization");
-        runWithTiming(() -> {
-            initDistricts(whCount);
-        }, "district table initialization");
-        runWithTiming(() -> {
-            initCustomers(whCount);
-        }, "customer table initialization");
+        initItems();
+        initWarehouses(whCount);
+        initStocks(whCount);
+        initDistricts(whCount);
+        initCustomers(whCount);
         if (clearHistories) {
-            runWithTiming(() -> {
-                initHistories(whCount);
-            }, "history table initialization");
+            initHistories(whCount);
         }
-        runWithTiming(() -> {
-            initOrders(whCount, clearHistories);
-        }, "order table initialization");
-        runWithTiming(() -> {
-            initNewOrders(whCount, clearHistories);
-        }, "new order table initialization");
-        runWithTiming(() -> {
-            initOrderLines(whCount, clearHistories);
-        }, "order line table initialization");
+        initOrders(whCount, clearHistories);
+        initNewOrders(whCount, clearHistories);
+        initOrderLines(whCount, clearHistories);
 
         // GC here because many small objects are created, especially at 1st init or when wh count increases.
         System.gc();
