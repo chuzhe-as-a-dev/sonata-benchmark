@@ -66,7 +66,7 @@ public class MicroWorkService extends BaseWorkService {
 
             boolean callPg = random.nextInt(100) < pgPercentage;
             String url = callPg ? "/micro/branch/pg" : "/micro/branch/mysql";
-            RestClient client = callPg ? mysqlRestClient : pgRestClient;
+            RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
             try {
                 BranchRequest params = new BranchRequest(i, readSet, writeSet);

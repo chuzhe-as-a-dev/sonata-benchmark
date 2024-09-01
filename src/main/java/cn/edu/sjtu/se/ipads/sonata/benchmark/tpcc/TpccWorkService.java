@@ -75,7 +75,7 @@ public class TpccWorkService extends BaseWorkService {
 
     public boolean doNewOrder(Distribution distribution, boolean callPg) {
         String url = callPg ? "/tpcc/new-order/pg" : "/tpcc/new-order/mysql";
-        RestClient client = callPg ? mysqlRestClient : pgRestClient;
+        RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
         boolean ok;
         try {
@@ -91,7 +91,7 @@ public class TpccWorkService extends BaseWorkService {
 
     public boolean doPayment(Distribution distribution, boolean callPg) {
         String url = callPg ? "/tpcc/payment/pg" : "/tpcc/payment/mysql";
-        RestClient client = callPg ? mysqlRestClient : pgRestClient;
+        RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
         boolean ok;
         try {
@@ -107,7 +107,7 @@ public class TpccWorkService extends BaseWorkService {
 
     public boolean doOrderStatus(Distribution distribution, boolean callPg) {
         String url = callPg ? "/tpcc/order-status/pg" : "/tpcc/order-status/mysql";
-        RestClient client = callPg ? mysqlRestClient : pgRestClient;
+        RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
         boolean ok;
         try {
@@ -123,7 +123,7 @@ public class TpccWorkService extends BaseWorkService {
 
     public boolean doDelivery(Distribution distribution, boolean callPg) {
         String url = callPg ? "/tpcc/delivery/pg" : "/tpcc/delivery/mysql";
-        RestClient client = callPg ? mysqlRestClient : pgRestClient;
+        RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
         boolean ok;
         try {
@@ -139,7 +139,7 @@ public class TpccWorkService extends BaseWorkService {
 
     public boolean doStockLevel(Distribution distribution, boolean callPg) {
         String url = callPg ? "/tpcc/stock-level/pg" : "/tpcc/stock-level/mysql";
-        RestClient client = callPg ? mysqlRestClient : pgRestClient;
+        RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
         boolean ok;
         try {
