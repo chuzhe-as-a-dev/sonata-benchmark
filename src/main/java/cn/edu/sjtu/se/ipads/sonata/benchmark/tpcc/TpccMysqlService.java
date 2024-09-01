@@ -21,6 +21,7 @@ import javax.sql.DataSource;
 import java.util.List;
 
 @Service
+@Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
 public class TpccMysqlService extends BaseService {
     private final LoaderMysql loaderMysql;
     private final NewOrder newOrder;
@@ -40,7 +41,6 @@ public class TpccMysqlService extends BaseService {
         loaderMysql.init(whCount, clearHistories);
     }
 
-    @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
     public void doNewOrder(Distribution dist) {
         var result = newOrder.runPt1(dist);
         var orderLines = result.getLeft();
@@ -75,7 +75,6 @@ public class TpccMysqlService extends BaseService {
         newOrder.newOrderLocalPt2(orderLines);
     }
 
-    @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
     public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork work) {
         return newOrder.newOrderRemote(work);
     }

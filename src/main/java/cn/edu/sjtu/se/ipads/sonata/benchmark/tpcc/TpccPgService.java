@@ -21,6 +21,7 @@ import javax.sql.DataSource;
 import java.util.List;
 
 @Service
+@Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE)
 public class TpccPgService extends BaseService {
 
     private final LoaderPg pgLoader;
@@ -40,7 +41,6 @@ public class TpccPgService extends BaseService {
         pgLoader.init(warehouses, clearHistories);
     }
 
-    @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE)
     public void doNewOrder(Distribution dist) {
         var result = newOrder.runPt1(dist);
         var orderLines = result.getLeft();
@@ -75,7 +75,6 @@ public class TpccPgService extends BaseService {
         newOrder.newOrderLocalPt2(orderLines);
     }
 
-    @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
     public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork work) {
         return newOrder.newOrderRemote(work);
     }
