@@ -280,7 +280,8 @@ public class NewOrder {
     private void insertOrder(int w_id, int d_id, int c_id, int o_ol_cnt, int o_all_local, int o_id) {
         //language=GenericSQL
         int result = jdbcClient.sql(insertOrder)
-                .paramSource(new Order(o_id, d_id, w_id, c_id, null, o_ol_cnt, o_all_local, null))
+                .paramSource(new Order(o_id, d_id, w_id, c_id, null, o_ol_cnt, o_all_local,
+                        new Timestamp(System.currentTimeMillis())))
                 .update();
         if (result == 0) {
             logger.warn("open order not inserted");
