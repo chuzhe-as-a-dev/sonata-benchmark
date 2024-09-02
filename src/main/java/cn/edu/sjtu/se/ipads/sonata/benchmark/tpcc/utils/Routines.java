@@ -1,10 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils;
 
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.Customer;
-
 import java.sql.SQLException;
-import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class Routines {
@@ -187,7 +184,7 @@ public class Routines {
         return nonUniformRandom(8191, OL_I_ID_C, 1, Constants.ITEM_COUNT);
     }
 
-    public static int getCustomerID() {
+    public static int getCustomerId() {
         return nonUniformRandom(1023, C_ID_C, 1, Constants.CUST_PER_DIST);
     }
 
