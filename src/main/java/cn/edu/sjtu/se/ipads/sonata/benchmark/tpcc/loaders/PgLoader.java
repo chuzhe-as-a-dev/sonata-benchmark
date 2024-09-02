@@ -1,25 +1,25 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.TablesPg;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.PgTables;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
 
 @Component
-public class LoaderPg extends LoaderBase {
-    public LoaderPg(@Qualifier("pgDataSource") DataSource pgDataSource, TablesPg tableNamesPg, DdlsPg ddlsPg) {
-        super(pgDataSource, tableNamesPg, ddlsPg);
+public class PgLoader extends Loader {
+    public PgLoader(@Qualifier("pgDataSource") DataSource dataSource, PgTables tables, PgDdl ddl) {
+        super(dataSource, tables, ddl);
     }
 
     @Override
     protected void preInit() {
-        jdbcClient.sql(DdlsPg.SCHEMA_DDL).update();
+        jdbcClient.sql(PgDdl.SCHEMA_DDL).update();
     }
 
     @Override
     protected void initCustomerIndex() {
-        jdbcClient.sql(ddls.customerIdx()).update();
+        jdbcClient.sql(ddl.customerIdx()).update();
     }
 
     @Override

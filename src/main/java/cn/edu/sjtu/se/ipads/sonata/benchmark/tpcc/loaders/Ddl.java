@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders;
 
-public interface Ddls {
+public interface Ddl {
     String warehouse();
     String item();
     String stock();

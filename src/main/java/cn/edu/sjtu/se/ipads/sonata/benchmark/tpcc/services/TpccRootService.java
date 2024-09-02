@@ -1,13 +1,11 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.BaseWorkService;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.BaseRootService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Mix;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
-import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import io.seata.spring.annotation.GlobalTransactional;
-import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -17,28 +15,19 @@ import org.springframework.web.client.RestClientResponseException;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
-public class TpccWorkService extends BaseWorkService {
-    public static boolean atPg(int warehouseId, int numWarehouses, int pgPercentage) {
-        return warehouseId <= (pgPercentage / 100.0 * numWarehouses);
-    }
-
-    public TpccWorkService(RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                           BenchmarkProperties benchmarkProperties, ServerProperties serverProperties) {
-        super(builder, seataRestTemplateInterceptor, benchmarkProperties, serverProperties);
-    }
-
+public class TpccRootService extends BaseRootService {
     public void init(int warehouses, boolean clearHistories) {
         runWithTiming(() -> {
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
             params.add("warehouses", String.valueOf(warehouses));
             params.add("clearHistories", String.valueOf(clearHistories));
 
-            mysqlRestClient.post().uri("/tpcc/init/mysql").body(params).retrieve().toBodilessEntity();
-            pgRestClient.post().uri("/tpcc/init/pg").body(params).retrieve().toBodilessEntity();
+            mysqlRestClient.post().uri("/tpcc/mysql/init").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/pg/init").body(params).retrieve().toBodilessEntity();
         }, "loading TPC-C databases");
     }
 
-    @GlobalTransactional(timeoutMills = 1000)
+    @GlobalTransactional
     public void doWorkTxn(Distribution distribution, Mix mix) {
         boolean ok = doWork(distribution, mix);
         if (!ok) {
@@ -48,7 +37,7 @@ public class TpccWorkService extends BaseWorkService {
     }
 
     public boolean doWork(Distribution dist, Mix mix) {
-        boolean pgHomeWarehouse = atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
+        boolean pgHomeWarehouse = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
 
         int dice = ThreadLocalRandom.current().nextInt(100);
         if (dice < mix.newOrder()) {
@@ -74,7 +63,7 @@ public class TpccWorkService extends BaseWorkService {
     }
 
     public boolean doNewOrder(Distribution distribution, boolean callPg) {
-        String url = callPg ? "/tpcc/new-order/pg" : "/tpcc/new-order/mysql";
+        String url = callPg ? "/tpcc/pg/new-order" : "/tpcc/mysql/new-order";
         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
         boolean ok;
@@ -90,7 +79,7 @@ public class TpccWorkService extends BaseWorkService {
     }
 
     public boolean doPayment(Distribution distribution, boolean callPg) {
-        String url = callPg ? "/tpcc/payment/pg" : "/tpcc/payment/mysql";
+        String url = callPg ? "/tpcc/pg/payment" : "/tpcc/mysql/payment";
         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
         boolean ok;
@@ -106,7 +95,7 @@ public class TpccWorkService extends BaseWorkService {
     }
 
     public boolean doOrderStatus(Distribution distribution, boolean callPg) {
-        String url = callPg ? "/tpcc/order-status/pg" : "/tpcc/order-status/mysql";
+        String url = callPg ? "/tpcc/pg/order-status" : "/tpcc/mysql/order-status";
         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
         boolean ok;
@@ -122,7 +111,7 @@ public class TpccWorkService extends BaseWorkService {
     }
 
     public boolean doDelivery(Distribution distribution, boolean callPg) {
-        String url = callPg ? "/tpcc/delivery/pg" : "/tpcc/delivery/mysql";
+        String url = callPg ? "/tpcc/pg/delivery" : "/tpcc/mysql/delivery";
         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
         boolean ok;
@@ -138,7 +127,7 @@ public class TpccWorkService extends BaseWorkService {
     }
 
     public boolean doStockLevel(Distribution distribution, boolean callPg) {
-        String url = callPg ? "/tpcc/stock-level/pg" : "/tpcc/stock-level/mysql";
+        String url = callPg ? "/tpcc/pg/stock-level" : "/tpcc/mysql/stock-level";
         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
         boolean ok;

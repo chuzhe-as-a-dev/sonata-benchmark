@@ -9,6 +9,10 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class Routines {
 
+    public static boolean atPg(int warehouseId, int numWarehouses, int pgPercentage) {
+        return warehouseId <= (pgPercentage / 100.0 * numWarehouses);
+    }
+
     public static class RandomGenerator extends java.util.Random {
         static final long serialVersionUID = 0;
 

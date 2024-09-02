@@ -1,0 +1,94 @@
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controllers;
+
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services.TpccBranchService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exceptions.ItemNotFoundException;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
+import com.mysql.cj.jdbc.exceptions.MySQLTimeoutException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.jdbc.UncategorizedSQLException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionSystemException;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+
+import java.sql.BatchUpdateException;
+import java.util.List;
+
+public class TpccBranchController {
+    private final TpccBranchService service;
+
+    public TpccBranchController(TpccBranchService service) {
+        this.service = service;
+    }
+
+    @PostMapping("/init")
+    public void init(int warehouses, boolean clearHistories) {
+        service.init(warehouses, clearHistories);
+    }
+
+    @PostMapping("/new-order")
+    public boolean newOrder(@RequestBody Distribution distribution) {
+        try {
+            service.doNewOrder(distribution);
+        } catch (ItemNotFoundException // Error by TPC-C spec
+                 | PessimisticLockingFailureException  // Intra-branch deadlock
+                 | CannotCreateTransactionException  // Timeout caused by inter-branch deadlock
+                 | TransactionSystemException  // PG prepare time failures
+                 | GlobalTransactionAbort // Failure of nested branch
+                e) {
+            return false;
+        } catch (UncategorizedSQLException e) {
+            if (e.getCause() instanceof BatchUpdateException && e.getCause()
+                    .getCause() instanceof MySQLTimeoutException) {
+                return false;
+            }
+            throw e;
+        }
+
+        return true;
+    }
+
+    @PostMapping("/new-order-remote")
+    public List<OrderLine> newOrderRemote(@RequestBody NewOrder.RemoteWork work) {
+        try {
+            return service.doNewOrderRemote(work);
+        } catch (ItemNotFoundException // Error by TPC-C spec
+                 | PessimisticLockingFailureException  // Intra-branch deadlock
+                 | CannotCreateTransactionException  // Timeout caused by inter-branch deadlock
+                 | QueryTimeoutException  // Timeout caused by inter-branch deadlock
+                 | TransactionSystemException  // PG prepare time failures
+                e) {
+            return null;
+        } catch (UncategorizedSQLException e) {
+            if (e.getCause() instanceof BatchUpdateException && e.getCause()
+                    .getCause() instanceof MySQLTimeoutException) {
+                return null;
+            }
+            throw e;
+        }
+    }
+
+    @PostMapping("/payment")
+    public boolean payment(@RequestBody Distribution distribution) {
+        return false;
+    }
+
+    @PostMapping("/order-status")
+    public boolean orderStatus(@RequestBody Distribution distribution) {
+        return false;
+    }
+
+    @PostMapping("/delivery")
+    public boolean delivery(@RequestBody Distribution distribution) {
+        return false;
+    }
+
+    @PostMapping("/stock-level")
+    public boolean stockLevel(@RequestBody Distribution distribution) {
+        return false;
+    }
+}

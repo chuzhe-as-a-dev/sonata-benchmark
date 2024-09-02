@@ -96,7 +96,7 @@ public class NewOrder {
     }
 
 
-    public Pair<List<OrderLine>, List<RemoteWork>> runPt1(Distribution dist) {
+    public Pair<List<OrderLine>, List<RemoteWork>> part1(Distribution dist) {
         int districtID = Routines.randomNumber(dist.districtLowerId(), dist.districtUpperId());
         int customerID = Routines.getCustomerID();
 
@@ -137,8 +137,8 @@ public class NewOrder {
             }
         }
 
-        var orderIdAndOrderLines = newOrderLocalPt1(dist.warehouseId(), districtID, customerID, numItems, allLocal,
-                itemIDs, orderQuantities, orderLineNumbers);
+        var orderIdAndOrderLines = beginThenHandleLocalItems(dist.warehouseId(), districtID, customerID, numItems,
+                allLocal, itemIDs, orderQuantities, orderLineNumbers);
 
         // Order id is only available after pt1
         List<RemoteWork> remoteWorks = new ArrayList<>();
@@ -152,9 +152,10 @@ public class NewOrder {
     }
 
     // Pt1 processes the local order line item and return order id & line item info for pt2 to do insert
-    private Pair<Integer, List<OrderLine>> newOrderLocalPt1(int w_id, int d_id, int c_id, int o_ol_cnt, int o_all_local,
-                                                            List<Integer> itemIDs, List<Integer> orderQuantities,
-                                                            List<Integer> orderLineNumbers) {
+    private Pair<Integer, List<OrderLine>> beginThenHandleLocalItems(int w_id, int d_id, int c_id, int o_ol_cnt,
+                                                                     int o_all_local, List<Integer> itemIDs,
+                                                                     List<Integer> orderQuantities,
+                                                                     List<Integer> orderLineNumbers) {
         getCustomer(w_id, d_id, c_id);
         getWarehouse(w_id);
         int d_next_o_id = getDistrict(w_id, d_id);
@@ -183,13 +184,13 @@ public class NewOrder {
     }
 
     // Pt2 inserts order line rows, with district info potentially retrieved from remote stock
-    public void newOrderLocalPt2(List<OrderLine> orderLines) {
+    public void part2(List<OrderLine> orderLines) {
         //language=GenericSQL
         jdbcTemplate.batchUpdate(insertOrderLine, SqlParameterSourceUtils.createBatch(orderLines));
     }
 
     // Remote retrieve and update the stock info of remote items
-    public List<OrderLine> newOrderRemote(RemoteWork remoteWork) {
+    public List<OrderLine> handleRemoteItems(RemoteWork remoteWork) {
         int w_id = remoteWork.orderWarehouseId;
         int d_id = remoteWork.orderDistrictId;
         int o_id = remoteWork.orderId;
@@ -223,7 +224,7 @@ public class NewOrder {
         float ol_amount = ol_quantity * i_price;
 
         Map<String, Object> s = getStock(ol_supply_w_id, ol_i_id);
-        int s_quantity = (int) s.get("S_QUANTITY");
+        int s_quantity = (int) s.get("s_quantity");
         if (s_quantity - ol_quantity >= 10) {
             s_quantity -= ol_quantity;
         } else {

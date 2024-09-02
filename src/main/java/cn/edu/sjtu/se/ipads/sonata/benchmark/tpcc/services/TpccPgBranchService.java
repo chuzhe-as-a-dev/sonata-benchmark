@@ -1,0 +1,34 @@
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services;
+
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.PgLoader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.PgTables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+import javax.sql.DataSource;
+import java.util.List;
+
+@Service
+@Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE, timeout = 2)
+public class TpccPgBranchService extends TpccBranchService {
+    public TpccPgBranchService(PgLoader loader, @Qualifier("pgDataSource") DataSource dataSource, PgTables tables) {
+        super(loader, dataSource, tables);
+    }
+
+    /*
+     * @Transactional does not propagate up to parent classes, so we re-declare here
+     */
+
+    public void doNewOrder(Distribution dist) {
+        super.doNewOrder(dist);
+    }
+
+    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork work) {
+        return super.doNewOrderRemote(work);
+    }
+}

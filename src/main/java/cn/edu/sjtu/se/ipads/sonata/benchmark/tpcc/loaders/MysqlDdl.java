@@ -3,7 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders;
 import org.springframework.stereotype.Component;
 
 @Component
-public class DdlsMysql implements Ddls {
+public class MysqlDdl implements Ddl {
     //language=MySQL
     static final public String WH_DDL = """
             CREATE TABLE IF NOT EXISTS tpcc_warehouse (
@@ -142,6 +142,8 @@ public class DdlsMysql implements Ddls {
                 PRIMARY KEY (no_w_id, no_d_id, no_o_id)
             )""";
 
+    // No foreign key (ol_supply_w_id, ol_i_id)->tpcc_stock(s_w_id, s_i_id), because with warehouse partitioning, it
+    // causes cross-warehouse references
     //language=MySQL
     static final public String OL_DDL = """
             CREATE TABLE IF NOT EXISTS tpcc_order_line (
@@ -156,7 +158,6 @@ public class DdlsMysql implements Ddls {
                 ol_quantity    int           NOT NULL,
                 ol_dist_info   char(24)      NOT NULL,
                 FOREIGN KEY (ol_w_id, ol_d_id, ol_o_id) REFERENCES tpcc_order (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
-                FOREIGN KEY (ol_supply_w_id, ol_i_id) REFERENCES tpcc_stock (s_w_id, s_i_id) ON DELETE CASCADE,
                 PRIMARY KEY (ol_w_id, ol_d_id, ol_o_id, ol_number)
             )""";
 

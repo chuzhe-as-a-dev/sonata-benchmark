@@ -33,14 +33,12 @@ public class MicroRootController {
     private final Logger logger = LoggerFactory.getLogger(MicroRootController.class);
 
     private final RestClient aggregateClient;
-    private final MicroWorkService workService;
+    private final MicroRootService workService;
 
     public enum Mode {NO_TXN, TXN}
 
-    public MicroRootController(RestClient.Builder builder,
-                               SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                               BenchmarkProperties benchmarkProperties,
-                               MicroWorkService workService,
+    public MicroRootController(RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor,
+                               BenchmarkProperties benchmarkProperties, MicroRootService workService,
                                ServerProperties serverProperties) {
         this.workService = workService;
 
@@ -148,13 +146,9 @@ public class MicroRootController {
             totalRunTimeInSec = (System.currentTimeMillis() - startTimeInMs) / 1000.0;
             metaSummary = new StringBuilder(String.format(
                     "[Micro] All queries finished in %.01fs (including %.01fs/%.01fs warm-up/cool-down)\n",
-                    totalRunTimeInSec,
-                    warmUp.toMillis() / 1000.0,
-                    coolDown.toMillis() / 1000.0));
+                    totalRunTimeInSec, warmUp.toMillis() / 1000.0, coolDown.toMillis() / 1000.0));
             metaSummary.append(String.format("[Micro] Measure Duration: %.01fs, Concurrency: %d, Mode: %s ========\n",
-                    duration.toMillis() / 1000.0,
-                    concurrency,
-                    mode));
+                    duration.toMillis() / 1000.0, concurrency, mode));
         }
 
         List<Long> aggregateInNs = Stream.concat(successLatenciesInNs.stream(), failureLatenciesInNs.stream())
@@ -183,10 +177,7 @@ public class MicroRootController {
     }
 
     @PostMapping("/unit-of-work-txn")
-    public boolean workUnitTxn(int pgPercentage,
-                               int branches,
-                               int readsPerBranch,
-                               int writesPerBranch,
+    public boolean workUnitTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
                                int tableSize) throws Throwable {
         try {
             workService.doWorkTxn(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);

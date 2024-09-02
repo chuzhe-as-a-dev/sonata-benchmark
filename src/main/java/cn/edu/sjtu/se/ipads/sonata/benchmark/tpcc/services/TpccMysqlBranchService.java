@@ -1,9 +1,9 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.LoaderMysql;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.TablesMysql;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.MysqlLoader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.MysqlTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
@@ -18,16 +18,15 @@ import javax.sql.DataSource;
 import java.util.List;
 
 @Service
-@Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE, timeout = 10)
-public class TpccMysqlService extends TpccService {
-    public TpccMysqlService(LoaderMysql loaderMysql, @Qualifier("mysqlDataSource") DataSource dataSource,
-                            TablesMysql tablesMysql, RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                            BenchmarkProperties benchmarkProperties, ServerProperties serverProperties) {
-        super(loaderMysql, dataSource, tablesMysql, builder, seataRestTemplateInterceptor, benchmarkProperties, serverProperties);
+@Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
+public class TpccMysqlBranchService extends TpccBranchService {
+    public TpccMysqlBranchService(MysqlLoader loader, @Qualifier("mysqlDataSource") DataSource dataSource,
+                                  MysqlTables tables) {
+        super(loader, dataSource, tables);
     }
 
     /*
-    It seems that these methods should explicitly exist for @Transactional to apply
+     * @Transactional does not propagate up to parent classes, so we re-declare here
      */
 
     public void doNewOrder(Distribution dist) {

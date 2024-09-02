@@ -14,17 +14,17 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.concurrent.ThreadLocalRandom;
 
-public abstract class LoaderBase extends TimedRunner {
+public abstract class Loader extends TimedRunner {
     protected final JdbcClient jdbcClient;
     protected final NamedParameterJdbcTemplate jdbcTemplate;
     protected final Tables tables;
-    protected final Ddls ddls;
+    protected final Ddl ddl;
     private final Stmts stmts;
 
-    public LoaderBase(DataSource DataSource, Tables tables, Ddls ddls) {
+    public Loader(DataSource DataSource, Tables tables, Ddl ddl) {
         this.jdbcClient = JdbcClient.create(DataSource);
         this.jdbcTemplate = new NamedParameterJdbcTemplate(DataSource);
-        this.ddls = ddls;
+        this.ddl = ddl;
         this.tables = tables;
         this.stmts = new Stmts(this.tables);
     }
@@ -35,15 +35,15 @@ public abstract class LoaderBase extends TimedRunner {
     final public void init(int whCount, boolean clearHistories) {
         preInit();
 
-        jdbcClient.sql(ddls.warehouse()).update();
-        jdbcClient.sql(ddls.item()).update();
-        jdbcClient.sql(ddls.stock()).update();
-        jdbcClient.sql(ddls.district()).update();
-        jdbcClient.sql(ddls.customer()).update();
-        jdbcClient.sql(ddls.history()).update();
-        jdbcClient.sql(ddls.order()).update();
-        jdbcClient.sql(ddls.newOrder()).update();
-        jdbcClient.sql(ddls.orderLine()).update();
+        jdbcClient.sql(ddl.warehouse()).update();
+        jdbcClient.sql(ddl.item()).update();
+        jdbcClient.sql(ddl.stock()).update();
+        jdbcClient.sql(ddl.district()).update();
+        jdbcClient.sql(ddl.customer()).update();
+        jdbcClient.sql(ddl.history()).update();
+        jdbcClient.sql(ddl.order()).update();
+        jdbcClient.sql(ddl.newOrder()).update();
+        jdbcClient.sql(ddl.orderLine()).update();
 
         initCustomerIndex();
 

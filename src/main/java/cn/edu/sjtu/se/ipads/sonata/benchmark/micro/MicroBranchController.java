@@ -20,7 +20,7 @@ public class MicroBranchController {
     }
 
     @PostMapping("/branch/mysql")
-    public boolean mysqlBranch(@RequestBody MicroWorkService.BranchRequest request) {
+    public boolean mysqlBranch(@RequestBody MicroRootService.BranchRequest request) {
         try {
             mysqlService.doBranch(request.tableId(), request.readSet(), request.writeSet());
         } catch (PessimisticLockingFailureException e) {
@@ -34,7 +34,7 @@ public class MicroBranchController {
     }
 
     @PostMapping("/branch/pg")
-    public boolean pgBranch(@RequestBody MicroWorkService.BranchRequest request) {
+    public boolean pgBranch(@RequestBody MicroRootService.BranchRequest request) {
         try {
             pgService.doBranch(request.tableId(), request.readSet(), request.writeSet());
         } catch (PessimisticLockingFailureException e) {

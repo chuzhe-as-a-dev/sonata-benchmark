@@ -3,7 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders;
 import org.springframework.stereotype.Component;
 
 @Component
-public class DdlsPg implements Ddls {
+public class PgDdl implements Ddl {
     //language=PostgreSQL
     static final public String SCHEMA_DDL = "create schema if not exists tpcc";
 
@@ -145,6 +145,8 @@ public class DdlsPg implements Ddls {
                 PRIMARY KEY (no_w_id, no_d_id, no_o_id)
             )""";
 
+    // No foreign key (ol_supply_w_id, ol_i_id)->tpcc_stock(s_w_id, s_i_id), because with warehouse partitioning, it
+    // causes cross-warehouse references
     //language=PostgreSQL
     static final public String OL_DDL = """
             CREATE TABLE IF NOT EXISTS tpcc.order_line (
@@ -159,7 +161,6 @@ public class DdlsPg implements Ddls {
                 ol_quantity    decimal(6,2)  NOT NULL,
                 ol_dist_info   char(24)      NOT NULL,
                 FOREIGN KEY (ol_w_id, ol_d_id, ol_o_id) REFERENCES tpcc."order" (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
-                FOREIGN KEY (ol_supply_w_id, ol_i_id) REFERENCES tpcc.stock (s_w_id, s_i_id) ON DELETE CASCADE,
                 PRIMARY KEY (ol_w_id, ol_d_id, ol_o_id, ol_number)
             )""";
 

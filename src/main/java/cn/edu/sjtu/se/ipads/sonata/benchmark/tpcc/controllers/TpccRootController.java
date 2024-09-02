@@ -1,8 +1,9 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controllers;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.MicroRootController;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services.TpccRootService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Mix;
@@ -34,11 +35,11 @@ public class TpccRootController {
     private final Logger logger = LoggerFactory.getLogger(TpccRootController.class);
 
     private final RestClient aggregateClient;
-    private final TpccWorkService workService;
+    private final TpccRootService workService;
 
 
     public TpccRootController(RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                              BenchmarkProperties benchmarkProperties, TpccWorkService workService,
+                              BenchmarkProperties benchmarkProperties, TpccRootService workService,
                               ServerProperties serverProperties) {
         this.workService = workService;
 
@@ -50,7 +51,7 @@ public class TpccRootController {
 
     @PostMapping("/run")
     public ResponseEntity<RunResult> run(@RequestParam(defaultValue = "10") int warehouses,
-                                         @RequestParam(defaultValue = "1") int remoteOrderPercentage,
+                                         @RequestParam(defaultValue = "1") int remoteItemChance,
                                          @RequestParam(defaultValue = "PT0S") Duration warmUp,
                                          @RequestParam(defaultValue = "PT1S") Duration duration,
                                          @RequestParam(defaultValue = "PT0S") Duration coolDown,
@@ -63,7 +64,7 @@ public class TpccRootController {
                     .body(new RunResult("bad request", "pgPercentage should be within [0, 100].", 0, null));
         }
 
-        if (remoteOrderPercentage < 0 || remoteOrderPercentage > 100) {
+        if (remoteItemChance < 0 || remoteItemChance > 100) {
             return ResponseEntity.badRequest()
                     .body(new RunResult("bad request", "remoteItemChance should be within [0, 100].", 0, null));
         }
@@ -106,7 +107,7 @@ public class TpccRootController {
                 lowerDistrictId += 1;
 
                 Distribution distribution = new Distribution(w_id, lowerDistrictId, upperDistrictId, warehouses,
-                        pgPercentage, remoteOrderPercentage);
+                        pgPercentage, remoteItemChance);
                 distributions.add(distribution);
             }
         }

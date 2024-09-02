@@ -1,16 +1,13 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BaseService;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.LoaderBase;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.LoaderMysql;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.Loader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
-import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
-import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -18,14 +15,11 @@ import org.springframework.web.client.RestClientResponseException;
 import javax.sql.DataSource;
 import java.util.List;
 
-public class TpccService extends BaseService {
-    private final LoaderBase loader;
+public class TpccBranchService extends BaseService {
+    private final Loader loader;
     private final NewOrder newOrder;
 
-    public TpccService(LoaderBase loader, DataSource dataSource, Tables tables, RestClient.Builder builder,
-                       SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                       BenchmarkProperties benchmarkProperties, ServerProperties serverProperties) {
-        super(builder, seataRestTemplateInterceptor, benchmarkProperties, serverProperties);
+    public TpccBranchService(Loader loader, DataSource dataSource, Tables tables) {
         this.loader = loader;
         this.newOrder = new NewOrder(tables, dataSource);
     }
@@ -35,7 +29,7 @@ public class TpccService extends BaseService {
     }
 
     public void doNewOrder(Distribution dist) {
-        var result = newOrder.runPt1(dist);
+        var result = newOrder.part1(dist);
         var orderLines = result.getLeft();
 
         // for each remote_warehouse -> items
@@ -43,8 +37,8 @@ public class TpccService extends BaseService {
             int remoteWarehouseId = work.supplierWarehouseId();
             List<OrderLine> remoteOrderLines;
 
-            boolean callPg = TpccWorkService.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
-            String url = callPg ? "/tpcc/new-order-remote/pg" : "/tpcc/new-order-remote/mysql";
+            boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
+            String url = callPg ? "/tpcc/pg/new-order-remote" : "/tpcc/mysql/new-order-remote";
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
             try {
                 var typeRef = new ParameterizedTypeReference<List<OrderLine>>() {
@@ -63,10 +57,10 @@ public class TpccService extends BaseService {
             orderLines.addAll(remoteOrderLines);
         }
 
-        newOrder.newOrderLocalPt2(orderLines);
+        newOrder.part2(orderLines);
     }
 
     public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork work) {
-        return newOrder.newOrderRemote(work);
+        return newOrder.handleRemoteItems(work);
     }
 }

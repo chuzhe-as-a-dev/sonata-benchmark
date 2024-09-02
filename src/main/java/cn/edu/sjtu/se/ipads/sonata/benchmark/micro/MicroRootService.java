@@ -1,13 +1,8 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.BaseWorkService;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.BaseRootService;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
-import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import io.seata.spring.annotation.GlobalTransactional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -21,17 +16,8 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
-public class MicroWorkService extends BaseWorkService {
-    private final Logger logger = LoggerFactory.getLogger(MicroWorkService.class);
-
+public class MicroRootService extends BaseRootService {
     public record BranchRequest(int tableId, List<Integer> readSet, List<Integer> writeSet) {
-    }
-
-    public MicroWorkService(RestClient.Builder builder,
-                            SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                            BenchmarkProperties benchmarkProperties,
-                            ServerProperties serverProperties) {
-        super(builder, seataRestTemplateInterceptor, benchmarkProperties, serverProperties);
     }
 
     public void init(int tables, int tableSize) {
@@ -70,17 +56,12 @@ public class MicroWorkService extends BaseWorkService {
 
             try {
                 BranchRequest params = new BranchRequest(i, readSet, writeSet);
-                boolean ok = Boolean.TRUE.equals(client.post()
-                        .uri(url)
-                        .body(params)
-                        .retrieve()
-                        .body(Boolean.class));
+                boolean ok = Boolean.TRUE.equals(client.post().uri(url).body(params).retrieve().body(Boolean.class));
                 if (!ok) {
                     return false;
                 }
             } catch (RestClientResponseException e) {
-                logger.error("{}-th branch request ({}) failed in an unknown manner",
-                        i,
+                logger.error("{}-th branch request ({}) failed in an unknown manner", i,
                         callPg ? "PostgreSQL" : "MySQL");
                 throw e;
             }
