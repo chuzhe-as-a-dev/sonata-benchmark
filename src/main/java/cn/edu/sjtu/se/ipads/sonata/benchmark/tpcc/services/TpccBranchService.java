@@ -7,6 +7,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Payment;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.RestClient;
@@ -18,10 +19,12 @@ import java.util.List;
 public class TpccBranchService extends BaseService {
     private final Loader loader;
     private final NewOrder newOrder;
+    private final Payment payment;
 
     public TpccBranchService(Loader loader, DataSource dataSource, Tables tables) {
         this.loader = loader;
         this.newOrder = new NewOrder(tables, dataSource);
+        this.payment = new Payment(tables, dataSource);
     }
 
     public void init(int whCount, boolean clearHistories) {
@@ -29,38 +32,44 @@ public class TpccBranchService extends BaseService {
     }
 
     public void doNewOrder(Distribution dist) {
-        var result = newOrder.part1(dist);
-        var orderLines = result.getLeft();
-
-        // for each remote_warehouse -> items
-        for (var work : result.getRight()) {
-            int remoteWarehouseId = work.supplierWarehouseId();
-            List<OrderLine> remoteOrderLines;
-
+        newOrder.run(dist, (NewOrder.RemoteWork remoteWork) -> {
+            int remoteWarehouseId = remoteWork.supplierWarehouseId();
             boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
-            String url = callPg ? "/tpcc/pg/new-order-remote" : "/tpcc/mysql/new-order-remote";
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
+            String url = callPg ? "/tpcc/pg/new-order-remote" : "/tpcc/mysql/new-order-remote";
             try {
                 var typeRef = new ParameterizedTypeReference<List<OrderLine>>() {
                 };
-                remoteOrderLines = client.post().uri(url).body(work).retrieve().body(typeRef);
+                return client.post().uri(url).body(remoteWork).retrieve().body(typeRef);
             } catch (RestClientResponseException e) {
                 logger.error("New order remote portion at a {} warehouse failed in an unknown manner",
                         callPg ? "PostgreSQL" : "MySQL");
                 throw e;
             }
-
-            if (remoteOrderLines == null) {
-                throw new GlobalTransactionAbort("New order abort due to remote portion failure");
-            }
-
-            orderLines.addAll(remoteOrderLines);
-        }
-
-        newOrder.part2(orderLines);
+        });
     }
 
-    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork work) {
-        return newOrder.handleRemoteItems(work);
+    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork remoteWork) {
+        return newOrder.handleRemoteItems(remoteWork);
+    }
+
+    public void doPayment(Distribution dist) {
+        payment.run(dist, remoteWork -> {
+            int remoteWarehouseId = remoteWork.customerWarehouseID();
+            boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
+            RestClient client = callPg ? pgRestClient : mysqlRestClient;
+            String url = callPg ? "/tpcc/pg/payment-remote" : "/tpcc/mysql/payment-remote";
+            try {
+                return client.post().uri(url).body(remoteWork).retrieve().body(Payment.Customer.class);
+            } catch (RestClientResponseException e) {
+                logger.error("Payment remote portion at a {} warehouse failed in an unknown manner",
+                        callPg ? "PostgreSQL" : "MySQL");
+                throw e;
+            }
+        });
+    }
+
+    public Payment.Customer doPaymentRemote(Payment.RemoteWork remoteWork) {
+        return payment.handleRemoteCustomer(remoteWork);
     }
 }

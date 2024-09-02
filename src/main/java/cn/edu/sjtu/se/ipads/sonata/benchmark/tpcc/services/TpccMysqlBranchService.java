@@ -1,18 +1,14 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.MysqlLoader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.MysqlTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
-import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestClient;
 
 import javax.sql.DataSource;
 import java.util.List;
@@ -33,7 +29,11 @@ public class TpccMysqlBranchService extends TpccBranchService {
         super.doNewOrder(dist);
     }
 
-    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork work) {
-        return super.doNewOrderRemote(work);
+    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork remoteWork) {
+        return super.doNewOrderRemote(remoteWork);
+    }
+
+    public void doPayment(Distribution dist) {
+        super.doPayment(dist);
     }
 }

@@ -14,7 +14,7 @@ import javax.sql.DataSource;
 import java.util.List;
 
 @Service
-@Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE, timeout = 2)
+@Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE)
 public class TpccPgBranchService extends TpccBranchService {
     public TpccPgBranchService(PgLoader loader, @Qualifier("pgDataSource") DataSource dataSource, PgTables tables) {
         super(loader, dataSource, tables);
@@ -28,7 +28,11 @@ public class TpccPgBranchService extends TpccBranchService {
         super.doNewOrder(dist);
     }
 
-    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork work) {
-        return super.doNewOrderRemote(work);
+    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork remoteWork) {
+        return super.doNewOrderRemote(remoteWork);
+    }
+
+    public void doPayment(Distribution dist) {
+        super.doPayment(dist);
     }
 }
