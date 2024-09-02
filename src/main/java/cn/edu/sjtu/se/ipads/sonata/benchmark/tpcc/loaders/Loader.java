@@ -255,13 +255,21 @@ public abstract class Loader extends TimedRunner {
         } else {
             for (int w_id = existingWh + 1; w_id <= whCount; w_id++) {
                 for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
+                    var rows = jdbcClient.sql(stmts.getOrderLineItemCounts)
+                            .param("w", w_id)
+                            .param("d", d_id)
+                            .query()
+                            .listOfRows();
+
                     var orderLines = new ArrayList<OrderLine>();  // approximately 30k inserts per batch
-                    for (int o_id = 1; o_id <= Constants.CUST_PER_DIST; o_id++) {
-                        var count = Routines.getRandomCount(w_id, o_id, d_id);
-                        for (int l = 1; l <= count; l++) {
+                    for (var row : rows) {
+                        int o_id = (int) row.get("o_id");
+                        int ol_cnt = (int) row.get("o_ol_cnt");
+                        for (int l = 1; l <= ol_cnt; l++) {
                             orderLines.add(OrderLine.makeOne(o_id, d_id, w_id, l));
                         }
                     }
+
                     jdbcTemplate.batchUpdate(stmts.insertOrderLines, SqlParameterSourceUtils.createBatch(orderLines));
                 }
             }
@@ -270,6 +278,11 @@ public abstract class Loader extends TimedRunner {
         if (clearHistories) {
             checkTableRowCount(tables.orderLine(), whCount * Constants.DIST_PER_WH * Constants.CUST_PER_DIST * 5,
                     whCount * Constants.DIST_PER_WH * Constants.CUST_PER_DIST * 15);
+        }
+
+        boolean consistent = jdbcClient.sql(stmts.checkOrderLineItemCounts).query(Boolean.class).single();
+        if (!consistent) {
+            throw new RuntimeException("Order line item counts are inconsistent between order and order line table.");
         }
     }
 

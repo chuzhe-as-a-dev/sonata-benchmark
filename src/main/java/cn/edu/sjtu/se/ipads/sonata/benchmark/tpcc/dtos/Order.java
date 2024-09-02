@@ -15,7 +15,7 @@ public record Order(int o_id, int o_d_id, int o_w_id, int o_c_id, Integer o_carr
         } else {
             o_carrier_id = null;
         }
-        int o_ol_cnt = Routines.getRandomCount(o_w_id, o_c_id, o_d_id);
+        int o_ol_cnt = Routines.randomNumber(5, 15);
         int o_all_local = 1;
 
         return new Order(o_id, o_d_id, o_w_id, o_c_id, o_carrier_id, o_ol_cnt, o_all_local,

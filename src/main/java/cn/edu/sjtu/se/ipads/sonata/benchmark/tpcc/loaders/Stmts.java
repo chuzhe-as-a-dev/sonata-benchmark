@@ -47,8 +47,10 @@ public class Stmts {
     final String deleteBenchmarkTimeOrderLines;
     final String countOrderLineWarehouses;
     final String deleteExcessiveOrderLines;
+    final String getOrderLineItemCounts;
     //language=GenericSQL
     final String insertOrderLines;
+    final String checkOrderLineItemCounts;
 
     public Stmts(Tables tables) {
         this.countItems = "select count(*) from " + tables.item();
@@ -98,9 +100,18 @@ public class Stmts {
         this.deleteBenchmarkTimeOrderLines = "delete from " + tables.orderLine() + " where ol_o_id > :max_init_oid";
         this.countOrderLineWarehouses = "select count(distinct ol_w_id) from " + tables.orderLine();
         this.deleteExcessiveOrderLines = "delete from " + tables.orderLine() + " where ol_w_id > :w";
+        this.getOrderLineItemCounts = "select o_id, o_ol_cnt from " + tables.order() + " where o_w_id=:w and o_d_id=:d order by o_id";
         this.insertOrderLines = """
                 insert into %s (ol_w_id, ol_d_id, ol_o_id, ol_number, ol_i_id, ol_delivery_d, ol_amount, ol_supply_w_id, ol_quantity, ol_dist_info)
                 values (:ol_w_id, :ol_d_id, :ol_o_id, :ol_number, :ol_i_id, :ol_delivery_d, :ol_amount, :ol_supply_w_id, :ol_quantity, :ol_dist_info)""".formatted(
                 tables.orderLine());
+        this.checkOrderLineItemCounts = """
+                with ol_sum as (select ol_w_id, ol_d_id, ol_o_id, count(*) as ol_cnt
+                                from %s
+                                group by ol_w_id, ol_d_id, ol_o_id)
+                select count(*)=0
+                from %s
+                join ol_sum on ol_w_id = o_w_id and ol_d_id = o_d_id and ol_o_id = o_id
+                where o_ol_cnt != ol_cnt""".formatted(tables.orderLine(), tables.order());
     }
 }

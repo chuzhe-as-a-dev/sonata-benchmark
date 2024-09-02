@@ -204,23 +204,11 @@ public class Routines {
     }
 
     public static int randomNumber(int min, int max) {
-        return randomNumber(min, max, ThreadLocalRandom.current());
-    }
-
-    public static int randomNumber(int min, int max, Random random) {
-        return (int) (random.nextDouble() * (max - min + 1) + min);
+        return (int) (ThreadLocalRandom.current().nextDouble() * (max - min + 1) + min);
     }
 
     public static int nonUniformRandom(int A, int C, int min, int max) {
         return (((randomNumber(0, A) | randomNumber(min, max)) + C) % (max - min + 1)) + min;
-    }
-
-    public static int getRandomCount(int w_id, int c, int d) {
-        Customer customer = new Customer(c, d, w_id, 0, 0, null, 0, 0, 0, 0, null, null, null, null, null, null, null,
-                null, null, null, null);
-        Random random = new Random(customer.hashCode());
-
-        return randomNumber(5, 15, random);
     }
 
     public static String makeDataField() {
