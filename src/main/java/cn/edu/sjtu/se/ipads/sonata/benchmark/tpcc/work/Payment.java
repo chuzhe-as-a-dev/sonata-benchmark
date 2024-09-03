@@ -50,7 +50,7 @@ public class Payment extends Transaction {
                and d_id = :d_id""".formatted(tables.district());
 
     // language=GenericSQL
-    public String customerByNameSQL = """
+    public String getCustomerByName = """
             select c_first, c_middle, c_id, c_street_1, c_street_2, c_city,
                    c_state, c_zip, c_phone, c_credit, c_credit_lim, c_discount,
                    c_balance, c_ytd_payment, c_payment_cnt, c_since
@@ -61,7 +61,7 @@ public class Payment extends Transaction {
              order by c_first""".formatted(tables.customer());
 
     // language=GenericSQL
-    public String payGetCustSQL = """
+    public String getCustomerById = """
             select c_first, c_middle, c_last, c_street_1, c_street_2,
                    c_city, c_state, c_zip, c_phone, c_credit, c_credit_lim,
                    c_discount, c_balance, c_ytd_payment, c_payment_cnt, c_since
@@ -71,7 +71,7 @@ public class Payment extends Transaction {
                and c_id = :c_id""".formatted(tables.customer());
 
     // language=GenericSQL
-    public String payGetCustCdataSQL = """
+    public String getCustomerData = """
             select c_data
               from %s
              where c_w_id = :c_w_id
@@ -79,7 +79,7 @@ public class Payment extends Transaction {
                and c_id = :c_id""".formatted(tables.customer());
 
     // language=GenericSQL
-    public String payUpdateCustBalCdataSQL = """
+    public String updateCustomerWithData = """
             update %s
                set c_balance = :c_balance,
                    c_ytd_payment = :c_ytd_payment,
@@ -90,7 +90,7 @@ public class Payment extends Transaction {
                and c_id = :c_id""".formatted(tables.customer());
 
     // language=GenericSQL
-    public String payUpdateCustBalSQL = """
+    public String updateCustomer = """
             update %s
                set c_balance = :c_balance,
                    c_ytd_payment = :c_ytd_payment,
@@ -100,7 +100,7 @@ public class Payment extends Transaction {
                and c_id = :c_id""".formatted(tables.customer());
 
     // language=GenericSQL
-    public String payInsertHistSQL = """
+    public String insertHistory = """
             insert into %s (h_c_d_id, h_c_w_id, h_c_id, h_d_id, h_w_id, h_date, h_amount, h_data)
             values (:h_c_d_id, :h_c_w_id, :h_c_id, :h_d_id, :h_w_id, :h_date, :h_amount, :h_data)""".formatted(
             tables.history());
@@ -128,35 +128,25 @@ public class Payment extends Transaction {
             var work = new RemoteWork(customerWarehouseID, customerDistrictID, paymentAmount, warehouseId, districtId);
             customer = remoter.apply(work);
         } else {
-            customer = getCustomer(customerDistrictID, customerWarehouseID, paymentAmount);
-        }
-
-        if (customer.c_credit.equals("BC")) {
-            // bad credit
-            customer.c_data = getCData(warehouseId, districtId, customerDistrictID, customerWarehouseID, paymentAmount,
-                    customer);
-            updateBalanceCData(customerDistrictID, customerWarehouseID, customer);
-        } else {
-            // GoodCredit
-            updateBalance(customerDistrictID, customerWarehouseID, customer);
+            customer = handleCustomer(customerWarehouseID, customerDistrictID, paymentAmount, warehouseId, districtId);
         }
 
         insertHistory(warehouseId, districtId, customerDistrictID, customerWarehouseID, paymentAmount, warehouseName,
                 districtName, customer.c_id);
     }
 
-    public Customer handleRemoteCustomer(RemoteWork remoteWork) {
-        Customer customer = getCustomer(remoteWork.customerDistrictID, remoteWork.customerWarehouseID,
-                remoteWork.paymentAmount);
+    public Customer handleCustomer(int customerWarehouseID, int customerDistrictID, float paymentAmount,
+                                   int paymentWarehouseId, int paymentDistrictId) {
+        Customer customer = getCustomer(customerDistrictID, customerWarehouseID, paymentAmount);
 
         if (customer.c_credit.equals("BC")) {
             // bad credit
-            customer.c_data = getCData(remoteWork.paymentWarehouseId, remoteWork.paymentDistrictId,
-                    remoteWork.customerDistrictID, remoteWork.customerWarehouseID, remoteWork.paymentAmount, customer);
-            updateBalanceCData(remoteWork.customerDistrictID, remoteWork.customerWarehouseID, customer);
+            customer.c_data = getCData(paymentWarehouseId, paymentDistrictId, customerDistrictID, customerWarehouseID,
+                    paymentAmount, customer);
+            updateBalanceCData(customerDistrictID, customerWarehouseID, customer);
         } else {
             // GoodCredit
-            updateBalance(remoteWork.customerDistrictID, remoteWork.customerWarehouseID, customer);
+            updateBalance(customerDistrictID, customerWarehouseID, customer);
         }
 
         return customer;
@@ -233,7 +223,7 @@ public class Payment extends Transaction {
 
     // attention this code is repeated in other transacitons... ok for now to allow for separate statements.
     private Customer getCustomerByName(int c_w_id, int c_d_id, String customerLastName) {
-        var customers = jdbcClient.sql(customerByNameSQL)
+        var customers = jdbcClient.sql(getCustomerByName)
                 .param("c_w_id", c_w_id)
                 .param("c_d_id", c_d_id)
                 .param("c_last", customerLastName)
@@ -254,7 +244,7 @@ public class Payment extends Transaction {
 
     // attention duplicated code across trans... ok for now to maintain separate prepared statements
     private Customer getCustomerById(int c_w_id, int c_d_id, int c_id) {
-        var customer = jdbcClient.sql(payGetCustSQL)
+        var customer = jdbcClient.sql(getCustomerById)
                 .param("c_w_id", c_w_id)
                 .param("c_d_id", c_d_id)
                 .param("c_id", c_id)
@@ -266,7 +256,7 @@ public class Payment extends Transaction {
 
     private String getCData(int w_id, int districtID, int customerDistrictID, int customerWarehouseID,
                             float paymentAmount, Customer c) {
-        String c_data = jdbcClient.sql(payGetCustCdataSQL)
+        String c_data = jdbcClient.sql(getCustomerData)
                 .param("c_w_id", customerWarehouseID)
                 .param("c_d_id", customerDistrictID)
                 .param("c_id", c.c_id)
@@ -282,7 +272,7 @@ public class Payment extends Transaction {
     }
 
     private void updateBalanceCData(int customerDistrictID, int customerWarehouseID, Customer c) {
-        int result = jdbcClient.sql(payUpdateCustBalCdataSQL)
+        int result = jdbcClient.sql(updateCustomerWithData)
                 .param("c_balance", c.c_balance)
                 .param("c_ytd_payment", c.c_ytd_payment)
                 .param("c_payment_cnt", c.c_payment_cnt)
@@ -298,7 +288,7 @@ public class Payment extends Transaction {
     }
 
     private void updateBalance(int customerDistrictID, int customerWarehouseID, Customer c) {
-        int result = jdbcClient.sql(payUpdateCustBalSQL)
+        int result = jdbcClient.sql(updateCustomer)
                 .param("c_balance", c.c_balance)
                 .param("c_ytd_payment", c.c_ytd_payment)
                 .param("c_payment_cnt", c.c_payment_cnt)
@@ -323,7 +313,7 @@ public class Payment extends Transaction {
         }
         String h_data = w_name + "    " + d_name;
 
-        jdbcClient.sql(payInsertHistSQL)
+        jdbcClient.sql(insertHistory)
                 .param("h_c_d_id", customerDistrictID)
                 .param("h_c_w_id", customerWarehouseID)
                 .param("h_c_id", customerId)

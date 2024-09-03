@@ -8,7 +8,6 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Payment;
-import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -70,6 +69,7 @@ public class TpccBranchService extends BaseService {
     }
 
     public Payment.Customer doPaymentRemote(Payment.RemoteWork remoteWork) {
-        return payment.handleRemoteCustomer(remoteWork);
+        return payment.handleCustomer(remoteWork.customerWarehouseID(), remoteWork.customerDistrictID(),
+                remoteWork.paymentAmount(), remoteWork.paymentWarehouseId(), remoteWork.paymentDistrictId());
     }
 }
