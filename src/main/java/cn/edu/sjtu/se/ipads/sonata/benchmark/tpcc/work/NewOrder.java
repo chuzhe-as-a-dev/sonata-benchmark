@@ -6,6 +6,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exceptions.ItemNotFoundExcepti
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Tables;
+import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 
@@ -174,6 +175,10 @@ public class NewOrder extends Transaction {
         for (var entry : remoteItems.entrySet()) {
             var remoteOrderLines = remoter.apply(
                     new RemoteWork(entry.getKey(), warehouseId, districtId, d_next_o_id, entry.getValue()));
+            if (remoteOrderLines == null) {
+                throw new GlobalTransactionAbort("New order abort due to remote order line failure");
+            }
+
             orderLines.addAll(remoteOrderLines);
         }
 

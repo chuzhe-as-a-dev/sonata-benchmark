@@ -3,6 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Tables;
+import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
@@ -127,6 +128,9 @@ public class Payment extends Transaction {
         if (customerWarehouseId != warehouseId) {
             var work = new RemoteWork(customerWarehouseId, customerDistrictId, paymentAmount, warehouseId, districtId);
             customer = remoter.apply(work);
+            if (customer == null) {
+                throw new GlobalTransactionAbort("Payment abort due to remote customer failure");
+            }
         } else {
             customer = handleCustomer(customerWarehouseId, customerDistrictId, paymentAmount, warehouseId, districtId);
         }
