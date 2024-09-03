@@ -19,7 +19,7 @@ public class Payment extends Transaction {
         public String c_data;
     }
 
-    public record RemoteWork(int customerWarehouseID, int customerDistrictID, float paymentAmount,
+    public record RemoteWork(int customerWarehouseId, int customerDistrictId, float paymentAmount,
                              int paymentWarehouseId, int paymentDistrictId) {
     }
 
@@ -120,56 +120,56 @@ public class Payment extends Transaction {
         String districtName = getDistrict(warehouseId, districtId);
 
         int x = Routines.randomNumber(1, 100);  // same x!
-        int customerDistrictID = getCustomerDistrictId(districtId, x);
-        int customerWarehouseID = getCustomerWarehouseID(warehouseId, dist.numWarehouses(), x);
+        int customerDistrictId = getCustomerDistrictId(districtId, x);
+        int customerWarehouseId = getCustomerWarehouseId(warehouseId, dist.numWarehouses(), x);
 
         Customer customer;
-        if (customerWarehouseID != warehouseId) {
-            var work = new RemoteWork(customerWarehouseID, customerDistrictID, paymentAmount, warehouseId, districtId);
+        if (customerWarehouseId != warehouseId) {
+            var work = new RemoteWork(customerWarehouseId, customerDistrictId, paymentAmount, warehouseId, districtId);
             customer = remoter.apply(work);
         } else {
-            customer = handleCustomer(customerWarehouseID, customerDistrictID, paymentAmount, warehouseId, districtId);
+            customer = handleCustomer(customerWarehouseId, customerDistrictId, paymentAmount, warehouseId, districtId);
         }
 
-        insertHistory(warehouseId, districtId, customerDistrictID, customerWarehouseID, paymentAmount, warehouseName,
+        insertHistory(warehouseId, districtId, customerDistrictId, customerWarehouseId, paymentAmount, warehouseName,
                 districtName, customer.c_id);
     }
 
-    public Customer handleCustomer(int customerWarehouseID, int customerDistrictID, float paymentAmount,
+    public Customer handleCustomer(int customerWarehouseId, int customerDistrictId, float paymentAmount,
                                    int paymentWarehouseId, int paymentDistrictId) {
-        Customer customer = getCustomer(customerDistrictID, customerWarehouseID, paymentAmount);
+        Customer customer = getCustomer(customerDistrictId, customerWarehouseId, paymentAmount);
 
         if (customer.c_credit.equals("BC")) {
             // bad credit
-            customer.c_data = getCData(paymentWarehouseId, paymentDistrictId, customerDistrictID, customerWarehouseID,
+            customer.c_data = getCData(paymentWarehouseId, paymentDistrictId, customerDistrictId, customerWarehouseId,
                     paymentAmount, customer);
-            updateBalanceCData(customerDistrictID, customerWarehouseID, customer);
+            updateBalanceCData(customerDistrictId, customerWarehouseId, customer);
         } else {
             // GoodCredit
-            updateBalance(customerDistrictID, customerWarehouseID, customer);
+            updateBalance(customerDistrictId, customerWarehouseId, customer);
         }
 
         return customer;
     }
 
-    private int getCustomerDistrictId(int districtID, int x) {
+    private int getCustomerDistrictId(int districtId, int x) {
         if (x <= 85) {
-            return districtID;
+            return districtId;
         } else {
             return Routines.randomNumber(1, Constants.DIST_PER_WH);
         }
     }
 
-    private int getCustomerWarehouseID(int w_id, int numWarehouses, int x) {
-        int customerWarehouseID;
+    private int getCustomerWarehouseId(int w_id, int numWarehouses, int x) {
+        int customerWarehouseId;
         if (x <= 85) {
-            customerWarehouseID = w_id;
+            customerWarehouseId = w_id;
         } else {
             do {
-                customerWarehouseID = Routines.randomNumber(1, numWarehouses);
-            } while (customerWarehouseID == w_id && numWarehouses > 1);
+                customerWarehouseId = Routines.randomNumber(1, numWarehouses);
+            } while (customerWarehouseId == w_id && numWarehouses > 1);
         }
-        return customerWarehouseID;
+        return customerWarehouseId;
     }
 
     private void updateWarehouse(int w_id, float paymentAmount) {
@@ -178,7 +178,7 @@ public class Payment extends Transaction {
                 .param("w_id", w_id)
                 .update();
         if (result == 0) {
-            throw new RuntimeException("W_ID=" + w_id + " not found!");
+            throw new RuntimeException("Warehouse w_id=" + w_id + " not found!");
         }
     }
 
@@ -187,31 +187,31 @@ public class Payment extends Transaction {
         return (String) row.get("w_name");
     }
 
-    private void updateDistrict(int w_id, int districtID, float paymentAmount) {
+    private void updateDistrict(int w_id, int districtId, float paymentAmount) {
         jdbcClient.sql(updateDistrict)
                 .param("amount", BigDecimal.valueOf(paymentAmount))
                 .param("d_w_id", w_id)
-                .param("d_id", districtID)
+                .param("d_id", districtId)
                 .update();
     }
 
-    private String getDistrict(int w_id, int districtID) {
-        var row = jdbcClient.sql(getDistrict).param("d_w_id", w_id).param("d_id", districtID).query().singleRow();
+    private String getDistrict(int w_id, int districtId) {
+        var row = jdbcClient.sql(getDistrict).param("d_w_id", w_id).param("d_id", districtId).query().singleRow();
         return (String) row.get("d_name");
     }
 
-    private Customer getCustomer(int customerDistrictID, int customerWarehouseID, float paymentAmount) {
+    private Customer getCustomer(int customerDistrictId, int customerWarehouseId, float paymentAmount) {
         int y = Routines.randomNumber(1, 100);
 
         Customer c;
 
         if (y <= 60) {
             // 60% lookups by last name
-            c = getCustomerByName(customerWarehouseID, customerDistrictID,
+            c = getCustomerByName(customerWarehouseId, customerDistrictId,
                     Routines.getNonUniformRandomLastNameForRun());
         } else {
             // 40% lookups by customer ID
-            c = getCustomerById(customerWarehouseID, customerDistrictID, Routines.getCustomerId());
+            c = getCustomerById(customerWarehouseId, customerDistrictId, Routines.getCustomerId());
         }
 
         c.c_balance -= paymentAmount;
@@ -231,7 +231,7 @@ public class Payment extends Transaction {
                 .list();
         if (customers.isEmpty()) {
             throw new RuntimeException(
-                    "C_LAST=" + customerLastName + " C_D_ID=" + c_d_id + " C_W_ID=" + c_w_id + " not found!");
+                    "Customer c_last=" + customerLastName + " c_d_id=" + c_d_id + " c_w_id=" + c_w_id + " not found!");
         }
 
         // TPC-C 2.5.2.2: Position n / 2 rounded up to the next integer, but that counts starting from 1.
@@ -254,16 +254,16 @@ public class Payment extends Transaction {
         return customer;
     }
 
-    private String getCData(int w_id, int districtID, int customerDistrictID, int customerWarehouseID,
+    private String getCData(int w_id, int districtId, int customerDistrictId, int customerWarehouseId,
                             float paymentAmount, Customer c) {
         String c_data = jdbcClient.sql(getCustomerData)
-                .param("c_w_id", customerWarehouseID)
-                .param("c_d_id", customerDistrictID)
+                .param("c_w_id", customerWarehouseId)
+                .param("c_d_id", customerDistrictId)
                 .param("c_id", c.c_id)
                 .query(String.class)
                 .single();
 
-        c_data = c.c_id + " " + customerDistrictID + " " + customerWarehouseID + " " + districtID + " " + w_id + " " + paymentAmount + " | " + c_data;
+        c_data = c.c_id + " " + customerDistrictId + " " + customerWarehouseId + " " + districtId + " " + w_id + " " + paymentAmount + " | " + c_data;
         if (c_data.length() > 500) {
             c_data = c_data.substring(0, 500);
         }
@@ -271,39 +271,39 @@ public class Payment extends Transaction {
         return c_data;
     }
 
-    private void updateBalanceCData(int customerDistrictID, int customerWarehouseID, Customer c) {
+    private void updateBalanceCData(int customerDistrictId, int customerWarehouseId, Customer c) {
         int result = jdbcClient.sql(updateCustomerWithData)
                 .param("c_balance", c.c_balance)
                 .param("c_ytd_payment", c.c_ytd_payment)
                 .param("c_payment_cnt", c.c_payment_cnt)
                 .param("c_data", c.c_data)
-                .param("c_w_id", customerWarehouseID)
-                .param("c_d_id", customerDistrictID)
+                .param("c_w_id", customerWarehouseId)
+                .param("c_d_id", customerDistrictId)
                 .param("c_id", c.c_id)
                 .update();
         if (result == 0) {
             throw new RuntimeException(
-                    "Error in PYMNT Txn updating Customer C_ID=" + c.c_id + " C_W_ID=" + customerWarehouseID + " C_D_ID=" + customerDistrictID);
+                    "Error in PYMNT Txn updating Customer c_id=" + c.c_id + " c_w_id=" + customerWarehouseId + " c_d_id=" + customerDistrictId);
         }
     }
 
-    private void updateBalance(int customerDistrictID, int customerWarehouseID, Customer c) {
+    private void updateBalance(int customerDistrictId, int customerWarehouseId, Customer c) {
         int result = jdbcClient.sql(updateCustomer)
                 .param("c_balance", c.c_balance)
                 .param("c_ytd_payment", c.c_ytd_payment)
                 .param("c_payment_cnt", c.c_payment_cnt)
-                .param("c_w_id", customerWarehouseID)
-                .param("c_d_id", customerDistrictID)
+                .param("c_w_id", customerWarehouseId)
+                .param("c_d_id", customerDistrictId)
                 .param("c_id", c.c_id)
                 .update();
 
         if (result == 0) {
             throw new RuntimeException(
-                    "C_ID=" + c.c_id + " C_W_ID=" + customerWarehouseID + " C_D_ID=" + customerDistrictID + " not found!");
+                    "C_ID=" + c.c_id + " C_W_ID=" + customerWarehouseId + " C_D_ID=" + customerDistrictId + " not found!");
         }
     }
 
-    private void insertHistory(int w_id, int districtID, int customerDistrictID, int customerWarehouseID,
+    private void insertHistory(int w_id, int districtId, int customerDistrictId, int customerWarehouseId,
                                float paymentAmount, String w_name, String d_name, int customerId) {
         if (w_name.length() > 10) {
             w_name = w_name.substring(0, 10);
@@ -314,10 +314,10 @@ public class Payment extends Transaction {
         String h_data = w_name + "    " + d_name;
 
         jdbcClient.sql(insertHistory)
-                .param("h_c_d_id", customerDistrictID)
-                .param("h_c_w_id", customerWarehouseID)
+                .param("h_c_d_id", customerDistrictId)
+                .param("h_c_w_id", customerWarehouseId)
                 .param("h_c_id", customerId)
-                .param("h_d_id", districtID)
+                .param("h_d_id", districtId)
                 .param("h_w_id", w_id)
                 .param("h_date", new Timestamp(System.currentTimeMillis()))
                 .param("h_amount", paymentAmount)

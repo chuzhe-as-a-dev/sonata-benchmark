@@ -27,7 +27,7 @@ public class NewOrder extends Transaction {
                              List<Item> items) {
     }
 
-    public record Item(int itemID, int orderQuantity, int orderLineNumber) {
+    public record Item(int itemId, int orderQuantity, int orderLineNumber) {
     }
 
     //language=GenericSQL
@@ -117,7 +117,7 @@ public class NewOrder extends Transaction {
         Map<Integer, List<Item>> remoteItems = new HashMap<>();  // supply_w_id -> details
 
         for (int orderLineNumber = 1; orderLineNumber <= numItems; orderLineNumber++) {
-            int itemId = Routines.getItemID();
+            int itemId = Routines.getItemId();
             int orderQuantity = Routines.randomNumber(1, 10);
 
             // we need to cause 1% of the new orders to be rolled back.
@@ -132,16 +132,16 @@ public class NewOrder extends Transaction {
                 orderQuantities.add(orderQuantity);
                 orderLineNumbers.add(orderLineNumber);
             } else {
-                int supplierWarehouseID;
+                int supplierWarehouseId;
                 do {
-                    supplierWarehouseID = Routines.randomNumber(1, dist.numWarehouses());
-                } while (supplierWarehouseID == warehouseId && dist.numWarehouses() > 1);
+                    supplierWarehouseId = Routines.randomNumber(1, dist.numWarehouses());
+                } while (supplierWarehouseId == warehouseId && dist.numWarehouses() > 1);
                 allLocal = 0;
 
-                if (!remoteItems.containsKey(supplierWarehouseID)) {
-                    remoteItems.put(supplierWarehouseID, new ArrayList<>());
+                if (!remoteItems.containsKey(supplierWarehouseId)) {
+                    remoteItems.put(supplierWarehouseId, new ArrayList<>());
                 }
-                remoteItems.get(supplierWarehouseID).add(new Item(itemId, orderQuantity, orderLineNumber));
+                remoteItems.get(supplierWarehouseId).add(new Item(itemId, orderQuantity, orderLineNumber));
             }
         }
 
@@ -192,7 +192,7 @@ public class NewOrder extends Transaction {
         var stockUpdates = new ArrayList<StockUpdate>();
 
         for (Item item : remoteItems) {
-            int ol_i_id = item.itemID;
+            int ol_i_id = item.itemId;
             int ol_quantity = item.orderQuantity;
             int ol_number = item.orderLineNumber;
 

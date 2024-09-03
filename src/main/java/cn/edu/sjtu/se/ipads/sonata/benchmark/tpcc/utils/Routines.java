@@ -180,7 +180,7 @@ public class Routines {
     private static final int C_LAST_LOAD_C = 157; // in range [0, 255]
     private static final int C_LAST_RUN_C = 223; // in range [0, 255]
 
-    public static int getItemID() {
+    public static int getItemId() {
         return nonUniformRandom(8191, OL_I_ID_C, 1, Constants.ITEM_COUNT);
     }
 

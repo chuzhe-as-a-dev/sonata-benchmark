@@ -54,7 +54,7 @@ public class TpccBranchService extends BaseService {
 
     public void doPayment(Distribution dist) {
         payment.run(dist, remoteWork -> {
-            int remoteWarehouseId = remoteWork.customerWarehouseID();
+            int remoteWarehouseId = remoteWork.customerWarehouseId();
             boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
             String url = callPg ? "/tpcc/pg/payment-remote" : "/tpcc/mysql/payment-remote";
@@ -69,7 +69,7 @@ public class TpccBranchService extends BaseService {
     }
 
     public Payment.Customer doPaymentRemote(Payment.RemoteWork remoteWork) {
-        return payment.handleCustomer(remoteWork.customerWarehouseID(), remoteWork.customerDistrictID(),
+        return payment.handleCustomer(remoteWork.customerWarehouseId(), remoteWork.customerDistrictId(),
                 remoteWork.paymentAmount(), remoteWork.paymentWarehouseId(), remoteWork.paymentDistrictId());
     }
 }
