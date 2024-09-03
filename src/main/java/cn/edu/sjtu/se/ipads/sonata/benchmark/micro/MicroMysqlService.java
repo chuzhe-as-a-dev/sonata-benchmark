@@ -53,6 +53,9 @@ public class MicroMysqlService {
                         });
             }
         }
+
+        // Purge binary logs to avoid out-of-disk-space
+        jdbcClient.sql("purge binary logs before now()").update();
     }
 
     @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
