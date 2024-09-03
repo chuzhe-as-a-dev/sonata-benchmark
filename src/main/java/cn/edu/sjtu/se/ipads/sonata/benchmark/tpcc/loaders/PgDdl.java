@@ -104,6 +104,8 @@ public class PgDdl implements Ddl {
                 PRIMARY KEY (c_w_id, c_d_id, c_id)
             )""";
 
+    // Sometimes customers place orders at non-home warehouses, and histories could either colocate with the customer or
+    // the warehouse. So we dropped the reference to customer table.
     //language=PostgreSQL
     static final public String HIST_DDL = """
             CREATE TABLE IF NOT EXISTS tpcc.history (
@@ -115,7 +117,6 @@ public class PgDdl implements Ddl {
                 h_date   timestamp     NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 h_amount decimal(6, 2) NOT NULL,
                 h_data   varchar(24)   NOT NULL,
-                FOREIGN KEY (h_c_w_id, h_c_d_id, h_c_id) REFERENCES tpcc.customer (c_w_id, c_d_id, c_id) ON DELETE CASCADE,
                 FOREIGN KEY (h_w_id, h_d_id) REFERENCES tpcc.district (d_w_id, d_id) ON DELETE CASCADE
             )""";
 
