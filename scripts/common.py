@@ -1,0 +1,89 @@
+import itertools
+import json
+import requests
+
+MEASUREMENT_FIELDS = [
+    "Ok TPS",
+    "Ok Avg (ms)",
+    "Ok P50 (ms)",
+    "Ok P90 (ms)",
+    "Ok P99 (ms)",
+    "Ok Max (ms)",
+    "Fail TPS",
+    "Fail Avg (ms)",
+    "Fail P50 (ms)",
+    "Fail P90 (ms)",
+    "Fail P99 (ms)",
+    "Fail Max (ms)",
+]
+
+
+def print_header(headers):
+    print(",".join(headers + MEASUREMENT_FIELDS))
+
+
+def print_measurements(duration_in_sec, result):
+    def part_to_csv(part):
+        if part["totalOps"] != 0:
+            return ",".join(
+                [
+                    str(part["totalOps"] / duration_in_sec),
+                    str(part["latency"]["avg"] / 1000.0),
+                    str(part["latency"]["p50"] / 1000.0),
+                    str(part["latency"]["p90"] / 1000.0),
+                    str(part["latency"]["p99"] / 1000.0),
+                    str(part["latency"]["max"] / 1000.0),
+                ]
+            )
+        else:
+            return ",".join(["", "", "", "", "", ""])
+
+    print(",".join([part_to_csv(result["entries"]["success"]), part_to_csv(result["entries"]["failure"])]))
+
+
+def to_iso8601_seconds(duration_in_sec):
+    return "PT" + str(duration_in_sec) + "S"
+
+
+def from_iso8601_seconds(duration_in_iso8601):
+    return int(duration_in_iso8601[2:-1])
+
+
+def encode_form_data(raw):
+    encoded = {}
+
+    duration_fields = ["warmUp", "duration", "coolDown"]
+
+    for key in raw.keys():
+        if key in duration_fields:
+            encoded[key] = to_iso8601_seconds(raw[key])
+        else:
+            encoded[key] = str(raw[key])
+
+    return encoded
+
+
+def run_benchmark_suits(url, options):
+    names = [o[0] for o in options]
+    aliases = [o[1] for o in options]
+    value_seqs = [o[2] for o in options]
+
+    print_header(aliases)
+
+    for config in itertools.product(*value_seqs):
+        args = {k: v for k, v in zip(names, config)}
+        data = encode_form_data(args)
+        response = requests.post(url, data=data)
+        json_result = json.loads(response.text)
+
+        if response.status_code == 200:
+            print(",".join([data[key] for key in names]), end=",")
+            print_measurements(
+                from_iso8601_seconds(data["duration"]),
+                json_result,
+            )
+        elif "warning" in json_result and json_result["warning"] is not None and len(json_result["warning"]) != 0:
+            print(json_result["warning"])
+        else:
+            print("Non-200 response but no warning")
+            print(response.text)
