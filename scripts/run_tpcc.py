@@ -9,7 +9,7 @@ FIELDS = [
     "PG %",
     "Concurrency",
     "Remote Item Prob",
-    "Clearing Histories",
+    "Clear Histories",
     "Ok TPS",
     "Ok Avg (ms)",
     "Ok P50 (ms)",
@@ -97,7 +97,7 @@ if __name__ == '__main__':
         ("warmUp", [0]),
         ("duration", [1]),
         ("coolDown", [0]),
-        ("clearingHistories", [False]),
+        ("clearHistories", [False]),
         ("newOrderPercentage", [100]),
         ("paymentPercentage", [0]),
         ("orderStatusPercentage", [0]),
@@ -118,7 +118,7 @@ if __name__ == '__main__':
         if response.status_code == 200:
             print(",".join(
                 [data["mode"], data["pgPercentage"], data["concurrency"], data["remoteItemChance"],
-                 data["clearingHistories"]]),
+                 data["clearHistories"]]),
                 end=",")
             print_row(
                 from_iso8601_seconds(data["duration"]),
