@@ -3,7 +3,6 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controllers;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.MicroRootController;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Mix;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
@@ -80,37 +79,40 @@ public class TpccClientController {
         initParams.add("clearHistories", String.valueOf(clearHistories));
         aggregateClient.post().uri("/tpcc/init").body(initParams).retrieve().toBodilessEntity();
 
-        /*
-          The work distribution logic from benchbase. Concurrency <-> num of workers <-> num of terminals
-         */
         List<Distribution> distributions = new ArrayList<>();
-
-        // We distribute terminals evenly across the warehouses. E.g. if there are 10 terminals across 7 warehouses,
-        // they are distributed as 1, 1, 2, 1, 2, 1, 2
-        final double terminalsPerWarehouse = (double) concurrency / warehouses;
-        for (int w = 0; w < warehouses; w++) {
-            // Compute the number of terminals in *this* warehouse
-            int lowerTerminalId = (int) (w * terminalsPerWarehouse);
-            int upperTerminalId = (int) ((w + 1) * terminalsPerWarehouse);
-            // protect against double rounding errors
-            int w_id = w + 1;
-            if (w_id == warehouses) {
-                upperTerminalId = concurrency;
-            }
-            int numWarehouseTerminals = upperTerminalId - lowerTerminalId;
-
-            final double districtsPerTerminal = Constants.DIST_PER_WH / (double) numWarehouseTerminals;
-            for (int terminalId = 0; terminalId < numWarehouseTerminals; terminalId++) {
-                int lowerDistrictId = (int) (terminalId * districtsPerTerminal);
-                int upperDistrictId = (int) ((terminalId + 1) * districtsPerTerminal);
-                if (terminalId + 1 == numWarehouseTerminals) {
-                    upperDistrictId = Constants.DIST_PER_WH;
-                }
-                lowerDistrictId += 1;
-
-                Distribution distribution = new Distribution(w_id, lowerDistrictId, upperDistrictId, warehouses,
+        if (concurrency < warehouses) {
+            // Only first <concurrency> warehouses are assigned, since TPC-C requires terminals binding to fixed
+            // warehouses. Note that, other warehouses might still be accessed due to remote items or remote orders.
+            for (int warehouseId = 1; warehouseId <= concurrency; warehouseId++) {
+                Distribution distribution = new Distribution(warehouseId, warehouses,
                         pgPercentage, remoteItemChance);
                 distributions.add(distribution);
+            }
+        } else {
+            if (concurrency % warehouses != 0) {
+                logger.warn("Warehouses are not evenly assigned to workers!");
+            }
+
+            // Copied from BenchBase:
+            // We distribute terminals evenly across the warehouses. E.g. if there are 10 terminals across 7 warehouses,
+            // they are distributed as 1, 1, 2, 1, 2, 1, 2
+            final double terminalsPerWarehouse = (double) concurrency / warehouses;
+            for (int w = 0; w < warehouses; w++) {
+                // Compute the number of terminals in *this* warehouse
+                int lowerTerminalIndex = (int) (w * terminalsPerWarehouse);
+                int upperTerminalIndex = (int) ((w + 1) * terminalsPerWarehouse);
+                // protect against double rounding errors
+                int warehouseId = w + 1;
+                if (warehouseId == warehouses) {
+                    upperTerminalIndex = concurrency;
+                }
+                int numWarehouseTerminals = upperTerminalIndex - lowerTerminalIndex;
+
+                for (int i = 0; i < numWarehouseTerminals; i++) {
+                    Distribution distribution = new Distribution(warehouseId, warehouses,
+                            pgPercentage, remoteItemChance);
+                    distributions.add(distribution);
+                }
             }
         }
 

@@ -106,7 +106,7 @@ public class NewOrder extends Transaction {
 
     public void run(Distribution dist, Function<RemoteWork, List<OrderLine>> remoter) {
         int warehouseId = dist.warehouseId();
-        int districtId = Routines.randomNumber(dist.districtLowerId(), dist.districtUpperId());
+        int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
         int customerId = Routines.getCustomerId();
 
         int numItems = Routines.randomNumber(5, 15);
@@ -207,7 +207,6 @@ public class NewOrder extends Transaction {
             stockUpdates.add(new StockUpdate(s_quantity, ol_quantity, 1, ol_i_id, ol_supply_w_id));
         }
 
-        //language=GenericSQL
         jdbcTemplate.batchUpdate(updateStock, SqlParameterSourceUtils.createBatch(stockUpdates));
 
         return orderLines;

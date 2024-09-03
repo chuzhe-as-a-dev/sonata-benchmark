@@ -112,7 +112,7 @@ public class Payment extends Transaction {
 
     public void run(Distribution dist, Function<RemoteWork, Customer> remoter) {
         int warehouseId = dist.warehouseId();
-        int districtId = Routines.randomNumber(dist.districtLowerId(), dist.districtUpperId());
+        int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
         float paymentAmount = (float) (Routines.randomNumber(100, 500000) / 100.0);
 
         updateWarehouse(warehouseId, paymentAmount);
