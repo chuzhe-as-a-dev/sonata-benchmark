@@ -19,6 +19,7 @@ public class TpccBranchService extends BaseService {
     private final Payment payment;
     private final Delivery delivery;
     private final OrderStatus orderStatus;
+    private final StockLevel stockLevel;
 
     public TpccBranchService(Loader loader, DataSource dataSource, Tables tables) {
         this.loader = loader;
@@ -26,6 +27,7 @@ public class TpccBranchService extends BaseService {
         this.payment = new Payment(tables, dataSource);
         this.delivery = new Delivery(tables, dataSource);
         this.orderStatus = new OrderStatus(tables, dataSource);
+        this.stockLevel = new StockLevel(tables, dataSource);
     }
 
     public void init(int whCount, boolean clearHistories) {
@@ -82,5 +84,9 @@ public class TpccBranchService extends BaseService {
 
     public void doOrderStatus(Distribution dist) {
         orderStatus.run(dist.warehouseId());
+    }
+
+    public void doStockLevel(Distribution dist) {
+        stockLevel.run(dist.warehouseId(), dist.lowerDistrictId(), dist.upperDistrictId());
     }
 }

@@ -64,7 +64,7 @@ public class TpccBranchController {
 
     @PostMapping("/stock-level")
     public boolean stockLevel(@RequestBody Distribution distribution) {
-        return false;
+        return invoke(() -> service.doStockLevel(distribution));
     }
 
     public static boolean invoke(Runnable runnable) {

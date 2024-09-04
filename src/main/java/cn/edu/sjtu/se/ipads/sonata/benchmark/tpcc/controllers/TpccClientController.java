@@ -3,6 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controllers;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.MicroRootController;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Mix;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
@@ -84,13 +85,14 @@ public class TpccClientController {
             // Only first <concurrency> warehouses are assigned, since TPC-C requires terminals binding to fixed
             // warehouses. Note that, other warehouses might still be accessed due to remote items or remote orders.
             for (int warehouseId = 1; warehouseId <= concurrency; warehouseId++) {
-                Distribution distribution = new Distribution(warehouseId, warehouses,
+                Distribution distribution = new Distribution(warehouseId, warehouses, 1, Constants.DIST_PER_WH,
                         pgPercentage, remoteItemChance);
                 distributions.add(distribution);
             }
         } else {
             if (concurrency % warehouses != 0) {
-                logger.warn("Warehouses are not evenly assigned to workers!");
+                logger.warn("Warehouses (currently {}) are not evenly assigned to workers (currently {})!", warehouses,
+                        concurrency);
             }
 
             // Copied from BenchBase:
@@ -106,11 +108,26 @@ public class TpccClientController {
                 if (warehouseId == warehouses) {
                     upperTerminalIndex = concurrency;
                 }
-                int numWarehouseTerminals = upperTerminalIndex - lowerTerminalIndex;
+                int numTerminals = upperTerminalIndex - lowerTerminalIndex;
 
-                for (int i = 0; i < numWarehouseTerminals; i++) {
-                    Distribution distribution = new Distribution(warehouseId, warehouses,
-                            pgPercentage, remoteItemChance);
+                if (numTerminals > Constants.DIST_PER_WH) {
+                    return ResponseEntity.badRequest()
+                            .body(new RunResult("bad request",
+                                    "Too many workers to assign unique districts for stock level transaction.", 0,
+                                    null));
+                }
+
+                int districtsPerTerminal = Constants.DIST_PER_WH / numTerminals;
+                for (int i = 0; i < numTerminals; i++) {
+                    // Note that indexes start with 0, so we add 1 to (only) begin index to get an inclusive ID range.
+                    int districtIndexBegin = i * districtsPerTerminal;
+                    int districtIndexEnd = districtIndexBegin + districtsPerTerminal;
+                    if (i == numTerminals - 1) {
+                        districtIndexEnd = Constants.DIST_PER_WH;
+                    }
+
+                    Distribution distribution = new Distribution(warehouseId, warehouses, districtIndexBegin + 1,
+                            districtIndexEnd, pgPercentage, remoteItemChance);
                     distributions.add(distribution);
                 }
             }
