@@ -48,4 +48,8 @@ public class TpccMysqlBranchService extends TpccBranchService {
     public void doPayment(Distribution dist) {
         super.doPayment(dist);
     }
+
+    public void doOrderStatus(Distribution dist) {
+        super.doOrderStatus(dist);
+    }
 }

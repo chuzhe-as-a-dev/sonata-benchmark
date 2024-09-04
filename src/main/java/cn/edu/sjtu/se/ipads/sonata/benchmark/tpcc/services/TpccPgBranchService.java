@@ -35,4 +35,8 @@ public class TpccPgBranchService extends TpccBranchService {
     public void doPayment(Distribution dist) {
         super.doPayment(dist);
     }
+
+    public void doOrderStatus(Distribution dist) {
+        super.doOrderStatus(dist);
+    }
 }

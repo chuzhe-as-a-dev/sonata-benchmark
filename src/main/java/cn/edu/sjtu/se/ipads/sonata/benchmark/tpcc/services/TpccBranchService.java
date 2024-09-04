@@ -5,10 +5,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.Loader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Tables;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Delivery;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Payment;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.*;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -21,12 +18,14 @@ public class TpccBranchService extends BaseService {
     private final NewOrder newOrder;
     private final Payment payment;
     private final Delivery delivery;
+    private final OrderStatus orderStatus;
 
     public TpccBranchService(Loader loader, DataSource dataSource, Tables tables) {
         this.loader = loader;
         this.newOrder = new NewOrder(tables, dataSource);
         this.payment = new Payment(tables, dataSource);
         this.delivery = new Delivery(tables, dataSource);
+        this.orderStatus = new OrderStatus(tables, dataSource);
     }
 
     public void init(int whCount, boolean clearHistories) {
@@ -63,7 +62,7 @@ public class TpccBranchService extends BaseService {
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
             String url = callPg ? "/tpcc/pg/payment-remote" : "/tpcc/mysql/payment-remote";
             try {
-                return client.post().uri(url).body(remoteWork).retrieve().body(Payment.Customer.class);
+                return client.post().uri(url).body(remoteWork).retrieve().body(CustomerFinder.Customer.class);
             } catch (RestClientResponseException e) {
                 logger.error("Payment remote portion at a {} warehouse failed in an unknown manner",
                         callPg ? "PostgreSQL" : "MySQL");
@@ -72,12 +71,16 @@ public class TpccBranchService extends BaseService {
         });
     }
 
-    public Payment.Customer doPaymentRemote(Payment.RemoteWork remoteWork) {
+    public CustomerFinder.Customer doPaymentRemote(Payment.RemoteWork remoteWork) {
         return payment.handleCustomer(remoteWork.customerWarehouseId(), remoteWork.customerDistrictId(),
                 remoteWork.paymentAmount(), remoteWork.paymentWarehouseId(), remoteWork.paymentDistrictId());
     }
 
     public void doDelivery(Distribution dist) {
         delivery.run(dist.warehouseId());
+    }
+
+    public void doOrderStatus(Distribution dist) {
+        orderStatus.run(dist.warehouseId());
     }
 }

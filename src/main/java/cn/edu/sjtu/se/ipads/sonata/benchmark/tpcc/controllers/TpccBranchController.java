@@ -3,6 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controllers;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services.TpccBranchService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exceptions.ItemNotFoundException;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.CustomerFinder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Payment;
@@ -47,13 +48,13 @@ public class TpccBranchController {
     }
 
     @PostMapping("/payment-remote")
-    public Payment.Customer paymentRemote(@RequestBody Payment.RemoteWork remoteWork) {
+    public CustomerFinder.Customer paymentRemote(@RequestBody Payment.RemoteWork remoteWork) {
         return invoke(() -> service.doPaymentRemote(remoteWork));
     }
 
     @PostMapping("/order-status")
     public boolean orderStatus(@RequestBody Distribution distribution) {
-        return false;
+        return invoke(() -> service.doOrderStatus(distribution));
     }
 
     @PostMapping("/delivery")
