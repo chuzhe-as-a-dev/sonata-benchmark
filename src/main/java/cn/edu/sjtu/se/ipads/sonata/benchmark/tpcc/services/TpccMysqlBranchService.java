@@ -34,7 +34,9 @@ public class TpccMysqlBranchService extends TpccBranchService {
     }
 
     /*
-     * @Transactional does not propagate up to parent classes, so we re-declare here
+     * @Transactional does not propagate up to parent classes, so we re-declare here. According to
+     * https://github.com/spring-projects/spring-framework/issues/24291, this could be avoided with @TransactionConfig
+     * in coming Spring 6.2.x.
      */
 
     public void doNewOrder(Distribution dist) {
