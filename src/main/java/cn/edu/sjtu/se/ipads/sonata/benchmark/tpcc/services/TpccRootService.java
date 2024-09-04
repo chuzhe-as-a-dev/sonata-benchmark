@@ -27,6 +27,8 @@ public class TpccRootService extends BaseRootService {
         }, "loading TPC-C databases");
     }
 
+    // Note that this puts Delivery of 10 districts into a big transaction. TPC-C allows breaking them into 10 smaller
+    // transactions. Doing so may improve the throughput, but that not of our interest.
     @GlobalTransactional
     public void doWorkTxn(Distribution distribution, Mix mix) {
         boolean ok = doWork(distribution, mix);

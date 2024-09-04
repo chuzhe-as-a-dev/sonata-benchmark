@@ -58,7 +58,7 @@ public class TpccBranchController {
 
     @PostMapping("/delivery")
     public boolean delivery(@RequestBody Distribution distribution) {
-        return false;
+        return invoke(() -> service.doDelivery(distribution));
     }
 
     @PostMapping("/stock-level")

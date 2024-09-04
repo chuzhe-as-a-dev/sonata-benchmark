@@ -104,8 +104,8 @@ public class NewOrder extends Transaction {
     }
 
 
-    public void run(Distribution dist, Function<RemoteWork, List<OrderLine>> remoter) {
-        int warehouseId = dist.warehouseId();
+    public void run(int warehouseId, int numWarehouses, int remoteItemChance,
+                    Function<RemoteWork, List<OrderLine>> remoter) {
         int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
         int customerId = Routines.getCustomerId();
 
@@ -128,15 +128,15 @@ public class NewOrder extends Transaction {
                 }
             }
 
-            if (Routines.randomNumber(1, 100) > dist.remoteItemChance()) {
+            if (Routines.randomNumber(1, 100) > remoteItemChance) {
                 itemIds.add(itemId);
                 orderQuantities.add(orderQuantity);
                 orderLineNumbers.add(orderLineNumber);
             } else {
                 int supplierWarehouseId;
                 do {
-                    supplierWarehouseId = Routines.randomNumber(1, dist.numWarehouses());
-                } while (supplierWarehouseId == warehouseId && dist.numWarehouses() > 1);
+                    supplierWarehouseId = Routines.randomNumber(1, numWarehouses);
+                } while (supplierWarehouseId == warehouseId && numWarehouses > 1);
                 allLocal = 0;
 
                 if (!remoteItems.containsKey(supplierWarehouseId)) {

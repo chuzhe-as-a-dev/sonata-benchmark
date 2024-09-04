@@ -5,6 +5,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.Loader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Delivery;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Payment;
@@ -19,11 +20,13 @@ public class TpccBranchService extends BaseService {
     private final Loader loader;
     private final NewOrder newOrder;
     private final Payment payment;
+    private final Delivery delivery;
 
     public TpccBranchService(Loader loader, DataSource dataSource, Tables tables) {
         this.loader = loader;
         this.newOrder = new NewOrder(tables, dataSource);
         this.payment = new Payment(tables, dataSource);
+        this.delivery = new Delivery(tables, dataSource);
     }
 
     public void init(int whCount, boolean clearHistories) {
@@ -31,21 +34,22 @@ public class TpccBranchService extends BaseService {
     }
 
     public void doNewOrder(Distribution dist) {
-        newOrder.run(dist, (NewOrder.RemoteWork remoteWork) -> {
-            int remoteWarehouseId = remoteWork.supplierWarehouseId();
-            boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
-            RestClient client = callPg ? pgRestClient : mysqlRestClient;
-            String url = callPg ? "/tpcc/pg/new-order-remote" : "/tpcc/mysql/new-order-remote";
-            try {
-                var typeRef = new ParameterizedTypeReference<List<OrderLine>>() {
-                };
-                return client.post().uri(url).body(remoteWork).retrieve().body(typeRef);
-            } catch (RestClientResponseException e) {
-                logger.error("New order remote portion at a {} warehouse failed in an unknown manner",
-                        callPg ? "PostgreSQL" : "MySQL");
-                throw e;
-            }
-        });
+        newOrder.run(dist.warehouseId(), dist.numWarehouses(), dist.remoteItemChance(),
+                (NewOrder.RemoteWork remoteWork) -> {
+                    int remoteWarehouseId = remoteWork.supplierWarehouseId();
+                    boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
+                    RestClient client = callPg ? pgRestClient : mysqlRestClient;
+                    String url = callPg ? "/tpcc/pg/new-order-remote" : "/tpcc/mysql/new-order-remote";
+                    try {
+                        var typeRef = new ParameterizedTypeReference<List<OrderLine>>() {
+                        };
+                        return client.post().uri(url).body(remoteWork).retrieve().body(typeRef);
+                    } catch (RestClientResponseException e) {
+                        logger.error("New order remote portion at a {} warehouse failed in an unknown manner",
+                                callPg ? "PostgreSQL" : "MySQL");
+                        throw e;
+                    }
+                });
     }
 
     public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork remoteWork) {
@@ -53,7 +57,7 @@ public class TpccBranchService extends BaseService {
     }
 
     public void doPayment(Distribution dist) {
-        payment.run(dist, remoteWork -> {
+        payment.run(dist.warehouseId(), dist.numWarehouses(), remoteWork -> {
             int remoteWarehouseId = remoteWork.customerWarehouseId();
             boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
@@ -71,5 +75,9 @@ public class TpccBranchService extends BaseService {
     public Payment.Customer doPaymentRemote(Payment.RemoteWork remoteWork) {
         return payment.handleCustomer(remoteWork.customerWarehouseId(), remoteWork.customerDistrictId(),
                 remoteWork.paymentAmount(), remoteWork.paymentWarehouseId(), remoteWork.paymentDistrictId());
+    }
+
+    public void doDelivery(Distribution dist) {
+        delivery.run(dist.warehouseId());
     }
 }

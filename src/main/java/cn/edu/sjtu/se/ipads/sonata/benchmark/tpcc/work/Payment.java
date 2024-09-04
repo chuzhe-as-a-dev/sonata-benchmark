@@ -110,8 +110,7 @@ public class Payment extends Transaction {
         super(tables, dataSource);
     }
 
-    public void run(Distribution dist, Function<RemoteWork, Customer> remoter) {
-        int warehouseId = dist.warehouseId();
+    public void run(int warehouseId, int numWarehouses, Function<RemoteWork, Customer> remoter) {
         int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
         float paymentAmount = (float) (Routines.randomNumber(100, 500000) / 100.0);
 
@@ -122,7 +121,7 @@ public class Payment extends Transaction {
 
         int x = Routines.randomNumber(1, 100);  // same x!
         int customerDistrictId = getCustomerDistrictId(districtId, x);
-        int customerWarehouseId = getCustomerWarehouseId(warehouseId, dist.numWarehouses(), x);
+        int customerWarehouseId = getCustomerWarehouseId(warehouseId, numWarehouses, x);
 
         Customer customer;
         if (customerWarehouseId != warehouseId) {
