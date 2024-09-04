@@ -11,15 +11,6 @@ import java.sql.*;
 import java.util.function.Function;
 
 public class Payment extends Transaction {
-    public static class Customer {
-        public int c_id;
-        public int c_payment_cnt;
-        public float c_balance;
-        public float c_ytd_payment;
-        public String c_credit;
-        public String c_data;
-    }
-
     public record RemoteWork(int customerWarehouseId, int customerDistrictId, float paymentAmount,
                              int paymentWarehouseId, int paymentDistrictId) {
     }
@@ -49,27 +40,6 @@ public class Payment extends Transaction {
               from %s
              where d_w_id = :d_w_id
                and d_id = :d_id""".formatted(tables.district());
-
-    // language=GenericSQL
-    public String getCustomerByName = """
-            select c_first, c_middle, c_id, c_street_1, c_street_2, c_city,
-                   c_state, c_zip, c_phone, c_credit, c_credit_lim, c_discount,
-                   c_balance, c_ytd_payment, c_payment_cnt, c_since
-              from %s
-             where c_w_id = :c_w_id
-               and c_d_id = :c_d_id
-               and c_last = :c_last
-             order by c_first""".formatted(tables.customer());
-
-    // language=GenericSQL
-    public String getCustomerById = """
-            select c_first, c_middle, c_last, c_street_1, c_street_2,
-                   c_city, c_state, c_zip, c_phone, c_credit, c_credit_lim,
-                   c_discount, c_balance, c_ytd_payment, c_payment_cnt, c_since
-              from %s
-             where c_w_id = :c_w_id
-               and c_d_id = :c_d_id
-               and c_id = :c_id""".formatted(tables.customer());
 
     // language=GenericSQL
     public String getCustomerData = """
@@ -106,11 +76,14 @@ public class Payment extends Transaction {
             values (:h_c_d_id, :h_c_w_id, :h_c_id, :h_d_id, :h_w_id, :h_date, :h_amount, :h_data)""".formatted(
             tables.history());
 
+    private final CustomerFinder customerFinder;
+
     public Payment(Tables tables, DataSource dataSource) {
         super(tables, dataSource);
+        customerFinder = new CustomerFinder(tables, dataSource);
     }
 
-    public void run(int warehouseId, int numWarehouses, Function<RemoteWork, Customer> remoter) {
+    public void run(int warehouseId, int numWarehouses, Function<RemoteWork, CustomerFinder.Customer> remoter) {
         int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
         float paymentAmount = (float) (Routines.randomNumber(100, 500000) / 100.0);
 
@@ -123,7 +96,7 @@ public class Payment extends Transaction {
         int customerDistrictId = getCustomerDistrictId(districtId, x);
         int customerWarehouseId = getCustomerWarehouseId(warehouseId, numWarehouses, x);
 
-        Customer customer;
+        CustomerFinder.Customer customer;
         if (customerWarehouseId != warehouseId) {
             var work = new RemoteWork(customerWarehouseId, customerDistrictId, paymentAmount, warehouseId, districtId);
             customer = remoter.apply(work);
@@ -138,9 +111,13 @@ public class Payment extends Transaction {
                 districtName, customer.c_id);
     }
 
-    public Customer handleCustomer(int customerWarehouseId, int customerDistrictId, float paymentAmount,
-                                   int paymentWarehouseId, int paymentDistrictId) {
-        Customer customer = getCustomer(customerDistrictId, customerWarehouseId, paymentAmount);
+    public CustomerFinder.Customer handleCustomer(int customerWarehouseId, int customerDistrictId, float paymentAmount,
+                                                  int paymentWarehouseId, int paymentDistrictId) {
+        CustomerFinder.Customer customer = customerFinder.getCustomer(customerDistrictId, customerWarehouseId);
+
+        customer.c_balance -= paymentAmount;
+        customer.c_ytd_payment += paymentAmount;
+        customer.c_payment_cnt += 1;
 
         if (customer.c_credit.equals("BC")) {
             // bad credit
@@ -203,62 +180,8 @@ public class Payment extends Transaction {
         return (String) row.get("d_name");
     }
 
-    private Customer getCustomer(int customerDistrictId, int customerWarehouseId, float paymentAmount) {
-        int y = Routines.randomNumber(1, 100);
-
-        Customer c;
-
-        if (y <= 60) {
-            // 60% lookups by last name
-            c = getCustomerByName(customerWarehouseId, customerDistrictId,
-                    Routines.getNonUniformRandomLastNameForRun());
-        } else {
-            // 40% lookups by customer ID
-            c = getCustomerById(customerWarehouseId, customerDistrictId, Routines.getCustomerId());
-        }
-
-        c.c_balance -= paymentAmount;
-        c.c_ytd_payment += paymentAmount;
-        c.c_payment_cnt += 1;
-
-        return c;
-    }
-
-    // attention this code is repeated in other transacitons... ok for now to allow for separate statements.
-    private Customer getCustomerByName(int c_w_id, int c_d_id, String customerLastName) {
-        var customers = jdbcClient.sql(getCustomerByName)
-                .param("c_w_id", c_w_id)
-                .param("c_d_id", c_d_id)
-                .param("c_last", customerLastName)
-                .query(Customer.class)
-                .list();
-        if (customers.isEmpty()) {
-            throw new RuntimeException(
-                    "Customer c_last=" + customerLastName + " c_d_id=" + c_d_id + " c_w_id=" + c_w_id + " not found!");
-        }
-
-        // TPC-C 2.5.2.2: Position n / 2 rounded up to the next integer, but that counts starting from 1.
-        int index = customers.size() / 2;
-        if (customers.size() % 2 == 0) {
-            index -= 1;
-        }
-        return customers.get(index);
-    }
-
-    // attention duplicated code across trans... ok for now to maintain separate prepared statements
-    private Customer getCustomerById(int c_w_id, int c_d_id, int c_id) {
-        var customer = jdbcClient.sql(getCustomerById)
-                .param("c_w_id", c_w_id)
-                .param("c_d_id", c_d_id)
-                .param("c_id", c_id)
-                .query(Customer.class)
-                .single();
-        customer.c_id = c_id;
-        return customer;
-    }
-
     private String getCData(int w_id, int districtId, int customerDistrictId, int customerWarehouseId,
-                            float paymentAmount, Customer c) {
+                            float paymentAmount, CustomerFinder.Customer c) {
         String c_data = jdbcClient.sql(getCustomerData)
                 .param("c_w_id", customerWarehouseId)
                 .param("c_d_id", customerDistrictId)
@@ -274,7 +197,7 @@ public class Payment extends Transaction {
         return c_data;
     }
 
-    private void updateBalanceCData(int customerDistrictId, int customerWarehouseId, Customer c) {
+    private void updateBalanceCData(int customerDistrictId, int customerWarehouseId, CustomerFinder.Customer c) {
         int result = jdbcClient.sql(updateCustomerWithData)
                 .param("c_balance", c.c_balance)
                 .param("c_ytd_payment", c.c_ytd_payment)
@@ -290,7 +213,7 @@ public class Payment extends Transaction {
         }
     }
 
-    private void updateBalance(int customerDistrictId, int customerWarehouseId, Customer c) {
+    private void updateBalance(int customerDistrictId, int customerWarehouseId, CustomerFinder.Customer c) {
         int result = jdbcClient.sql(updateCustomer)
                 .param("c_balance", c.c_balance)
                 .param("c_ytd_payment", c.c_ytd_payment)
