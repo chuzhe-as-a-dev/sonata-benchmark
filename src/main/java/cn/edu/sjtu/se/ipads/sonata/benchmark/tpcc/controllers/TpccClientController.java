@@ -60,12 +60,15 @@ public class TpccClientController {
                                          @RequestParam(defaultValue = "4") int stockLevelPercentage) {
         if (pgPercentage < 0 || pgPercentage > 100) {
             return ResponseEntity.badRequest()
-                    .body(new RunResult("bad request", "pgPercentage should be within [0, 100].", 0, null));
+                    .body(new RunResult("bad request",
+                            "pgPercentage (currently %d) should be within [0, 100].".formatted(pgPercentage), 0, null));
         }
 
         if (remoteItemChance < 0 || remoteItemChance > 100) {
             return ResponseEntity.badRequest()
-                    .body(new RunResult("bad request", "remoteItemChance should be within [0, 100].", 0, null));
+                    .body(new RunResult("bad request",
+                            "remoteItemChance (currently %d) should be within [0, 100].".formatted(remoteItemChance), 0,
+                            null));
         }
 
         Mix mix = new Mix(newOrderPercentage, paymentPercentage, orderStatusPercentage, deliveryPercentage,
