@@ -63,6 +63,26 @@ def encode_form_data(raw):
     return encoded
 
 
+def mysql_druid_warm_up(url):
+    request_data_template = {
+        "mode": "TXN",
+        "warmUp": "PT0S",
+        "duration": "PT1S",
+        "coolDown": "PT0S",
+        "concurrency": "1",
+        # Must be 1 (we use this template to send an initial req to non-concurrently init Druid's MySqlUtils
+        "pgPercentage": "0",
+        "tableSize": "100000",
+        "branchesPerTxn": "1",
+        "readsPerBranch": "1",
+        "writesPerBranch": "1",
+    }
+
+    print("Running warm-up request...", end="")
+    requests.post(url, data=request_data_template)
+    print("Done!")
+
+
 def run_benchmark_suits(url, options):
     names = [o[0] for o in options]
     aliases = [o[1] for o in options]

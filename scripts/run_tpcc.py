@@ -18,9 +18,7 @@ URL = "http://localhost:4778/tpcc/run"
 
 if __name__ == '__main__':
     # A warm-up request to bypass Druid MySqlUtils concurrency bug...
-    print("Running warm-up request...", end="")
-    requests.post(URL, data=REQUEST_DATA_TEMPLATE)
-    print("Done!")
+    mysql_druid_warm_up("http://localhost:4778/micro/benchmark")
 
     options = [
         ("mode", "Mode", ["TXN"]),  # "NO_TXN"
@@ -31,6 +29,7 @@ if __name__ == '__main__':
         ("duration", "Measure", [5]),
         ("coolDown", "Cool Down", [0]),
         ("clearHistories", "Clear", [False]),
+        ("warehouses", "WH #", [10]),
         ("newOrderPercentage", "NO %", [50]),
         ("paymentPercentage", "PAY %", [50]),
         ("orderStatusPercentage", "OS %", [0]),

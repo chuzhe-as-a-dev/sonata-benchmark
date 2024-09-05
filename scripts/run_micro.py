@@ -20,9 +20,7 @@ URL = "http://localhost:4778/micro/benchmark"
 
 if __name__ == '__main__':
     # A warm-up request to bypass Druid MySqlUtils concurrency bug...
-    print("Running warm-up request...", end="")
-    requests.post(URL, data=REQUEST_DATA_TEMPLATE)
-    print("Done!")
+    mysql_druid_warm_up("http://localhost:4778/micro/benchmark")
 
     options = [
         ("mode", "Mode", ["NO_TXN"]),  # "NO_TXN"
