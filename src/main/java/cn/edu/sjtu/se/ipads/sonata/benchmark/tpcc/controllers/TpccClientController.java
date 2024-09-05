@@ -51,20 +51,11 @@ public class TpccClientController {
     }
 
     @PostMapping("/run")
-    public ResponseEntity<RunResult> run(@RequestParam(defaultValue = "10") int warehouses,
-                                         @RequestParam(defaultValue = "1") int remoteItemChance,
-                                         @RequestParam(defaultValue = "PT0S") Duration warmUp,
-                                         @RequestParam(defaultValue = "PT1S") Duration duration,
-                                         @RequestParam(defaultValue = "PT0S") Duration coolDown,
-                                         @RequestParam(defaultValue = "4") int concurrency,
-                                         @RequestParam(defaultValue = "50") int pgPercentage,
-                                         @RequestParam(defaultValue = "NO_TXN") MicroRootController.Mode mode,
-                                         @RequestParam(defaultValue = "true") boolean clearHistories,
-                                         @RequestParam(defaultValue = "45") int newOrderPercentage,
-                                         @RequestParam(defaultValue = "43") int paymentPercentage,
-                                         @RequestParam(defaultValue = "4") int orderStatusPercentage,
-                                         @RequestParam(defaultValue = "4") int deliveryPercentage,
-                                         @RequestParam(defaultValue = "4") int stockLevelPercentage) {
+    public ResponseEntity<RunResult> run(int warehouses, int remoteItemChance, Duration warmUp, Duration duration,
+                                         Duration coolDown, int concurrency, int pgPercentage,
+                                         MicroRootController.Mode mode, boolean clearHistories, int newOrderPercentage,
+                                         int paymentPercentage, int orderStatusPercentage, int deliveryPercentage,
+                                         int stockLevelPercentage) {
         if (pgPercentage < 0 || pgPercentage > 100) {
             return ResponseEntity.badRequest()
                     .body(new RunResult("bad request",
