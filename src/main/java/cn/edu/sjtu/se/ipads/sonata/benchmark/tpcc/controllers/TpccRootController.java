@@ -2,7 +2,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controllers;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services.TpccRootService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Mix;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.TxnType;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import io.seata.core.exception.TmTransactionException;
 import org.springframework.web.bind.annotation.*;
@@ -12,7 +12,7 @@ import java.lang.reflect.UndeclaredThrowableException;
 @RestController
 @RequestMapping("/tpcc")
 public class TpccRootController {
-    public record WorkRequest(Distribution distribution, Mix mix) {
+    public record WorkRequest(Distribution distribution, TxnType type) {
     }
 
     private final TpccRootService workService;
@@ -31,7 +31,7 @@ public class TpccRootController {
     @PostMapping("/unit-of-work-txn")
     public boolean workUnitTxn(@RequestBody WorkRequest request) throws Throwable {
         try {
-            workService.doWorkTxn(request.distribution, request.mix);
+            workService.doWorkTxn(request.distribution, request.type);
         } catch (GlobalTransactionAbort e) {
             return false;
         } catch (UndeclaredThrowableException e) {
@@ -47,6 +47,6 @@ public class TpccRootController {
 
     @PostMapping("/unit-of-work")
     public boolean workUnit(@RequestBody WorkRequest request) {
-        return workService.doWork(request.distribution, request.mix);
+        return workService.doWork(request.distribution, request.type);
     }
 }

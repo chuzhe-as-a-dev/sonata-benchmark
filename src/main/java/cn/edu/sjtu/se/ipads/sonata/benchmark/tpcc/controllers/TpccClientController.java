@@ -5,7 +5,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.MicroRootController;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Mix;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.TxnType;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,13 +21,20 @@ import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 @RestController
 @RequestMapping("/tpcc")
 public class TpccClientController {
-    public record WorkRequest(Distribution distribution, Mix mix) {
+    public record Mix(int newOrder, int payment, int orderStatus, int delivery, int stockLevel) {
+        public boolean valid() {
+            return this.newOrder + this.payment + this.orderStatus + this.delivery + this.stockLevel == 100;
+        }
+    }
+
+    public record WorkRequest(Distribution distribution, TxnType type) {
     }
 
     private final Logger logger = LoggerFactory.getLogger(TpccClientController.class);
@@ -75,7 +82,7 @@ public class TpccClientController {
                 stockLevelPercentage);
         if (!mix.valid()) {
             return ResponseEntity.badRequest()
-                    .body(new RunResult("bad request", "transaction mix does not add up to 100.", 0, null));
+                    .body(new RunResult("bad request", "transaction type does not add up to 100.", 0, null));
         }
 
         MultiValueMap<String, String> initParams = new LinkedMultiValueMap<>();
@@ -153,6 +160,7 @@ public class TpccClientController {
                     long warmUpInMs = warmUp.toMillis();
                     long warmUpAndMeasureInMs = warmUp.plus(duration).toMillis();
 
+                    TxnType nextTxn = pickOne(mix);
                     long nowInMs = System.currentTimeMillis();
                     while (nowInMs < endTimeInMs && !stop.get()) {
                         long t0 = System.nanoTime();
@@ -162,12 +170,12 @@ public class TpccClientController {
                             switch (mode) {
                                 case NO_TXN -> ok = Boolean.TRUE.equals(aggregateClient.post()
                                         .uri("/tpcc/unit-of-work")
-                                        .body(new WorkRequest(distribution, mix))
+                                        .body(new WorkRequest(distribution, nextTxn))
                                         .retrieve()
                                         .body(Boolean.class));
                                 case TXN -> ok = Boolean.TRUE.equals(aggregateClient.post()
                                         .uri("/tpcc/unit-of-work-txn")
-                                        .body(new WorkRequest(distribution, mix))
+                                        .body(new WorkRequest(distribution, nextTxn))
                                         .retrieve()
                                         .body(Boolean.class));
                                 default -> throw new IllegalStateException("Unexpected value: " + mode);
@@ -187,6 +195,11 @@ public class TpccClientController {
                             } else {
                                 failureLatenciesInNs.add(latency);
                             }
+                        }
+
+                        // Retry until success
+                        if (ok) {
+                            nextTxn = pickOne(mix);
                         }
 
                         nowInMs = System.currentTimeMillis();
@@ -227,5 +240,29 @@ public class TpccClientController {
         }
 
         return ResponseEntity.ok(new RunResult(metaSummary.toString(), null, totalRunTimeInSec, entries));
+    }
+
+    private TxnType pickOne(Mix mix) {
+        int dice = ThreadLocalRandom.current().nextInt(100);
+        if (dice < mix.newOrder()) {
+            return TxnType.NO;
+        }
+        dice -= mix.newOrder();
+
+        if (dice < mix.payment()) {
+            return TxnType.PAY;
+        }
+        dice -= mix.payment();
+
+        if (dice < mix.orderStatus()) {
+            return TxnType.OS;
+        }
+        dice -= mix.orderStatus();
+
+        if (dice < mix.delivery()) {
+            return TxnType.DEL;
+        }
+
+        return TxnType.SL;
     }
 }

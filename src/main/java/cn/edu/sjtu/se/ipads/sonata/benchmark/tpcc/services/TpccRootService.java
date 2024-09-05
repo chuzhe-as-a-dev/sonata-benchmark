@@ -3,7 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BaseRootService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Mix;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.TxnType;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import io.seata.spring.annotation.GlobalTransactional;
 import org.springframework.stereotype.Service;
@@ -11,8 +11,6 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
-
-import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class TpccRootService extends BaseRootService {
@@ -33,38 +31,36 @@ public class TpccRootService extends BaseRootService {
     // Note that this treats Delivery, Order Status, Stock Level as global transactions, but they are indeed local,
     // non-distributed ones.
     @GlobalTransactional
-    public void doWorkTxn(Distribution distribution, Mix mix) {
-        boolean ok = doWork(distribution, mix);
+    public void doWorkTxn(Distribution distribution, TxnType type) {
+        boolean ok = doWork(distribution, type);
         if (!ok) {
             // In declarative transaction management, we use exceptions to abort transaction.
             throw new GlobalTransactionAbort();
         }
     }
 
-    public boolean doWork(Distribution dist, Mix mix) {
+    public boolean doWork(Distribution dist, TxnType type) {
         boolean pgHomeWarehouse = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
 
-        int dice = ThreadLocalRandom.current().nextInt(100);
-        if (dice < mix.newOrder()) {
-            return doNewOrder(dist, pgHomeWarehouse);
-        }
-        dice -= mix.newOrder();
-
-        if (dice < mix.payment()) {
-            return doPayment(dist, pgHomeWarehouse);
-        }
-        dice -= mix.payment();
-
-        if (dice < mix.orderStatus()) {
-            return doOrderStatus(dist, pgHomeWarehouse);
-        }
-        dice -= mix.orderStatus();
-
-        if (dice < mix.delivery()) {
-            return doDelivery(dist, pgHomeWarehouse);
+        switch (type) {
+            case NO -> {
+                return doNewOrder(dist, pgHomeWarehouse);
+            }
+            case PAY -> {
+                return doPayment(dist, pgHomeWarehouse);
+            }
+            case DEL -> {
+                return doDelivery(dist, pgHomeWarehouse);
+            }
+            case SL -> {
+                return doStockLevel(dist, pgHomeWarehouse);
+            }
+            case OS -> {
+                return doOrderStatus(dist, pgHomeWarehouse);
+            }
         }
 
-        return doStockLevel(dist, pgHomeWarehouse);
+        throw new RuntimeException("Wrong txn type");
     }
 
     public boolean doNewOrder(Distribution distribution, boolean callPg) {
