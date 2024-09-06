@@ -24,7 +24,6 @@ public class TpccPgBranchService extends TpccBranchService {
     public TpccPgBranchService(PgLoader loader, @Qualifier("pgDataSource") DataSource dataSource, PgTables tables) {
         super(loader, dataSource, tables);
         jdbcClient = JdbcClient.create(dataSource);
-        SanityCheckers.pgInitCheck(jdbcClient);
     }
 
     @Override

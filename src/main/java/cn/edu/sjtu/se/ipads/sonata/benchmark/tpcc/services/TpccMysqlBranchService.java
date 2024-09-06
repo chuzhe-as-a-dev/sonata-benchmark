@@ -25,7 +25,6 @@ public class TpccMysqlBranchService extends TpccBranchService {
                                   MysqlTables tables) {
         super(loader, dataSource, tables);
         jdbcClient = JdbcClient.create(dataSource);
-        SanityCheckers.mysqlInitCheck(jdbcClient);
     }
 
     @Override
