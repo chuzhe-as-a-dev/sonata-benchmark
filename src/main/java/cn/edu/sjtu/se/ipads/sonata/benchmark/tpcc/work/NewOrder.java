@@ -34,7 +34,7 @@ public class NewOrder extends Transaction {
     //language=GenericSQL
     public final String getCustomer = """
             select c_discount, c_last, c_credit
-            from %s
+            from %s_%%d
             where c_w_id = :c_w_id
               and c_d_id = :c_d_id
               and c_id = :c_id""".formatted(tables.customer());
@@ -42,49 +42,52 @@ public class NewOrder extends Transaction {
     //language=GenericSQL
     public final String getWarehouse = """
             select w_tax
-            from %s
+            from %s_%%d
             where w_id = :w_id""".formatted(tables.warehouse());
 
     //language=GenericSQL
     public final String getDistrict = """
             select d_next_o_id, d_tax
-            from %s
+            from %s_%%d
             where d_w_id = :d_w_id
               and d_id = :d_id
             for update""".formatted(tables.district());
 
     //language=GenericSQL
     public final String insertNewOrder = """
-            insert into %s (no_o_id, no_d_id, no_w_id)
+            insert into %s_%%d (no_o_id, no_d_id, no_w_id)
             values (:no_o_id, :no_d_id, :no_w_id)""".formatted(tables.newOrder());
 
     //language=GenericSQL
     public final String updateDistrict = """
-            update %s
+            update %s_%%d
             set d_next_o_id = d_next_o_id + 1
             where d_w_id = :d_w_id
               and d_id = :d_id""".formatted(tables.district());
 
     //language=GenericSQL
     public final String insertOrder = """
-            insert into %s (o_id, o_d_id, o_w_id, o_c_id, o_entry_d, o_ol_cnt, o_all_local)
+            insert into %s_%%d (o_id, o_d_id, o_w_id, o_c_id, o_entry_d, o_ol_cnt, o_all_local)
             values (:o_id, :o_d_id, :o_w_id, :o_c_id, :o_entry_d, :o_ol_cnt, :o_all_local)""".formatted(tables.order());
 
     //language=GenericSQL
-    public final String getItem = "select i_price, i_name , i_data from " + tables.item() + " where i_id = :i_id";
+    public final String getItem = """
+            select i_price, i_name , i_data
+              from %s_%%d
+             where i_id = :i_id""".formatted(tables.item());
 
     //language=GenericSQL
     public final String getStock = """
             select s_quantity, s_data,
                    s_dist_01, s_dist_02, s_dist_03, s_dist_04, s_dist_05, s_dist_06, s_dist_07, s_dist_08, s_dist_09, s_dist_10
-            from %s
+            from %s_%%d
             where s_i_id = :s_i_id
               and s_w_id = :s_w_id
             for update""".formatted(tables.stock());
 
     //language=GenericSQL
     public final String updateStock = """
-            update %s
+            update %s_%%d
             set s_quantity   = :s_quantity,
                 s_ytd        = s_ytd + :ol_quantity,
                 s_order_cnt  = s_order_cnt + 1,
@@ -94,7 +97,7 @@ public class NewOrder extends Transaction {
 
     //language=GenericSQL
     public final String insertOrderLine = """
-            insert into %s (ol_w_id, ol_d_id, ol_o_id, ol_number, ol_i_id, ol_delivery_d, ol_amount, ol_supply_w_id, ol_quantity, ol_dist_info)
+            insert into %s_%%d (ol_w_id, ol_d_id, ol_o_id, ol_number, ol_i_id, ol_delivery_d, ol_amount, ol_supply_w_id, ol_quantity, ol_dist_info)
             values (:ol_w_id, :ol_d_id, :ol_o_id, :ol_number, :ol_i_id, :ol_delivery_d, :ol_amount, :ol_supply_w_id, :ol_quantity, :ol_dist_info)""".formatted(
             tables.orderLine());
 
@@ -170,7 +173,7 @@ public class NewOrder extends Transaction {
                     orderLines, ol_i_id, ol_quantity, ol_number);
             stockUpdates.add(new StockUpdate(s_quantity, ol_quantity, 0, ol_i_id, warehouseId));
         }
-        jdbcTemplate.batchUpdate(updateStock, SqlParameterSourceUtils.createBatch(stockUpdates));
+        jdbcTemplate.batchUpdate(updateStock.formatted(warehouseId), SqlParameterSourceUtils.createBatch(stockUpdates));
 
         for (var entry : remoteItems.entrySet()) {
             var remoteOrderLines = remoter.apply(
@@ -182,7 +185,8 @@ public class NewOrder extends Transaction {
             orderLines.addAll(remoteOrderLines);
         }
 
-        jdbcTemplate.batchUpdate(insertOrderLine, SqlParameterSourceUtils.createBatch(orderLines));
+        jdbcTemplate.batchUpdate(insertOrderLine.formatted(warehouseId),
+                SqlParameterSourceUtils.createBatch(orderLines));
     }
 
     // Remote retrieve and update the stock info of remote items
@@ -207,7 +211,8 @@ public class NewOrder extends Transaction {
             stockUpdates.add(new StockUpdate(s_quantity, ol_quantity, 1, ol_i_id, ol_supply_w_id));
         }
 
-        jdbcTemplate.batchUpdate(updateStock, SqlParameterSourceUtils.createBatch(stockUpdates));
+        jdbcTemplate.batchUpdate(updateStock.formatted(ol_supply_w_id),
+                SqlParameterSourceUtils.createBatch(stockUpdates));
 
         return orderLines;
     }
@@ -215,7 +220,7 @@ public class NewOrder extends Transaction {
     private int getStockQuantityAndMakeOrderLine(int w_id, int d_id, int o_id, int ol_supply_w_id,
                                                  ArrayList<OrderLine> orderLines, int ol_i_id, int ol_quantity,
                                                  int ol_number) {
-        float i_price = getItemPrice(ol_i_id);
+        float i_price = getItemPrice(ol_supply_w_id, ol_i_id);
         float ol_amount = ol_quantity * i_price;
 
         Map<String, Object> s = getStock(ol_supply_w_id, ol_i_id);
@@ -251,13 +256,16 @@ public class NewOrder extends Transaction {
     }
 
     private Map<String, Object> getStock(int ol_supply_w_id, int ol_i_id) {
-        //language=GenericSQL
-        return jdbcClient.sql(getStock).param("s_i_id", ol_i_id).param("s_w_id", ol_supply_w_id).query().singleRow();
+        return jdbcClient.sql(getStock.formatted(ol_supply_w_id))
+                .param("s_i_id", ol_i_id)
+                .param("s_w_id", ol_supply_w_id)
+                .query()
+                .singleRow();
     }
 
-    private float getItemPrice(int ol_i_id) {
+    private float getItemPrice(int read_from_w_id, int ol_i_id) {
         try {
-            var row = jdbcClient.sql(getItem).param("i_id", ol_i_id).query().singleRow();
+            var row = jdbcClient.sql(getItem.formatted(read_from_w_id)).param("i_id", ol_i_id).query().singleRow();
             return ((BigDecimal) row.get("i_price")).floatValue();
         } catch (IncorrectResultSizeDataAccessException e) {
             throw new ItemNotFoundException(ol_i_id, e);
@@ -265,7 +273,7 @@ public class NewOrder extends Transaction {
     }
 
     private void insertNewOrder(int w_id, int d_id, int o_id) {
-        int result = jdbcClient.sql(insertNewOrder)
+        int result = jdbcClient.sql(insertNewOrder.formatted(w_id))
                 .paramSource(new cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.NewOrder(o_id, d_id, w_id))
                 .update();
         if (result == 0) {
@@ -274,8 +282,7 @@ public class NewOrder extends Transaction {
     }
 
     private void insertOrder(int w_id, int d_id, int c_id, int o_ol_cnt, int o_all_local, int o_id) {
-        //language=GenericSQL
-        int result = jdbcClient.sql(insertOrder)
+        int result = jdbcClient.sql(insertOrder.formatted(w_id))
                 .paramSource(new Order(o_id, d_id, w_id, c_id, null, o_ol_cnt, o_all_local,
                         new Timestamp(System.currentTimeMillis())))
                 .update();
@@ -285,7 +292,7 @@ public class NewOrder extends Transaction {
     }
 
     private void updateDistrict(int w_id, int d_id) {
-        int result = jdbcClient.sql(updateDistrict).param("d_w_id", w_id).param("d_id", d_id).update();
+        int result = jdbcClient.sql(updateDistrict.formatted(w_id)).param("d_w_id", w_id).param("d_id", d_id).update();
         if (result == 0) {
             throw new RuntimeException(
                     "Error!! Cannot update next_order_id on district for d_id=" + d_id + " d_w_id=" + w_id);
@@ -293,15 +300,24 @@ public class NewOrder extends Transaction {
     }
 
     private int getDistrict(int w_id, int d_id) {
-        var row = jdbcClient.sql(getDistrict).param("d_w_id", w_id).param("d_id", d_id).query().singleRow();
+        var row = jdbcClient.sql(getDistrict.formatted(w_id))
+                .param("d_w_id", w_id)
+                .param("d_id", d_id)
+                .query()
+                .singleRow();
         return (int) row.get("d_next_o_id");
     }
 
     private void getWarehouse(int w_id) {
-        jdbcClient.sql(getWarehouse).param("w_id", w_id).query().singleValue();
+        jdbcClient.sql(getWarehouse.formatted(w_id)).param("w_id", w_id).query().singleValue();
     }
 
     private void getCustomer(int w_id, int d_id, int c_id) {
-        jdbcClient.sql(getCustomer).param("c_w_id", w_id).param("c_d_id", d_id).param("c_id", c_id).query().singleRow();
+        jdbcClient.sql(getCustomer.formatted(w_id))
+                .param("c_w_id", w_id)
+                .param("c_d_id", d_id)
+                .param("c_id", c_id)
+                .query()
+                .singleRow();
     }
 }

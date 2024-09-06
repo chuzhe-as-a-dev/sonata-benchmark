@@ -35,19 +35,20 @@ public abstract class Loader extends TimedRunner {
     final public void init(int whCount, boolean clearHistories) {
         preInit();
 
-        jdbcClient.sql(ddl.warehouse()).update();
-        jdbcClient.sql(ddl.item()).update();
-        jdbcClient.sql(ddl.stock()).update();
-        jdbcClient.sql(ddl.district()).update();
-        jdbcClient.sql(ddl.customer()).update();
-        jdbcClient.sql(ddl.history()).update();
-        jdbcClient.sql(ddl.order()).update();
-        jdbcClient.sql(ddl.newOrder()).update();
-        jdbcClient.sql(ddl.orderLine()).update();
+        for (int wId = 1; wId <= whCount; wId++) {
+            jdbcClient.sql(ddl.warehouse(wId)).update();
+            jdbcClient.sql(ddl.item(wId)).update();
+            jdbcClient.sql(ddl.stock(wId)).update();
+            jdbcClient.sql(ddl.district(wId)).update();
+            jdbcClient.sql(ddl.customer(wId)).update();
+            jdbcClient.sql(ddl.history(wId)).update();
+            jdbcClient.sql(ddl.order(wId)).update();
+            jdbcClient.sql(ddl.newOrder(wId)).update();
+            jdbcClient.sql(ddl.orderLine(wId)).update();
+            initCustomerIndex(wId);
+        }
 
-        initCustomerIndex();
-
-        initItems();
+        initItems(whCount);
         initWarehouses(whCount);
         initStocks(whCount);
         initDistricts(whCount);
@@ -63,227 +64,255 @@ public abstract class Loader extends TimedRunner {
         System.gc();
     }
 
-    protected abstract void initCustomerIndex();
+    protected abstract void initCustomerIndex(int wId);
 
-    protected abstract String deleteExcessiveHistoriesStmt();
+    protected abstract String deleteExcessiveHistoriesStmt(int wId);
 
-    final protected void initItems() {
-        int existingSize = jdbcClient.sql(stmts.countItems).query(Integer.class).single();
-        if (existingSize == Constants.ITEM_COUNT) {
-            return;
+    final protected void initItems(int whCount) {
+        // Make sure every warehouse have the same set of items
+        int wId = 1;
+        loadForWarehouse(tables.item(), wId, Constants.ITEM_COUNT, () -> {
+            var items = new ArrayList<Item>();
+            for (int i_id = 1; i_id <= Constants.ITEM_COUNT; i_id++) {
+                items.add(Item.makeOne(i_id));
+            }
+            jdbcTemplate.batchUpdate(stmts.insertWarehouseOneItems(), SqlParameterSourceUtils.createBatch(items));
+        });
+
+        for (wId = 2; wId <= whCount; wId++) {
+            int finalWId = wId;
+            loadForWarehouse(tables.item(), wId, Constants.ITEM_COUNT,
+                    () -> jdbcClient.sql(stmts.insertOtherWarehouseItems(finalWId)).update());
         }
-
-        // It's impossible to have a different size, by TPC-C, so we repopulate from scratch
-        jdbcClient.sql(stmts.deleteAllItems).update();
-
-        var items = new ArrayList<Item>();
-        for (int i_id = 1; i_id <= Constants.ITEM_COUNT; i_id++) {
-            items.add(Item.makeOne(i_id));
-        }
-        jdbcTemplate.batchUpdate(stmts.insertItems, SqlParameterSourceUtils.createBatch(items));
     }
 
     final protected void initWarehouses(int whCount) {
-        int existingSize = jdbcClient.sql(stmts.countWarehouses).query(Integer.class).single();
-        if (existingSize > whCount) {
-            jdbcClient.sql(stmts.deleteExcessiveWarehouses).param("wh", whCount).update();
-        } else {
-            var warehouses = new ArrayList<Warehouse>();
-            for (int w_id = existingSize + 1; w_id <= whCount; w_id++) {
-                warehouses.add(Warehouse.makeOne(w_id));
-            }
-            jdbcTemplate.batchUpdate(stmts.insertWarehouses, SqlParameterSourceUtils.createBatch(warehouses));
+        for (int wId = 1; wId <= whCount; wId++) {
+            int finalWId = wId;
+            loadForWarehouse(tables.warehouse(), wId, 1, () -> jdbcClient.sql(stmts.insertWarehouses(finalWId))
+                    .paramSource(Warehouse.makeOne(finalWId))
+                    .update());
         }
-
-        checkTableRowCount(tables.warehouse(), whCount);
     }
 
     final protected void initStocks(int whCount) {
-        int existingWh = jdbcClient.sql(stmts.countStockWarehouses).query(Integer.class).single();
-        if (existingWh > whCount) {
-            jdbcClient.sql(stmts.deleteExcessiveStocks).param("w", whCount).update();
-        } else {
-            for (int s_w_id = existingWh + 1; s_w_id <= whCount; s_w_id++) {
+        for (int wId = 1; wId <= whCount; wId++) {
+            int finalWId = wId;
+            loadForWarehouse(tables.stock(), wId, Constants.ITEM_COUNT, () -> {
                 var stocks = new ArrayList<Stock>(); // 100k inserts per batch
                 for (int s_i_id = 1; s_i_id <= Constants.ITEM_COUNT; s_i_id++) {
-                    stocks.add(Stock.makeOne(s_i_id, s_w_id));
+                    stocks.add(Stock.makeOne(s_i_id, finalWId));
                 }
-                jdbcTemplate.batchUpdate(stmts.insertStocks, SqlParameterSourceUtils.createBatch(stocks));
-            }
+                jdbcTemplate.batchUpdate(stmts.insertStocks(finalWId), SqlParameterSourceUtils.createBatch(stocks));
+            });
         }
-
-        checkTableRowCount(tables.stock(), whCount * Constants.ITEM_COUNT);
     }
 
     final protected void initDistricts(int whCount) {
-        int existingWh = jdbcClient.sql(stmts.countDistrictWarehouses).query(Integer.class).single();
-        if (existingWh > whCount) {
-            jdbcClient.sql(stmts.deleteExcessiveDistricts).param("w", whCount).update();
-        } else {
-            var districts = new ArrayList<District>();
-            for (int d_w_id = existingWh + 1; d_w_id <= whCount; d_w_id++) {
+        for (int wId = 1; wId <= whCount; wId++) {
+            int finalWId = wId;
+            loadForWarehouse(tables.district(), wId, Constants.DIST_PER_WH, () -> {
+                var districts = new ArrayList<District>();
                 for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
-                    districts.add(District.makeOne(d_id, d_w_id));
+                    districts.add(District.makeOne(d_id, finalWId));
                 }
-            }
-            jdbcTemplate.batchUpdate(stmts.insertDistricts, SqlParameterSourceUtils.createBatch(districts));
+                jdbcTemplate.batchUpdate(stmts.insertDistricts(finalWId),
+                        SqlParameterSourceUtils.createBatch(districts));
+            });
         }
-
-        checkTableRowCount(tables.district(), whCount * Constants.DIST_PER_WH);
     }
 
     final protected void initCustomers(int whCount) {
-        int existingWh = jdbcClient.sql(stmts.countCustomerWarehouses).query(Integer.class).single();
-        if (existingWh > whCount) {
-            jdbcClient.sql(stmts.deleteExcessiveCustomers).param("w", whCount).update();
-        } else {
-            for (int c_w_id = existingWh + 1; c_w_id <= whCount; c_w_id++) {
+        for (int wId = 1; wId <= whCount; wId++) {
+            int finalWId = wId;
+            loadForWarehouse(tables.customer(), wId, Constants.DIST_PER_WH * Constants.CUST_PER_DIST, () -> {
                 var customers = new ArrayList<Customer>(); // 30k inserts per batch
                 for (int c_d_id = 1; c_d_id <= Constants.DIST_PER_WH; c_d_id++) {
                     for (int c_id = 1; c_id <= Constants.CUST_PER_DIST; c_id++) {
-                        customers.add(Customer.makeOne(c_id, c_d_id, c_w_id));
+                        customers.add(Customer.makeOne(c_id, c_d_id, finalWId));
                     }
                 }
-                jdbcTemplate.batchUpdate(stmts.insertCustomers, SqlParameterSourceUtils.createBatch(customers));
-            }
-
-
+                jdbcTemplate.batchUpdate(stmts.insertCustomers(finalWId),
+                        SqlParameterSourceUtils.createBatch(customers));
+            });
         }
-        checkTableRowCount(tables.customer(), whCount * Constants.DIST_PER_WH * Constants.CUST_PER_DIST);
     }
 
     final protected void initHistories(int whCount) {
-        // for each customer, keep only 1 earliest history entry
-        jdbcClient.sql(deleteExcessiveHistoriesStmt()).update();
+        for (int wId = 1; wId <= whCount; wId++) {
+            // for each customer, keep only 1 earliest history entry
+            jdbcClient.sql(deleteExcessiveHistoriesStmt(wId)).update();
 
-        int existingWh = jdbcClient.sql(stmts.countHistoryCustomerWarehouses).query(Integer.class).single();
-        if (existingWh > whCount) {
-            jdbcClient.sql(stmts.deleteExcessiveHistories).param("w", whCount).update();
-        } else {
-            for (int w_id = existingWh + 1; w_id <= whCount; w_id++) {
+            int finalWId = wId;
+            loadForWarehouse(tables.history(), wId, Constants.DIST_PER_WH * Constants.CUST_PER_DIST, () -> {
                 var histories = new ArrayList<History>(); // 30k inserts per batch
                 for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
                     for (int c_id = 1; c_id <= Constants.CUST_PER_DIST; c_id++) {
-                        histories.add(
-                                new History(c_id, d_id, w_id, d_id, w_id, new Timestamp(System.currentTimeMillis()), 10,
-                                        Routines.randomStr(Routines.randomNumber(10, 24))));
+                        histories.add(new History(c_id, d_id, finalWId, d_id, finalWId,
+                                new Timestamp(System.currentTimeMillis()), 10,
+                                Routines.randomStr(Routines.randomNumber(10, 24))));
                     }
                 }
-                jdbcTemplate.batchUpdate(stmts.insertHistories, SqlParameterSourceUtils.createBatch(histories));
-            }
+                jdbcTemplate.batchUpdate(stmts.insertHistories(finalWId),
+                        SqlParameterSourceUtils.createBatch(histories));
+            });
         }
-
-        checkTableRowCount(tables.history(), whCount * Constants.DIST_PER_WH * Constants.CUST_PER_DIST);
     }
 
     final protected void initOrders(int whCount, boolean clearHistories) {
-        // Remove orders added during benchmarking
-        if (clearHistories) {
-            jdbcClient.sql(stmts.deleteBenchmarkTimeOrders).param("max_init_oid", Constants.CUST_PER_DIST).update();
-        }
-
-        int existingWh = jdbcClient.sql(stmts.countOrderWarehouses).query(Integer.class).single();
-        if (existingWh > whCount) {
-            jdbcClient.sql(stmts.deleteExcessiveOrders).param("w", whCount).update();
-        } else {
-            for (int w_id = existingWh + 1; w_id <= whCount; w_id++) {
-                var orders = new ArrayList<Order>();  // 30k inserts per batch
-
-                for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
-                    // TPC-C 4.3.3.1: o_c_id must be a permutation of [1, 3000]
-                    int[] c_ids = new int[Constants.CUST_PER_DIST];
-                    for (int i = 0; i < Constants.CUST_PER_DIST; ++i) {
-                        c_ids[i] = i + 1;
-                    }
-
-                    // Collections.shuffle exists, but there is no
-                    // Arrays.shuffle
-                    for (int i = 0; i < c_ids.length - 1; ++i) {
-                        int remaining = c_ids.length - i - 1;
-                        int swapIndex = ThreadLocalRandom.current().nextInt(remaining) + i + 1;
-
-                        int temp = c_ids[swapIndex];
-                        c_ids[swapIndex] = c_ids[i];
-                        c_ids[i] = temp;
-                    }
-
-                    for (int o_id = 1; o_id <= Constants.CUST_PER_DIST; o_id++) {
-                        orders.add(Order.makeOne(o_id, d_id, w_id, c_ids[o_id - 1]));
-                    }
-                }
-
-                jdbcTemplate.batchUpdate(stmts.insertOrders, SqlParameterSourceUtils.createBatch(orders));
+        for (int wId = 1; wId <= whCount; wId++) {
+            // Remove orders added during benchmarking
+            if (clearHistories) {
+                jdbcClient.sql(stmts.deleteBenchmarkTimeOrders(wId))
+                        .param("max_init_oid", Constants.CUST_PER_DIST)
+                        .update();
             }
-        }
 
-        if (clearHistories) {
-            checkTableRowCount(tables.order(), whCount * Constants.DIST_PER_WH * Constants.CUST_PER_DIST);
+            int finalWId = wId;
+            loadForWarehouse(tables.order(), wId, Constants.DIST_PER_WH * Constants.CUST_PER_DIST, clearHistories,
+                    clearHistories, () -> {
+                        var orders = new ArrayList<Order>();  // 30k inserts per batch
+
+                        for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
+                            // TPC-C 4.3.3.1: o_c_id must be a permutation of [1, 3000]
+                            int[] c_ids = new int[Constants.CUST_PER_DIST];
+                            for (int i = 0; i < Constants.CUST_PER_DIST; ++i) {
+                                c_ids[i] = i + 1;
+                            }
+
+                            // Collections.shuffle exists, but there is no
+                            // Arrays.shuffle
+                            for (int i = 0; i < c_ids.length - 1; ++i) {
+                                int remaining = c_ids.length - i - 1;
+                                int swapIndex = ThreadLocalRandom.current().nextInt(remaining) + i + 1;
+
+                                int temp = c_ids[swapIndex];
+                                c_ids[swapIndex] = c_ids[i];
+                                c_ids[i] = temp;
+                            }
+
+                            for (int o_id = 1; o_id <= Constants.CUST_PER_DIST; o_id++) {
+                                orders.add(Order.makeOne(o_id, d_id, finalWId, c_ids[o_id - 1]));
+                            }
+                        }
+
+                        jdbcTemplate.batchUpdate(stmts.insertOrders(finalWId),
+                                SqlParameterSourceUtils.createBatch(orders));
+                    });
         }
     }
 
     final protected void initNewOrders(int whCount, boolean clearHistories) {
-        // Rows in new order table will be removed during benchmarking. We cannot reset it by simply deleting excessive
-        // rows. So we re-init it.
-        if (clearHistories) {
-            jdbcClient.sql(stmts.deleteAllNewOrders).update();
-
-            for (int w_id = 1; w_id <= whCount; w_id++) {
-                var newOrders = new ArrayList<NewOrder>();  // 9k inserts per batch
-                for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
-                    for (int o_id = 1; o_id <= Constants.CUST_PER_DIST; o_id++) {
-                        // 900 rows in the NEW-ORDER table corresponding to the last
-                        // 900 rows in the ORDER table for that district (i.e.,
-                        // with NO_O_ID between 2,101 and 3,000)
-                        if (o_id >= Constants.FIRST_UNPROCESSED_O_ID) {
-                            newOrders.add(new NewOrder(o_id, d_id, w_id));
-                        }
-                    }
-                }
-                jdbcTemplate.batchUpdate(stmts.insertNewOrders, SqlParameterSourceUtils.createBatch(newOrders));
+        for (int wId = 1; wId <= whCount; wId++) {
+            // Remove orders added during benchmarking
+            if (clearHistories) {
+                jdbcClient.sql(stmts.deleteAllNewOrders(wId)).update();
             }
+
+            int finalWId = wId;
+            loadForWarehouse(tables.newOrder(), wId,
+                    Constants.DIST_PER_WH * (Constants.CUST_PER_DIST - Constants.FIRST_UNPROCESSED_O_ID + 1),
+                    clearHistories, clearHistories, () -> {
+                        var newOrders = new ArrayList<NewOrder>();  // 9k inserts per batch
+                        for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
+                            for (int o_id = 1; o_id <= Constants.CUST_PER_DIST; o_id++) {
+                                // 900 rows in the NEW-ORDER table corresponding to the last
+                                // 900 rows in the ORDER table for that district (i.e.,
+                                // with NO_O_ID between 2,101 and 3,000)
+                                if (o_id >= Constants.FIRST_UNPROCESSED_O_ID) {
+                                    newOrders.add(new NewOrder(o_id, d_id, finalWId));
+                                }
+                            }
+                        }
+                        jdbcTemplate.batchUpdate(stmts.insertNewOrders(finalWId),
+                                SqlParameterSourceUtils.createBatch(newOrders));
+                    });
         }
     }
 
     final protected void initOrderLines(int whCount, boolean clearHistories) {
-        if (clearHistories) {
-            jdbcClient.sql(stmts.deleteBenchmarkTimeOrderLines).param("max_init_oid", Constants.CUST_PER_DIST).update();
-        }
+        for (int wId = 1; wId <= whCount; wId++) {
+            if (clearHistories) {
+                jdbcClient.sql(stmts.deleteBenchmarkTimeOrderLines(wId))
+                        .param("max_init_oid", Constants.CUST_PER_DIST)
+                        .update();
+            }
 
-        int existingWh = jdbcClient.sql(stmts.countOrderLineWarehouses).query(Integer.class).single();
-        if (existingWh > whCount) {
-            jdbcClient.sql(stmts.deleteExcessiveOrderLines).param("w", whCount).update();
-        } else {
-            for (int w_id = existingWh + 1; w_id <= whCount; w_id++) {
-                for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
-                    var rows = jdbcClient.sql(stmts.getOrderLineItemCounts)
-                            .param("w", w_id)
-                            .param("d", d_id)
-                            .query()
-                            .listOfRows();
+            int finalWId = wId;
+            loadForWarehouse(tables.orderLine(), wId, Constants.DIST_PER_WH * Constants.CUST_PER_DIST * 5,
+                    Constants.DIST_PER_WH * Constants.CUST_PER_DIST * 15, clearHistories, clearHistories, () -> {
+                        for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
+                            var rows = jdbcClient.sql(stmts.getOrderLineItemCounts(finalWId))
+                                    .param("w", finalWId)
+                                    .param("d", d_id)
+                                    .query()
+                                    .listOfRows();
 
-                    var orderLines = new ArrayList<OrderLine>();  // approximately 30k inserts per batch
-                    for (var row : rows) {
-                        int o_id = (int) row.get("o_id");
-                        int ol_cnt = (int) row.get("o_ol_cnt");
-                        for (int l = 1; l <= ol_cnt; l++) {
-                            orderLines.add(OrderLine.makeOne(o_id, d_id, w_id, l));
+                            var orderLines = new ArrayList<OrderLine>();  // approximately 30k inserts per batch
+                            for (var row : rows) {
+                                int o_id = (int) row.get("o_id");
+                                int ol_cnt = (int) row.get("o_ol_cnt");
+                                for (int l = 1; l <= ol_cnt; l++) {
+                                    orderLines.add(OrderLine.makeOne(o_id, d_id, finalWId, l));
+                                }
+                            }
+
+                            jdbcTemplate.batchUpdate(stmts.insertOrderLines(finalWId),
+                                    SqlParameterSourceUtils.createBatch(orderLines));
                         }
-                    }
+                    });
 
-                    jdbcTemplate.batchUpdate(stmts.insertOrderLines, SqlParameterSourceUtils.createBatch(orderLines));
-                }
+            boolean consistent = jdbcClient.sql(stmts.checkOrderLineItemCounts(wId)).query(Boolean.class).single();
+            if (!consistent) {
+                throw new RuntimeException(
+                        "Order line item counts are inconsistent between order and order line table.");
             }
         }
+    }
 
-        if (clearHistories) {
-            checkTableRowCount(tables.orderLine(), whCount * Constants.DIST_PER_WH * Constants.CUST_PER_DIST * 5,
-                    whCount * Constants.DIST_PER_WH * Constants.CUST_PER_DIST * 15);
+    private void loadForWarehouse(String tablePrefix, int wId, int ultimateSize, Runnable loader) {
+        loadForWarehouse(tablePrefix, wId, ultimateSize, true, true, loader);
+    }
+
+    private void loadForWarehouse(String tablePrefix, int wId, int ultimateSize, boolean nullOrUltimateSizeBeforeInit,
+                                  boolean ultimateSizeAfterInit, Runnable loader) {
+        int existingSize = jdbcClient.sql(stmts.countTable(tablePrefix, wId)).query(Integer.class).single();
+        if (existingSize == 0) {
+            try {
+                loader.run();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        } else if (nullOrUltimateSizeBeforeInit && existingSize != ultimateSize) {
+            throw new RuntimeException("Unexpected number of %s_%d rows before init".formatted(tablePrefix, wId));
         }
 
-        boolean consistent = jdbcClient.sql(stmts.checkOrderLineItemCounts).query(Boolean.class).single();
-        if (!consistent) {
-            throw new RuntimeException("Order line item counts are inconsistent between order and order line table.");
+        if (ultimateSizeAfterInit) {
+            checkTableRowCount(tablePrefix, wId, ultimateSize);
         }
+    }
+
+    private void loadForWarehouse(String tablePrefix, int wId, int ultimateSizeLow, int ultimateSizeHigh,
+                                  boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit,
+                                  Runnable loader) {
+        int existingSize = jdbcClient.sql(stmts.countTable(tablePrefix, wId)).query(Integer.class).single();
+        if (existingSize == 0) {
+            try {
+                loader.run();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        } else if (nullOrUltimateSizeBeforeInit && (existingSize < ultimateSizeLow || existingSize > ultimateSizeHigh)) {
+            throw new RuntimeException("Unexpected number of %s_%d rows before init".formatted(tablePrefix, wId));
+        }
+
+        if (ultimateSizeAfterInit) {
+            checkTableRowCount(tablePrefix, wId, ultimateSizeLow, ultimateSizeHigh);
+        }
+    }
+
+    private void checkTableRowCount(String tablePrefix, int wId, int expected) {
+        checkTableRowCount(tablePrefix + "_" + wId, expected);
     }
 
     private void checkTableRowCount(String table, int expected) {
@@ -296,14 +325,15 @@ public abstract class Loader extends TimedRunner {
         }
     }
 
-    private void checkTableRowCount(String table, int expectedLow, int expectedHigh) {
-        boolean asExpected = jdbcClient.sql("select count(*) >= :low and count(*) <= :high from " + table)
+    private void checkTableRowCount(String tablePrefix, int wId, int expectedLow, int expectedHigh) {
+        boolean asExpected = jdbcClient.sql(
+                        "select count(*) >= :low and count(*) <= :high from " + tablePrefix + "_" + wId)
                 .param("low", expectedLow)
                 .param("high", expectedHigh)
                 .query(Boolean.class)
                 .single();
         if (!asExpected) {
-            throw new RuntimeException("Incorrect number of final rows in " + table + " table.");
+            throw new RuntimeException("Incorrect number of final rows in " + tablePrefix + " table.");
         }
     }
 }

@@ -17,7 +17,7 @@ public class Payment extends Transaction {
 
     // language=GenericSQL
     public String updateWarehouse = """
-            update %s
+            update %s_%%d
                set w_ytd = w_ytd + :amount
              where w_id = :w_id""".formatted(tables.warehouse());
 
@@ -29,7 +29,7 @@ public class Payment extends Transaction {
 
     // language=GenericSQL
     public String updateDistrict = """
-            update %s
+            update %s_%%d
                set d_ytd = d_ytd + :amount
              where d_w_id = :d_w_id
                and d_id = :d_id""".formatted(tables.district());
@@ -37,21 +37,21 @@ public class Payment extends Transaction {
     // language=GenericSQL
     public String getDistrict = """
             select d_street_1, d_street_2, d_city, d_state, d_zip, d_name
-              from %s
+              from %s_%%d
              where d_w_id = :d_w_id
                and d_id = :d_id""".formatted(tables.district());
 
     // language=GenericSQL
     public String getCustomerData = """
             select c_data
-              from %s
+              from %s_%%d
              where c_w_id = :c_w_id
                and c_d_id = :c_d_id
                and c_id = :c_id""".formatted(tables.customer());
 
     // language=GenericSQL
     public String updateCustomerWithData = """
-            update %s
+            update %s_%%d
                set c_balance = :c_balance,
                    c_ytd_payment = :c_ytd_payment,
                    c_payment_cnt = :c_payment_cnt,
@@ -62,7 +62,7 @@ public class Payment extends Transaction {
 
     // language=GenericSQL
     public String updateCustomer = """
-            update %s
+            update %s_%%d
                set c_balance = :c_balance,
                    c_ytd_payment = :c_ytd_payment,
                    c_payment_cnt = :c_payment_cnt
@@ -72,7 +72,7 @@ public class Payment extends Transaction {
 
     // language=GenericSQL
     public String insertHistory = """
-            insert into %s (h_c_d_id, h_c_w_id, h_c_id, h_d_id, h_w_id, h_date, h_amount, h_data)
+            insert into %s_%%d (h_c_d_id, h_c_w_id, h_c_id, h_d_id, h_w_id, h_date, h_amount, h_data)
             values (:h_c_d_id, :h_c_w_id, :h_c_id, :h_d_id, :h_w_id, :h_date, :h_amount, :h_data)""".formatted(
             tables.history());
 
@@ -153,7 +153,7 @@ public class Payment extends Transaction {
     }
 
     private void updateWarehouse(int w_id, float paymentAmount) {
-        int result = jdbcClient.sql(updateWarehouse)
+        int result = jdbcClient.sql(updateWarehouse.formatted(w_id))
                 .param("amount", BigDecimal.valueOf(paymentAmount))
                 .param("w_id", w_id)
                 .update();
@@ -163,12 +163,12 @@ public class Payment extends Transaction {
     }
 
     private String getWarehouseReturningName(int w_id) {
-        var row = jdbcClient.sql(getWarehouse).param("w_id", w_id).query().singleRow();
+        var row = jdbcClient.sql(getWarehouse.formatted(w_id)).param("w_id", w_id).query().singleRow();
         return (String) row.get("w_name");
     }
 
     private void updateDistrict(int w_id, int districtId, float paymentAmount) {
-        jdbcClient.sql(updateDistrict)
+        jdbcClient.sql(updateDistrict.formatted(w_id))
                 .param("amount", BigDecimal.valueOf(paymentAmount))
                 .param("d_w_id", w_id)
                 .param("d_id", districtId)
@@ -176,13 +176,17 @@ public class Payment extends Transaction {
     }
 
     private String getDistrict(int w_id, int districtId) {
-        var row = jdbcClient.sql(getDistrict).param("d_w_id", w_id).param("d_id", districtId).query().singleRow();
+        var row = jdbcClient.sql(getDistrict.formatted(w_id))
+                .param("d_w_id", w_id)
+                .param("d_id", districtId)
+                .query()
+                .singleRow();
         return (String) row.get("d_name");
     }
 
     private String getCData(int w_id, int districtId, int customerDistrictId, int customerWarehouseId,
                             float paymentAmount, CustomerFinder.Customer c) {
-        String c_data = jdbcClient.sql(getCustomerData)
+        String c_data = jdbcClient.sql(getCustomerData.formatted(customerWarehouseId))
                 .param("c_w_id", customerWarehouseId)
                 .param("c_d_id", customerDistrictId)
                 .param("c_id", c.c_id)
@@ -198,7 +202,7 @@ public class Payment extends Transaction {
     }
 
     private void updateBalanceCData(int customerDistrictId, int customerWarehouseId, CustomerFinder.Customer c) {
-        int result = jdbcClient.sql(updateCustomerWithData)
+        int result = jdbcClient.sql(updateCustomerWithData.formatted(customerWarehouseId))
                 .param("c_balance", c.c_balance)
                 .param("c_ytd_payment", c.c_ytd_payment)
                 .param("c_payment_cnt", c.c_payment_cnt)
@@ -214,7 +218,7 @@ public class Payment extends Transaction {
     }
 
     private void updateBalance(int customerDistrictId, int customerWarehouseId, CustomerFinder.Customer c) {
-        int result = jdbcClient.sql(updateCustomer)
+        int result = jdbcClient.sql(updateCustomer.formatted(customerWarehouseId))
                 .param("c_balance", c.c_balance)
                 .param("c_ytd_payment", c.c_ytd_payment)
                 .param("c_payment_cnt", c.c_payment_cnt)
@@ -239,7 +243,7 @@ public class Payment extends Transaction {
         }
         String h_data = w_name + "    " + d_name;
 
-        jdbcClient.sql(insertHistory)
+        jdbcClient.sql(insertHistory.formatted(w_id))
                 .param("h_c_d_id", customerDistrictId)
                 .param("h_c_w_id", customerWarehouseId)
                 .param("h_c_id", customerId)

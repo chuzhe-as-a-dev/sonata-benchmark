@@ -1,14 +1,14 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders;
 
 public interface Ddl {
-    String warehouse();
-    String item();
-    String stock();
-    String district();
-    String customer();
-    String history();
-    String order();
-    String newOrder();
-    String orderLine();
-    String customerIdx();
+    String warehouse(int wId);
+    String item(int wId);
+    String stock(int wId);
+    String district(int wId);
+    String customer(int wId);
+    String history(int wId);
+    String order(int wId);
+    String newOrder(int wId);
+    String orderLine(int wId);
+    String customerIdx(int wId);
 }

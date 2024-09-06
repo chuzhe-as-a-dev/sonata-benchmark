@@ -18,12 +18,12 @@ public class PgLoader extends Loader {
     }
 
     @Override
-    protected void initCustomerIndex() {
-        jdbcClient.sql(ddl.customerIdx()).update();
+    protected void initCustomerIndex(int wId) {
+        jdbcClient.sql(ddl.customerIdx(wId)).update();
     }
 
     @Override
-    protected String deleteExcessiveHistoriesStmt() {
+    protected String deleteExcessiveHistoriesStmt(int wId) {
         // We assume that (c_id, c_d_id, c_w_id, date) uniques identifies a history record. It's not canonically
         // guaranteed but practically true.
         // language=PostgreSQL
@@ -34,15 +34,15 @@ public class PgLoader extends Loader {
                                  h_c_w_id                                                                    as cwid,
                                  h_date                                                                      as date,
                                  row_number() over (partition by h_c_id, h_c_d_id, h_c_w_id order by h_date) as rn
-                          from %s)
+                          from %s_%d)
                 delete
-                from %s h
+                from %s_%d h
                 where exists(select 1
                              from numbered_history n
                              where h.h_c_id = n.cid
                                and h.h_c_d_id = n.cdid
                                and h.h_c_w_id = n.cwid
                                and h.h_date = n.date
-                               and n.rn > 1)""".formatted(tables.history(), tables.history());
+                               and n.rn > 1)""".formatted(tables.history(), wId, tables.history(), wId);
     }
 }

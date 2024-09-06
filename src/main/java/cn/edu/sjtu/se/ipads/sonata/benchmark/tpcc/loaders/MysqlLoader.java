@@ -15,9 +15,9 @@ public class MysqlLoader extends Loader {
     }
 
     @Override
-    protected void initCustomerIndex() {
+    protected void initCustomerIndex(int wId) {
         try {
-            jdbcClient.sql(ddl.customerIdx()).update();
+            jdbcClient.sql(ddl.customerIdx(wId)).update();
         } catch (BadSqlGrammarException e) {
             // MySQL doesn't have `create index if not exists` so we manually catch the duplicate key error
             if (Objects.requireNonNull(e.getSQLException()).getErrorCode() != 1061) {
@@ -27,7 +27,7 @@ public class MysqlLoader extends Loader {
     }
 
     @Override
-    protected String deleteExcessiveHistoriesStmt() {
+    protected String deleteExcessiveHistoriesStmt(int wId) {
         // We assume that (c_id, c_d_id, c_w_id, date) uniques identifies a history record. It's not canonically
         // guaranteed but practically true.
         // language=MySQL
@@ -38,13 +38,13 @@ public class MysqlLoader extends Loader {
                                  h_c_w_id                                                                    as cwid,
                                  h_date                                                                      as date,
                                  ROW_NUMBER() over (partition by h_c_id, h_c_d_id, h_c_w_id order by h_date) as rn
-                          from %s)
+                          from %s_%d)
                 delete h
-                from %s h join numbered_history n
+                from %s_%d h join numbered_history n
                 where h.h_c_id = n.cid
                   and h.h_c_d_id = n.cdid
                   and h.h_c_w_id = n.cwid
                   and h.h_date = n.date
-                  and n.rn > 1""".formatted(tables.history(), tables.history());
+                  and n.rn > 1""".formatted(tables.history(), wId, tables.history(), wId);
     }
 }

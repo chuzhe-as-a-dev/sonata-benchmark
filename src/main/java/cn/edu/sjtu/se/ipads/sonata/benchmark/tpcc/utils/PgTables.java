@@ -10,7 +10,7 @@ public class PgTables implements Tables {
     static private final String DISTRICT = "tpcc.district";
     static private final String CUSTOMER = "tpcc.customer";
     static private final String HISTORY = "tpcc.history";
-    static private final String ORDER = "tpcc.\"order\"";
+    static private final String ORDER = "tpcc.order";
     static private final String NEW_ORDER = "tpcc.new_order";
     static private final String ORDER_LINE = "tpcc.order_line";
 
