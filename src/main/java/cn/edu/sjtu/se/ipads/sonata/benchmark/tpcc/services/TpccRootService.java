@@ -3,7 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BaseRootService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.TxnType;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import io.seata.spring.annotation.GlobalTransactional;
 import org.springframework.stereotype.Service;
@@ -26,7 +26,7 @@ public class TpccRootService extends BaseRootService {
     }
 
     @GlobalTransactional
-    public void doWorkTxn(Distribution distribution, TxnType type) {
+    public void doWorkTxn(Distribution distribution, Transaction.TxnType type) {
         boolean ok = doWork(distribution, type);
         if (!ok) {
             // In declarative transaction management, we use exceptions to abort transaction.
@@ -34,7 +34,7 @@ public class TpccRootService extends BaseRootService {
         }
     }
 
-    public boolean doWork(Distribution dist, TxnType type) {
+    public boolean doWork(Distribution dist, Transaction.TxnType type) {
         boolean pgHomeWarehouse = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
 
         switch (type) {

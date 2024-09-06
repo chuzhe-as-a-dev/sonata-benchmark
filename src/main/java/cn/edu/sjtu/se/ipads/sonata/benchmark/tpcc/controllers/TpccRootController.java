@@ -2,7 +2,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controllers;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services.TpccRootService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.TxnType;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import io.seata.core.exception.TmTransactionException;
 import org.springframework.web.bind.annotation.*;
@@ -12,7 +12,7 @@ import java.lang.reflect.UndeclaredThrowableException;
 @RestController
 @RequestMapping("/tpcc")
 public class TpccRootController {
-    public record WorkRequest(Distribution distribution, TxnType type) {
+    public record WorkRequest(Distribution distribution, Transaction.TxnType type) {
     }
 
     private final TpccRootService workService;

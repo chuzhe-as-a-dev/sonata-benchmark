@@ -5,7 +5,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.TxnType;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,7 +36,7 @@ public class TpccClientController {
         }
     }
 
-    public record WorkRequest(Distribution distribution, TxnType type) {
+    public record WorkRequest(Distribution distribution, Transaction.TxnType type) {
     }
 
     private final Logger logger = LoggerFactory.getLogger(TpccClientController.class);
@@ -153,7 +153,7 @@ public class TpccClientController {
                     long warmUpInMs = warmUp.toMillis();
                     long warmUpAndMeasureInMs = warmUp.plus(duration).toMillis();
 
-                    TxnType nextTxn = pickOne(mix);
+                    Transaction.TxnType nextTxn = pickOne(mix);
                     long nowInMs = System.currentTimeMillis();
                     while (nowInMs < endTimeInMs && !stop.get()) {
                         long t0 = System.nanoTime();
@@ -161,7 +161,7 @@ public class TpccClientController {
 
                         try {
                             String url = "/tpcc/unit-of-work";
-                            if (mode == TXN && (nextTxn == TxnType.NO || nextTxn == TxnType.PAY)) {
+                            if (mode == TXN && (nextTxn == Transaction.TxnType.NO || nextTxn == Transaction.TxnType.PAY)) {
                                 // Only NO and PAY is potentially multi-DB, by ECO, only they require additional CC
                                 url = "/tpcc/unit-of-work-txn";
                             }
@@ -232,27 +232,27 @@ public class TpccClientController {
         return ResponseEntity.ok(new RunResult(metaSummary.toString(), null, totalRunTimeInSec, entries));
     }
 
-    private TxnType pickOne(Mix mix) {
+    private Transaction.TxnType pickOne(Mix mix) {
         int dice = ThreadLocalRandom.current().nextInt(100);
         if (dice < mix.newOrder()) {
-            return TxnType.NO;
+            return Transaction.TxnType.NO;
         }
         dice -= mix.newOrder();
 
         if (dice < mix.payment()) {
-            return TxnType.PAY;
+            return Transaction.TxnType.PAY;
         }
         dice -= mix.payment();
 
         if (dice < mix.orderStatus()) {
-            return TxnType.OS;
+            return Transaction.TxnType.OS;
         }
         dice -= mix.orderStatus();
 
         if (dice < mix.delivery()) {
-            return TxnType.DEL;
+            return Transaction.TxnType.DEL;
         }
 
-        return TxnType.SL;
+        return Transaction.TxnType.SL;
     }
 }
