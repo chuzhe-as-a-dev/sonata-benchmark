@@ -24,7 +24,7 @@ public class Payment extends Transaction {
     // language=GenericSQL
     public String getWarehouse = """
             select w_street_1, w_street_2, w_city, w_state, w_zip, w_name
-              from %s
+              from %s_%%d
              where w_id = :w_id""".formatted(tables.warehouse());
 
     // language=GenericSQL

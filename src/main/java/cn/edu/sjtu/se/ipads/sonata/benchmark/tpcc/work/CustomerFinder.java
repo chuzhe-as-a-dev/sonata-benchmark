@@ -20,7 +20,7 @@ public class CustomerFinder {
                 select c_first, c_middle, c_id, c_street_1, c_street_2, c_city,
                        c_state, c_zip, c_phone, c_credit, c_credit_lim, c_discount,
                        c_balance, c_ytd_payment, c_payment_cnt, c_since
-                  from %s
+                  from %s_%%d
                  where c_w_id = :c_w_id
                    and c_d_id = :c_d_id
                    and c_last = :c_last
@@ -31,7 +31,7 @@ public class CustomerFinder {
                 select c_first, c_middle, c_last, c_street_1, c_street_2,
                        c_city, c_state, c_zip, c_phone, c_credit, c_credit_lim,
                        c_discount, c_balance, c_ytd_payment, c_payment_cnt, c_since
-                  from %s
+                  from %s_%%d
                  where c_w_id = :c_w_id
                    and c_d_id = :c_d_id
                    and c_id = :c_id""".formatted(tables.customer());
@@ -55,7 +55,7 @@ public class CustomerFinder {
     }
 
     private Customer getCustomerByName(int c_w_id, int c_d_id, String customerLastName) {
-        var customers = jdbcClient.sql(getCustomerByName)
+        var customers = jdbcClient.sql(getCustomerByName.formatted(c_w_id))
                 .param("c_w_id", c_w_id)
                 .param("c_d_id", c_d_id)
                 .param("c_last", customerLastName)
@@ -76,7 +76,7 @@ public class CustomerFinder {
 
     // attention duplicated code across trans... ok for now to maintain separate prepared statements
     private Customer getCustomerById(int c_w_id, int c_d_id, int c_id) {
-        var customer = jdbcClient.sql(getCustomerById)
+        var customer = jdbcClient.sql(getCustomerById.formatted(c_w_id))
                 .param("c_w_id", c_w_id)
                 .param("c_d_id", c_d_id)
                 .param("c_id", c_id)
