@@ -5,7 +5,9 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.PgLoader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.PgTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.utils.SanityCheckers;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,8 +18,19 @@ import java.util.List;
 @Service
 @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE)
 public class TpccPgBranchService extends TpccBranchService {
+
+    private final JdbcClient jdbcClient;
+
     public TpccPgBranchService(PgLoader loader, @Qualifier("pgDataSource") DataSource dataSource, PgTables tables) {
         super(loader, dataSource, tables);
+        jdbcClient = JdbcClient.create(dataSource);
+        SanityCheckers.pgInitCheck(jdbcClient);
+    }
+
+    @Override
+    public void init(int whCount, boolean clearHistories) {
+        super.init(whCount, clearHistories);
+        SanityCheckers.pgInitCheck(jdbcClient);
     }
 
     /*
