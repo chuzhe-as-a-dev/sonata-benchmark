@@ -16,7 +16,6 @@ import javax.sql.DataSource;
 import java.util.List;
 
 @Service
-@Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
 public class TpccMysqlBranchService extends TpccBranchService {
 
     private final JdbcClient jdbcClient;
@@ -39,22 +38,27 @@ public class TpccMysqlBranchService extends TpccBranchService {
      * in coming Spring 6.2.x.
      */
 
+    @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
     public void doNewOrder(Distribution dist) {
         super.doNewOrder(dist);
     }
 
+    @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
     public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork remoteWork) {
         return super.doNewOrderRemote(remoteWork);
     }
 
+    @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
     public void doPayment(Distribution dist) {
         super.doPayment(dist);
     }
 
+    @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
     public void doOrderStatus(Distribution dist) {
         super.doOrderStatus(dist);
     }
 
+    @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
     public void doStockLevel(Distribution dist) {
         super.doStockLevel(dist);
     }

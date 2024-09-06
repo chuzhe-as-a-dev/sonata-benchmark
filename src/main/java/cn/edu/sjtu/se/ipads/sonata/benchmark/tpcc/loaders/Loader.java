@@ -66,8 +66,6 @@ public abstract class Loader extends TimedRunner {
 
     protected abstract void initCustomerIndex(int wId);
 
-    protected abstract String deleteExcessiveHistoriesStmt(int wId);
-
     final protected void initItems(int whCount) {
         // Make sure every warehouse have the same set of items
         int wId = 1;
@@ -141,7 +139,7 @@ public abstract class Loader extends TimedRunner {
     final protected void initHistories(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
             // for each customer, keep only 1 earliest history entry
-            jdbcClient.sql(deleteExcessiveHistoriesStmt(wId)).update();
+            jdbcClient.sql(stmts.deleteExcessiveHistories(wId)).param("home_w_id", wId).update();
 
             int finalWId = wId;
             loadForWarehouse(tables.history(), wId, Constants.DIST_PER_WH * Constants.CUST_PER_DIST, () -> {

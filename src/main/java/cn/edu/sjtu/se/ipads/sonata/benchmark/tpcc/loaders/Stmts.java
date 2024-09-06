@@ -88,6 +88,26 @@ public class Stmts {
             join ol_sum on ol_w_id = o_w_id and ol_d_id = o_d_id and ol_o_id = o_id
             where o_ol_cnt != ol_cnt""";
 
+    // language=GenericSQL
+    private final String deleteBenchmarkTimeHistories = """
+            with numbered_history as
+                     (select h_c_id                                                                      as cid,
+                             h_c_d_id                                                                    as cdid,
+                             h_c_w_id                                                                    as cwid,
+                             h_date                                                                      as date,
+                             row_number() over (partition by h_c_id, h_c_d_id, h_c_w_id order by h_date) as rn
+                      from %s_%d)
+            delete
+            from %s_%d h
+            where h_c_w_id != :home_w_id
+               or exists (select 1
+                          from numbered_history n
+                          where h.h_c_id = n.cid
+                            and h.h_c_d_id = n.cdid
+                            and h.h_c_w_id = n.cwid
+                            and h.h_date = n.date
+                            and n.rn > 1)""";
+
     public Stmts(Tables tables) {
         this.tables = tables;
     }
@@ -154,5 +174,9 @@ public class Stmts {
 
     public String checkOrderLineItemCounts(int wId) {
         return checkOrderLineItemCounts.formatted(tables.orderLine(), wId, tables.order(), wId);
+    }
+
+    public String deleteExcessiveHistories(int wId) {
+        return deleteBenchmarkTimeHistories.formatted(tables.history(), wId, tables.history(), wId);
     }
 }
