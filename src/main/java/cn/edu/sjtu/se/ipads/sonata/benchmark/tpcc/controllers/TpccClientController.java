@@ -1,8 +1,8 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controllers;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.MicroRootController;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.TxnType;
@@ -24,6 +24,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
+
+import static cn.edu.sjtu.se.ipads.sonata.benchmark.Mode.TXN;
 
 @RestController
 @RequestMapping("/tpcc")
@@ -53,7 +55,7 @@ public class TpccClientController {
     @PostMapping("/run")
     public ResponseEntity<RunResult> run(int warehouses, int remoteItemChance, Duration warmUp, Duration duration,
                                          Duration coolDown, int concurrency, int pgPercentage,
-                                         MicroRootController.Mode mode, boolean clearHistories, int newOrderPercentage,
+                                         Mode mode, boolean clearHistories, int newOrderPercentage,
                                          int paymentPercentage, int orderStatusPercentage, int deliveryPercentage,
                                          int stockLevelPercentage) {
         if (pgPercentage < 0 || pgPercentage > 100) {
@@ -158,19 +160,16 @@ public class TpccClientController {
                         boolean ok;
 
                         try {
-                            switch (mode) {
-                                case NO_TXN -> ok = Boolean.TRUE.equals(aggregateClient.post()
-                                        .uri("/tpcc/unit-of-work")
-                                        .body(new WorkRequest(distribution, nextTxn))
-                                        .retrieve()
-                                        .body(Boolean.class));
-                                case TXN -> ok = Boolean.TRUE.equals(aggregateClient.post()
-                                        .uri("/tpcc/unit-of-work-txn")
-                                        .body(new WorkRequest(distribution, nextTxn))
-                                        .retrieve()
-                                        .body(Boolean.class));
-                                default -> throw new IllegalStateException("Unexpected value: " + mode);
+                            String url = "/tpcc/unit-of-work";
+                            if (mode == TXN && (nextTxn == TxnType.NO || nextTxn == TxnType.PAY)) {
+                                // Only NO and PAY is potentially multi-DB, by ECO, only they require additional CC
+                                url = "/tpcc/unit-of-work-txn";
                             }
+                            ok = Boolean.TRUE.equals(aggregateClient.post()
+                                    .uri(url)
+                                    .body(new WorkRequest(distribution, nextTxn))
+                                    .retrieve()
+                                    .body(Boolean.class));
                         } catch (Exception e) {
                             logger.error("Worker stopped due to error: {}", e.getMessage());
                             stop.set(true);

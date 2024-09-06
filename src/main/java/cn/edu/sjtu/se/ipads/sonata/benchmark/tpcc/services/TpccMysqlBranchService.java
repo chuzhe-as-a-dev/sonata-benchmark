@@ -51,6 +51,7 @@ public class TpccMysqlBranchService extends TpccBranchService {
         return super.doNewOrderRemote(remoteWork);
     }
 
+    // By spec, can be further broken down into 10 smaller transactions.
     @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
     public void doPayment(Distribution dist) {
         super.doPayment(dist);
@@ -61,6 +62,8 @@ public class TpccMysqlBranchService extends TpccBranchService {
         super.doOrderStatus(dist);
     }
 
+    // By spec, can be further broken down into 10 smaller transactions.
+    // By spec, can run as read committed, but it's unclear how this would affect other (global) transactions' isolation
     @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
     public void doStockLevel(Distribution dist) {
         super.doStockLevel(dist);

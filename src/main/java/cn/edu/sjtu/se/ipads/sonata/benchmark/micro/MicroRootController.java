@@ -1,6 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
@@ -34,8 +35,6 @@ public class MicroRootController {
 
     private final RestClient aggregateClient;
     private final MicroRootService workService;
-
-    public enum Mode {NO_TXN, TXN}
 
     public MicroRootController(RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor,
                                BenchmarkProperties benchmarkProperties, MicroRootService workService,

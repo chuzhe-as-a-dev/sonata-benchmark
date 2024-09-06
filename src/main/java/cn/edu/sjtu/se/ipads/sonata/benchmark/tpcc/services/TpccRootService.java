@@ -25,11 +25,6 @@ public class TpccRootService extends BaseRootService {
         }, "loading TPC-C databases");
     }
 
-    // Note that this puts Delivery of 10 districts into a big transaction. TPC-C allows breaking them into 10 smaller
-    // transactions. Doing so may improve the throughput, but that not of our interest.
-    // Note that this puts Stock Level under serializable isolation, but read committed is sufficient by TPC-C.
-    // Note that this treats Delivery, Order Status, Stock Level as global transactions, but they are indeed local,
-    // non-distributed ones.
     @GlobalTransactional
     public void doWorkTxn(Distribution distribution, TxnType type) {
         boolean ok = doWork(distribution, type);
