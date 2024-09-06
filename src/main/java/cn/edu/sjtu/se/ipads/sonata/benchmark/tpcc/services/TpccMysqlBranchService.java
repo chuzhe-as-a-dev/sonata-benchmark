@@ -29,6 +29,9 @@ public class TpccMysqlBranchService extends TpccBranchService {
     @Override
     public void init(int whCount, boolean clearHistories) {
         super.init(whCount, clearHistories);
+
+        // Unlike PG, MySQL does not have helpers, and it needs to purge binary logs as soon as possible, so we call it
+        // for every init
         SanityCheckers.mysqlInitCheck(jdbcClient);
     }
 

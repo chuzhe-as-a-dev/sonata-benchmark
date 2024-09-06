@@ -23,12 +23,15 @@ public class TpccPgBranchService extends TpccBranchService {
     public TpccPgBranchService(PgLoader loader, @Qualifier("pgDataSource") DataSource dataSource, PgTables tables) {
         super(loader, dataSource, tables);
         jdbcClient = JdbcClient.create(dataSource);
+
+        // Aborting uncommitted prepared only here (not every time init is called), due to sharing helpers whose life
+        // span exceeds individual transactions.
+        SanityCheckers.pgInitCheck(jdbcClient);
     }
 
     @Override
     public void init(int whCount, boolean clearHistories) {
         super.init(whCount, clearHistories);
-        SanityCheckers.pgInitCheck(jdbcClient);
     }
 
     /*
