@@ -12,7 +12,7 @@ public class Delivery extends Transaction {
     // language=GenericSQL
     public String getOrderId = """
             select no_o_id
-             from %s_%%d
+              from %s_%%d
              where no_d_id = :no_d_id
                and no_w_id = :no_w_id
              order by no_o_id asc
