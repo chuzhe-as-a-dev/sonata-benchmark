@@ -61,6 +61,11 @@ public class TpccPgBranchService extends TpccBranchService {
     }
 
     @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE)
+    public void doDelivery(Distribution dist) {
+        super.doDelivery(dist);
+    }
+
+    @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE)
     public void doStockLevel(Distribution dist) {
         super.doStockLevel(dist);
     }
