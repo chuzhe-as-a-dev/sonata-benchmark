@@ -44,14 +44,14 @@ public class TpccRootService extends BaseRootService {
             case PAY -> {
                 return doPayment(dist, pgHomeWarehouse);
             }
+            case OS -> {
+                return doOrderStatus(dist, pgHomeWarehouse);
+            }
             case DEL -> {
                 return doDelivery(dist, pgHomeWarehouse);
             }
             case SL -> {
                 return doStockLevel(dist, pgHomeWarehouse);
-            }
-            case OS -> {
-                return doOrderStatus(dist, pgHomeWarehouse);
             }
         }
 

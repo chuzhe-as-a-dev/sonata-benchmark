@@ -78,12 +78,12 @@ public class TpccBranchService extends BaseService {
                 remoteWork.paymentAmount(), remoteWork.paymentWarehouseId(), remoteWork.paymentDistrictId());
     }
 
-    public void doDelivery(Distribution dist) {
-        delivery.run(dist.warehouseId());
-    }
-
     public void doOrderStatus(Distribution dist) {
         orderStatus.run(dist.warehouseId());
+    }
+
+    public void doDelivery(Distribution dist) {
+        delivery.run(dist.warehouseId());
     }
 
     public void doStockLevel(Distribution dist) {

@@ -9,7 +9,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import javax.sql.DataSource;
 
 public class Transaction {
-    public enum TxnType {NO, PAY, DEL, SL, OS}
+    public enum TxnType {NO, PAY, OS, DEL, SL}
 
     protected final Logger logger = LoggerFactory.getLogger(getClass());
 
