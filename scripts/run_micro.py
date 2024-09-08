@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import requests
 
 from common import *
 
@@ -23,15 +22,16 @@ if __name__ == '__main__':
     mysql_druid_warm_up("http://localhost:4778/micro/benchmark")
 
     options = [
-        ("mode", "Mode", ["NO_TXN"]),  # "NO_TXN"
-        ("pgPercentage", "PG %", [100]),  # 0, 100, 50
-        ("concurrency", "Concurrency", [8]),  # 1, 4,, 12, 16
+        ("mode", "Mode", ["TXN"]),  # "NO_TXN"
+        ("warmUp", "Warm Up", [0]),
+        ("measure", "Duration", [20]),
+        ("coolDown", "Cool Down", [5]),
+        ("tableSize", "Table Size", [100000]),
         ("branchesPerTxn", "Branches", [1]),
         ("readsPerBranch", "Reads", [5]),
         ("writesPerBranch", "Writes", [5]),
-        ("warmUp", "Warm Up", [0]),
-        ("measure", "Duration", [1]),
-        ("coolDown", "CoolDown", [0]),
+        ("pgPercentage", "PG %", [0]),  # 0, 100, 50
+        ("concurrency", "Concurrency", [1]),  # 1, 4,, 12, 16
     ]
 
     run_benchmark_suits(URL, options)

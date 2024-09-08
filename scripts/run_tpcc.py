@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 
-import requests
-
 from common import *
 
 REQUEST_DATA_TEMPLATE = {
@@ -22,20 +20,20 @@ if __name__ == '__main__':
     mysql_druid_warm_up("http://localhost:4778/micro/benchmark")
 
     options = [
-        ("mode", "Mode", ["TXN"]),  # "NO_TXN"
-        ("concurrency", "Concurrency", [1]),  # 1, 4,, 12, 16
-        ("pgPercentage", "PG %", [0]),  # 0, 100, 50
-        ("remoteItemChance", "Remote Item Prob", [50]),  # 0, 100, 50
+        ("mode", "Mode", ["TICKET"]),  # "NO_TXN", "TICKET", "TXN"
         ("warmUp", "Warm Up", [0]),
-        ("measure", "Measure", [5]),
-        ("coolDown", "Cool Down", [0]),
-        ("clearHistories", "Clear", [False]),
+        ("measure", "Measure", [30]),
+        ("coolDown", "Cool Down", [7]),
+        ("clearHistories", "Clear", [True]),
         ("warehouses", "WH #", [10]),
-        ("newOrderPercentage", "NO %", [50]),
-        ("paymentPercentage", "PAY %", [50]),
-        ("orderStatusPercentage", "OS %", [0]),
-        ("deliveryPercentage", "DEL %", [0]),
-        ("stockLevelPercentage", "SL %", [0]),
+        ("newOrderPercentage", "NO %", [43]),
+        ("paymentPercentage", "PAY %", [45]),
+        ("orderStatusPercentage", "OS %", [4]),
+        ("deliveryPercentage", "DEL %", [4]),
+        ("stockLevelPercentage", "SL %", [4]),
+        ("pgPercentage", "PG %", [50]),  # 0, 100, 50
+        ("remoteItemChance", "Remote Item Prob", [1]),  # 0, 100, 50
+        ("concurrency", "Concurrency", [10]),  # 1, 4,, 12, 16
     ]
 
     run_benchmark_suits(URL, options)
