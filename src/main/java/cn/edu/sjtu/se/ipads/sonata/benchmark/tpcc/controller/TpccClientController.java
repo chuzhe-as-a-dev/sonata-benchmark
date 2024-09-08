@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
@@ -71,6 +72,13 @@ public class TpccClientController {
                     .body(new RunResult(
                             "remoteItemChance (currently %d) should be within [0, 100].".formatted(remoteItemChance), 0,
                             null));
+        }
+
+        if (coolDown.toSeconds() < 5) {
+            return ResponseEntity.badRequest()
+                    .body(new RunResult(
+                            "coolDown (currently %d) should be larger than or equal to 5, to give time for deadlock resolution.".formatted(
+                                    coolDown.toSeconds()), 0, null));
         }
 
         Mix mix = new Mix(newOrderPercentage, paymentPercentage, orderStatusPercentage, deliveryPercentage,
@@ -141,7 +149,7 @@ public class TpccClientController {
         Collection<Long> failureLatenciesInNs = new ConcurrentLinkedQueue<>();
 
         long startTimeInMs = System.currentTimeMillis();
-        long endTimeInMs = startTimeInMs + warmUp.plus(measure).plus(coolDown).toMillis();
+        long endTimeInMs = startTimeInMs + warmUp.plus(measure).plus(coolDown.minus(5, ChronoUnit.SECONDS)).toMillis();
 
         AtomicBoolean stop = new AtomicBoolean(false);
         ConcurrentLinkedQueue<String> stopReasons = new ConcurrentLinkedQueue<>();
