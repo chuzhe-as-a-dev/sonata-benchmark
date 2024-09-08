@@ -1,11 +1,11 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.Order;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exceptions.ItemNotFoundException;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Constants;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Order;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
@@ -131,21 +131,21 @@ public class NewOrder extends Transaction {
                 }
             }
 
-            if (Routines.randomNumber(1, 100) > remoteItemChance) {
-                itemIds.add(itemId);
-                orderQuantities.add(orderQuantity);
-                orderLineNumbers.add(orderLineNumber);
-            } else {
+            if (numWarehouses > 1 && Routines.randomNumber(1, 100) <= remoteItemChance) {
                 int supplierWarehouseId;
                 do {
                     supplierWarehouseId = Routines.randomNumber(1, numWarehouses);
-                } while (supplierWarehouseId == warehouseId && numWarehouses > 1);
+                } while (supplierWarehouseId == warehouseId);
                 allLocal = 0;
 
                 if (!remoteItems.containsKey(supplierWarehouseId)) {
                     remoteItems.put(supplierWarehouseId, new ArrayList<>());
                 }
                 remoteItems.get(supplierWarehouseId).add(new Item(itemId, orderQuantity, orderLineNumber));
+            } else {
+                itemIds.add(itemId);
+                orderQuantities.add(orderQuantity);
+                orderLineNumbers.add(orderLineNumber);
             }
         }
 
@@ -274,7 +274,7 @@ public class NewOrder extends Transaction {
 
     private void insertNewOrder(int w_id, int d_id, int o_id) {
         int result = jdbcClient.sql(insertNewOrder.formatted(w_id))
-                .paramSource(new cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.NewOrder(o_id, d_id, w_id))
+                .paramSource(new cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.NewOrder(o_id, d_id, w_id))
                 .update();
         if (result == 0) {
             logger.warn("new order not inserted");

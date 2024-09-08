@@ -1,9 +1,9 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controllers;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Constants;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
@@ -25,6 +25,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
+import static cn.edu.sjtu.se.ipads.sonata.benchmark.Mode.TICKET;
 import static cn.edu.sjtu.se.ipads.sonata.benchmark.Mode.TXN;
 
 @RestController
@@ -161,9 +162,14 @@ public class TpccClientController {
 
                         try {
                             String url = "/tpcc/unit-of-work";
-                            if (mode == TXN && (nextTxn == Transaction.TxnType.NO || nextTxn == Transaction.TxnType.PAY)) {
-                                // Only NO and PAY is potentially multi-DB, by ECO, only they require additional CC
-                                url = "/tpcc/unit-of-work-txn";
+                            if ((nextTxn == Transaction.TxnType.NO || nextTxn == Transaction.TxnType.PAY)) {
+                                // Only NO and PAY is potentially multi-DB, by ECO / ticket's assumption, only they
+                                // require additional CC
+                                if (mode == TXN) {
+                                    url = "/tpcc/unit-of-work-txn";
+                                } else if (mode == TICKET) {
+                                    url = "/tpcc/unit-of-work-ticket";
+                                }
                             }
                             ok = Boolean.TRUE.equals(aggregateClient.post()
                                     .uri(url)

@@ -1,11 +1,13 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loaders.MysqlLoader;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.MysqlTables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.MysqlLoader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.MysqlTables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.CustomerFinder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
-import cn.edu.sjtu.se.ipads.sonata.utils.SanityCheckers;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Payment;
+import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -42,19 +44,24 @@ public class TpccMysqlService extends TpccBranchService {
      */
 
     @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doNewOrder(Distribution dist) {
-        super.doNewOrder(dist);
+    public void doNewOrder(Distribution dist, boolean ticket) {
+        super.doNewOrder(dist, ticket);
     }
 
     @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
-    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork remoteWork) {
-        return super.doNewOrderRemote(remoteWork);
+    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork remoteWork, Long ts) {
+        return super.doNewOrderRemote(remoteWork, ts);
     }
 
     // By spec, can be further broken down into 10 smaller transactions.
     @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doPayment(Distribution dist) {
-        super.doPayment(dist);
+    public void doPayment(Distribution dist, boolean ticket) {
+        super.doPayment(dist, ticket);
+    }
+
+    @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
+    public CustomerFinder.Customer doPaymentRemote(Payment.RemoteWork remoteWork, Long ts) {
+        return super.doPaymentRemote(remoteWork, ts);
     }
 
     @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)

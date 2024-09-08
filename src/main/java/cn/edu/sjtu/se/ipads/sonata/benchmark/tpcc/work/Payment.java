@@ -1,8 +1,8 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Constants;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 
 import javax.sql.DataSource;
@@ -92,7 +92,7 @@ public class Payment extends Transaction {
         updateDistrict(warehouseId, districtId, paymentAmount);
         String districtName = getDistrict(warehouseId, districtId);
 
-        int x = Routines.randomNumber(1, 100);  // same x!
+        int x = numWarehouses > 1 ? Routines.randomNumber(1, 100) : 0;  // same x!
         int customerDistrictId = getCustomerDistrictId(districtId, x);
         int customerWarehouseId = getCustomerWarehouseId(warehouseId, numWarehouses, x);
 

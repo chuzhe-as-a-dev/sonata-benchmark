@@ -1,7 +1,7 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.BaseRootService;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.utils.Routines;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.base.RootService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
@@ -12,8 +12,10 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import static cn.edu.sjtu.se.ipads.sonata.util.TimedRunner.runWithTiming;
+
 @Service
-public class TpccRootService extends BaseRootService {
+public class TpccRootService extends RootService {
     public void init(int warehouses, boolean clearHistories) {
         runWithTiming(() -> {
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
@@ -22,27 +24,36 @@ public class TpccRootService extends BaseRootService {
 
             mysqlRestClient.post().uri("/tpcc/mysql/init").body(params).retrieve().toBodilessEntity();
             pgRestClient.post().uri("/tpcc/pg/init").body(params).retrieve().toBodilessEntity();
-        }, "loading TPC-C databases");
+        }, "loading TPC-C databases", getClass());
     }
 
     @GlobalTransactional
     public void doWorkTxn(Distribution distribution, Transaction.TxnType type) {
-        boolean ok = doWork(distribution, type);
+        boolean ok = doWork(distribution, type, false);
         if (!ok) {
             // In declarative transaction management, we use exceptions to abort transaction.
             throw new GlobalTransactionAbort();
         }
     }
 
-    public boolean doWork(Distribution dist, Transaction.TxnType type) {
+    @GlobalTransactional
+    public void doWorkTicket(Distribution distribution, Transaction.TxnType type) {
+        boolean ok = doWork(distribution, type, true);
+        if (!ok) {
+            // In declarative transaction management, we use exceptions to abort transaction.
+            throw new GlobalTransactionAbort();
+        }
+    }
+
+    public boolean doWork(Distribution dist, Transaction.TxnType type, boolean callTicket) {
         boolean pgHomeWarehouse = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
 
         switch (type) {
             case NO -> {
-                return doNewOrder(dist, pgHomeWarehouse);
+                return doNewOrder(dist, pgHomeWarehouse, callTicket);
             }
             case PAY -> {
-                return doPayment(dist, pgHomeWarehouse);
+                return doPayment(dist, pgHomeWarehouse, callTicket);
             }
             case OS -> {
                 return doOrderStatus(dist, pgHomeWarehouse);
@@ -58,8 +69,11 @@ public class TpccRootService extends BaseRootService {
         throw new RuntimeException("Wrong txn type");
     }
 
-    public boolean doNewOrder(Distribution distribution, boolean callPg) {
+    public boolean doNewOrder(Distribution distribution, boolean callPg, boolean callTicket) {
         String url = callPg ? "/tpcc/pg/new-order" : "/tpcc/mysql/new-order";
+        if (callTicket) {
+            url += "-ticket";
+        }
         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
         boolean ok;
@@ -74,8 +88,11 @@ public class TpccRootService extends BaseRootService {
         return ok;
     }
 
-    public boolean doPayment(Distribution distribution, boolean callPg) {
+    public boolean doPayment(Distribution distribution, boolean callPg, boolean callTicket) {
         String url = callPg ? "/tpcc/pg/payment" : "/tpcc/mysql/payment";
+        if (callTicket) {
+            url += "-ticket";
+        }
         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
         boolean ok;

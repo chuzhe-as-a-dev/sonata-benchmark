@@ -1,13 +1,14 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controllers;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services.TpccBranchService;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exceptions.ItemNotFoundException;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.TpccBranchService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.CustomerFinder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Payment;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
+import cn.edu.sjtu.se.ipads.sonata.exception.TicketSerializationException;
 import com.mysql.cj.jdbc.exceptions.MySQLTimeoutException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.UncategorizedSQLException;
@@ -34,22 +35,44 @@ public class TpccBranchController {
 
     @PostMapping("/new-order")
     public boolean newOrder(@RequestBody Distribution distribution) {
-        return invoke(() -> service.doNewOrder(distribution));
+        return invoke(() -> service.doNewOrder(distribution, false));
     }
 
     @PostMapping("/new-order-remote")
     public List<OrderLine> newOrderRemote(@RequestBody NewOrder.RemoteWork work) {
-        return invoke(() -> service.doNewOrderRemote(work));
+        return invoke(() -> service.doNewOrderRemote(work, null));
+    }
+
+    @PostMapping("/new-order-ticket")
+    public boolean newOrderTicket(@RequestBody Distribution distribution) {
+        return invoke(() -> service.doNewOrder(distribution, true));
+    }
+
+    @PostMapping("/new-order-remote-ticket")
+    public List<OrderLine> newOrderRemoteTicket(
+            @RequestBody TpccBranchService.TicketedRemoteWork<NewOrder.RemoteWork> work) {
+        return invoke(() -> service.doNewOrderRemote(work.work(), work.ticket()));
     }
 
     @PostMapping("/payment")
     public boolean payment(@RequestBody Distribution distribution) {
-        return invoke(() -> service.doPayment(distribution));
+        return invoke(() -> service.doPayment(distribution, false));
     }
 
     @PostMapping("/payment-remote")
     public CustomerFinder.Customer paymentRemote(@RequestBody Payment.RemoteWork remoteWork) {
-        return invoke(() -> service.doPaymentRemote(remoteWork));
+        return invoke(() -> service.doPaymentRemote(remoteWork, null));
+    }
+
+    @PostMapping("/payment-ticket")
+    public boolean paymentTicket(@RequestBody Distribution distribution) {
+        return invoke(() -> service.doPayment(distribution, true));
+    }
+
+    @PostMapping("/payment-remote-ticket")
+    public CustomerFinder.Customer paymentRemoteTicket(
+            @RequestBody TpccBranchService.TicketedRemoteWork<Payment.RemoteWork> work) {
+        return invoke(() -> service.doPaymentRemote(work.work(), work.ticket()));
     }
 
     @PostMapping("/order-status")
@@ -82,6 +105,7 @@ public class TpccBranchController {
                  | CannotCreateTransactionException  // Timeout caused by inter-branch deadlock
                  | TransactionSystemException  // PG prepare time failures
                  | GlobalTransactionAbort // Failure of nested branch
+                 | TicketSerializationException // Failure due to ticket methods
                 e) {
             return null;
         } catch (UncategorizedSQLException e) {

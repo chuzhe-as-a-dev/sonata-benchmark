@@ -1,9 +1,17 @@
--- IMPORTANT: This script should be executed by the same PostgreSQL user that this server use to connect
-
 create table if not exists public.sonata_dummy
 (
     key   integer not null primary key,
     value integer not null
 );
 
-create extension if not exists pg_sphere;
+create table if not exists public.mtsm_gts
+(
+    ts     bigint not null,
+    setter text   not null
+);
+
+create table if not exists public.ticket
+(
+    partition_id integer not null primary key,
+    ticket       bigint  not null
+);

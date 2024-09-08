@@ -1,6 +1,6 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controllers;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.services.TpccRootService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.TpccRootService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
@@ -45,8 +45,25 @@ public class TpccRootController {
         return true;
     }
 
+    @PostMapping("/unit-of-work-ticket")
+    public boolean workUnitTicket(@RequestBody WorkRequest request) throws Throwable {
+        try {
+            workService.doWorkTicket(request.distribution, request.type);
+        } catch (GlobalTransactionAbort e) {
+            return false;
+        } catch (UndeclaredThrowableException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof TmTransactionException & cause.getMessage().contains("transaction timeout")) {
+                // Likely timeout caused by inter-branch deadlock
+                return false;
+            }
+            throw cause;
+        }
+        return true;
+    }
+
     @PostMapping("/unit-of-work")
     public boolean workUnit(@RequestBody WorkRequest request) {
-        return workService.doWork(request.distribution, request.type);
+        return workService.doWork(request.distribution, request.type, false);
     }
 }
