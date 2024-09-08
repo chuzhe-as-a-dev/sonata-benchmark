@@ -1,9 +1,5 @@
-spring:
-  application:
-    name: "Sonata Server"
-
-server:
-  port: 4778
+spring.application.name: "Sonata Server"
+server.port: 4778
 
 sonata:
   datasource: # Assume Hikari in use
@@ -33,6 +29,7 @@ sonata:
 logging:
   level:
 #    org.springframework.jdbc.core: debug # To show SQLs
+    com.zaxxer.hikari.pool.ProxyConnection: error
     io.seata: warn
     root: info
 
@@ -45,7 +42,6 @@ seata:
   sonata-pg-dummy-table: sonata_dummy
   tx-service-group: default-group
   service:
-    vgroup-mapping:
-      default-group: default-tc
+    vgroup-mapping.default-group: default-tc
     grouplist:
       default-tc: tc_host:8091
