@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.BaseRootService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.base.RootService;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import io.seata.spring.annotation.GlobalTransactional;
 import org.springframework.stereotype.Service;
@@ -16,7 +16,7 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
-public class MicroRootService extends BaseRootService {
+public class MicroRootService extends RootService {
     public record BranchRequest(int tableId, List<Integer> readSet, List<Integer> writeSet) {
     }
 
