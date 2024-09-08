@@ -15,7 +15,7 @@ import javax.sql.DataSource;
 import java.util.List;
 
 public class TpccBranchService extends OutboundService {
-    public record TicketedRemoteWork<Work>(long ticket, Work work) {
+    public record WithTicket<T>(long ticket, T wrapped) {
     }
 
     private final Loader loader;
@@ -38,70 +38,68 @@ public class TpccBranchService extends OutboundService {
 
     public void init(int whCount, boolean clearHistories) {
         loader.init(whCount, clearHistories);
+        ticketUtil.reset();
     }
 
-    public void doNewOrder(Distribution dist, boolean ticket) {
-        long ts = System.currentTimeMillis();
-        if (ticket) {
-            ticketUtil.takeTicket(dist.warehouseId(), ts);
-        }
-
-        newOrder.run(dist.warehouseId(), dist.numWarehouses(), dist.remoteItemChance(),
-                (NewOrder.RemoteWork remoteWork) -> {
-                    int remoteWarehouseId = remoteWork.supplierWarehouseId();
-                    boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
-                    RestClient client = callPg ? pgRestClient : mysqlRestClient;
-                    String url = callPg ? "/tpcc/pg/new-order-remote" : "/tpcc/mysql/new-order-remote";
-                    if (ticket) {
-                        url += "-ticket";
-                    }
-
-                    try {
-                        var typeRef = new ParameterizedTypeReference<List<OrderLine>>() {
-                        };
-                        if (ticket) {
-                            var body = new TicketedRemoteWork<NewOrder.RemoteWork>(ts, remoteWork);
-                            return client.post().uri(url).body(body).retrieve().body(typeRef);
-                        } else {
-                            return client.post().uri(url).body(remoteWork).retrieve().body(typeRef);
-                        }
-                    } catch (RestClientResponseException e) {
-                        logger.error("New order remote portion at a {} warehouse failed in an unknown manner",
-                                callPg ? "PostgreSQL" : "MySQL");
-                        throw e;
-                    }
-                });
-    }
-
-    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork remoteWork, Long ts) {
+    public void doNewOrder(Distribution dist, Long ts) {
         if (ts != null) {
-            ticketUtil.takeTicket(remoteWork.supplierWarehouseId(), ts);
-        }
-
-        return newOrder.handleRemoteItems(remoteWork);
-    }
-
-    public void doPayment(Distribution dist, boolean ticket) {
-        long ts = System.currentTimeMillis();
-        if (ticket) {
             ticketUtil.takeTicket(dist.warehouseId(), ts);
         }
 
-        payment.run(dist.warehouseId(), dist.numWarehouses(), remoteWork -> {
-            int remoteWarehouseId = remoteWork.customerWarehouseId();
+        newOrder.run(dist.warehouseId(), dist.numWarehouses(), dist.remoteItemChance(), (NewOrder.RemoteWork work) -> {
+            int remoteWarehouseId = work.supplierWarehouseId();
             boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
-            String url = callPg ? "/tpcc/pg/payment-remote" : "/tpcc/mysql/payment-remote";
-            if (ticket) {
+            String url = callPg ? "/tpcc/pg/new-order-remote" : "/tpcc/mysql/new-order-remote";
+            if (ts != null) {
                 url += "-ticket";
             }
 
             try {
-                if (ticket) {
-                    var body = new TicketedRemoteWork<Payment.RemoteWork>(ts, remoteWork);
+                var typeRef = new ParameterizedTypeReference<List<OrderLine>>() {
+                };
+                if (ts != null) {
+                    var body = new WithTicket<NewOrder.RemoteWork>(ts, work);
+                    return client.post().uri(url).body(body).retrieve().body(typeRef);
+                } else {
+                    return client.post().uri(url).body(work).retrieve().body(typeRef);
+                }
+            } catch (RestClientResponseException e) {
+                logger.error("New order remote portion at a {} warehouse failed in an unknown manner",
+                        callPg ? "PostgreSQL" : "MySQL");
+                throw e;
+            }
+        });
+    }
+
+    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork work, Long ts) {
+        if (ts != null) {
+            ticketUtil.takeTicket(work.supplierWarehouseId(), ts);
+        }
+
+        return newOrder.handleRemoteItems(work);
+    }
+
+    public void doPayment(Distribution dist, Long ts) {
+        if (ts != null) {
+            ticketUtil.takeTicket(dist.warehouseId(), ts);
+        }
+
+        payment.run(dist.warehouseId(), dist.numWarehouses(), work -> {
+            int remoteWarehouseId = work.customerWarehouseId();
+            boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
+            RestClient client = callPg ? pgRestClient : mysqlRestClient;
+            String url = callPg ? "/tpcc/pg/payment-remote" : "/tpcc/mysql/payment-remote";
+            if (ts != null) {
+                url += "-ticket";
+            }
+
+            try {
+                if (ts != null) {
+                    var body = new WithTicket<Payment.RemoteWork>(ts, work);
                     return client.post().uri(url).body(body).retrieve().body(CustomerFinder.Customer.class);
                 } else {
-                    return client.post().uri(url).body(remoteWork).retrieve().body(CustomerFinder.Customer.class);
+                    return client.post().uri(url).body(work).retrieve().body(CustomerFinder.Customer.class);
                 }
             } catch (RestClientResponseException e) {
                 logger.error("Payment remote portion at a {} warehouse failed in an unknown manner",
@@ -111,13 +109,13 @@ public class TpccBranchService extends OutboundService {
         });
     }
 
-    public CustomerFinder.Customer doPaymentRemote(Payment.RemoteWork remoteWork, Long ts) {
+    public CustomerFinder.Customer doPaymentRemote(Payment.RemoteWork work, Long ts) {
         if (ts != null) {
-            ticketUtil.takeTicket(remoteWork.customerWarehouseId(), ts);
+            ticketUtil.takeTicket(work.customerWarehouseId(), ts);
         }
 
-        return payment.handleCustomer(remoteWork.customerWarehouseId(), remoteWork.customerDistrictId(),
-                remoteWork.paymentAmount(), remoteWork.paymentWarehouseId(), remoteWork.paymentDistrictId());
+        return payment.handleCustomer(work.customerWarehouseId(), work.customerDistrictId(), work.paymentAmount(),
+                work.paymentWarehouseId(), work.paymentDistrictId());
     }
 
     public void doOrderStatus(Distribution dist) {

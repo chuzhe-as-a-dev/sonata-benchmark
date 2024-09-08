@@ -10,10 +10,14 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Payment;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import cn.edu.sjtu.se.ipads.sonata.exception.TicketSerializationException;
 import com.mysql.cj.jdbc.exceptions.MySQLTimeoutException;
+import org.postgresql.util.PSQLException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionSystemException;
+import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -34,8 +38,8 @@ public class TpccBranchController {
     }
 
     @PostMapping("/new-order")
-    public boolean newOrder(@RequestBody Distribution distribution) {
-        return invoke(() -> service.doNewOrder(distribution, false));
+    public boolean newOrder(@RequestBody Distribution dist) {
+        return invoke(() -> service.doNewOrder(dist, null));
     }
 
     @PostMapping("/new-order-remote")
@@ -44,50 +48,49 @@ public class TpccBranchController {
     }
 
     @PostMapping("/new-order-ticket")
-    public boolean newOrderTicket(@RequestBody Distribution distribution) {
-        return invoke(() -> service.doNewOrder(distribution, true));
+    public boolean newOrderTicket(@RequestBody TpccBranchService.WithTicket<Distribution> dist) {
+        return invoke(() -> service.doNewOrder(dist.wrapped(), dist.ticket()));
     }
 
     @PostMapping("/new-order-remote-ticket")
-    public List<OrderLine> newOrderRemoteTicket(
-            @RequestBody TpccBranchService.TicketedRemoteWork<NewOrder.RemoteWork> work) {
-        return invoke(() -> service.doNewOrderRemote(work.work(), work.ticket()));
+    public List<OrderLine> newOrderRemoteTicket(@RequestBody TpccBranchService.WithTicket<NewOrder.RemoteWork> work) {
+        return invoke(() -> service.doNewOrderRemote(work.wrapped(), work.ticket()));
     }
 
     @PostMapping("/payment")
-    public boolean payment(@RequestBody Distribution distribution) {
-        return invoke(() -> service.doPayment(distribution, false));
+    public boolean payment(@RequestBody Distribution dist) {
+        return invoke(() -> service.doPayment(dist, null));
     }
 
     @PostMapping("/payment-remote")
-    public CustomerFinder.Customer paymentRemote(@RequestBody Payment.RemoteWork remoteWork) {
-        return invoke(() -> service.doPaymentRemote(remoteWork, null));
+    public CustomerFinder.Customer paymentRemote(@RequestBody Payment.RemoteWork work) {
+        return invoke(() -> service.doPaymentRemote(work, null));
     }
 
     @PostMapping("/payment-ticket")
-    public boolean paymentTicket(@RequestBody Distribution distribution) {
-        return invoke(() -> service.doPayment(distribution, true));
+    public boolean paymentTicket(@RequestBody TpccBranchService.WithTicket<Distribution> dist) {
+        return invoke(() -> service.doPayment(dist.wrapped(), dist.ticket()));
     }
 
     @PostMapping("/payment-remote-ticket")
     public CustomerFinder.Customer paymentRemoteTicket(
-            @RequestBody TpccBranchService.TicketedRemoteWork<Payment.RemoteWork> work) {
-        return invoke(() -> service.doPaymentRemote(work.work(), work.ticket()));
+            @RequestBody TpccBranchService.WithTicket<Payment.RemoteWork> work) {
+        return invoke(() -> service.doPaymentRemote(work.wrapped(), work.ticket()));
     }
 
     @PostMapping("/order-status")
-    public boolean orderStatus(@RequestBody Distribution distribution) {
-        return invoke(() -> service.doOrderStatus(distribution));
+    public boolean orderStatus(@RequestBody Distribution dist) {
+        return invoke(() -> service.doOrderStatus(dist));
     }
 
     @PostMapping("/delivery")
-    public boolean delivery(@RequestBody Distribution distribution) {
-        return invoke(() -> service.doDelivery(distribution));
+    public boolean delivery(@RequestBody Distribution dist) {
+        return invoke(() -> service.doDelivery(dist));
     }
 
     @PostMapping("/stock-level")
-    public boolean stockLevel(@RequestBody Distribution distribution) {
-        return invoke(() -> service.doStockLevel(distribution));
+    public boolean stockLevel(@RequestBody Distribution dist) {
+        return invoke(() -> service.doStockLevel(dist));
     }
 
     public static boolean invoke(Runnable runnable) {
@@ -106,6 +109,8 @@ public class TpccBranchController {
                  | TransactionSystemException  // PG prepare time failures
                  | GlobalTransactionAbort // Failure of nested branch
                  | TicketSerializationException // Failure due to ticket methods
+                 | QueryTimeoutException  // MySQL timeout
+                 | TransactionTimedOutException // MySQL timeout
                 e) {
             return null;
         } catch (UncategorizedSQLException e) {
@@ -114,6 +119,12 @@ public class TpccBranchController {
                 return null;
             }
             throw e;
+        } catch (DataAccessResourceFailureException e) {
+          if (e.getCause() instanceof PSQLException && ((PSQLException) e.getCause()).getSQLState().equals("57014")) {
+              // PG timeout, manifested as statement canceled
+              return null;
+          }
+          throw e;
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

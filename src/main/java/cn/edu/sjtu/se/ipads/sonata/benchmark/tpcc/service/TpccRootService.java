@@ -12,10 +12,14 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.util.concurrent.atomic.AtomicLong;
+
 import static cn.edu.sjtu.se.ipads.sonata.util.TimedRunner.runWithTiming;
 
 @Service
 public class TpccRootService extends RootService {
+    private final AtomicLong counter = new AtomicLong(0);
+
     public void init(int warehouses, boolean clearHistories) {
         runWithTiming(() -> {
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
@@ -27,7 +31,7 @@ public class TpccRootService extends RootService {
         }, "loading TPC-C databases", getClass());
     }
 
-    @GlobalTransactional
+    @GlobalTransactional(timeoutMills = 10000)
     public void doWorkTxn(Distribution distribution, Transaction.TxnType type, boolean callTicket) {
         boolean ok = doWork(distribution, type, callTicket);
         if (!ok) {
@@ -69,7 +73,7 @@ public class TpccRootService extends RootService {
 
         boolean ok;
         try {
-            ok = Boolean.TRUE.equals(client.post().uri(url).body(distribution).retrieve().body(Boolean.class));
+            ok = call(distribution, callTicket, url, client);
         } catch (RestClientResponseException e) {
             logger.error("New order transaction at a {} warehouse failed in an unknown manner",
                     callPg ? "PostgreSQL" : "MySQL");
@@ -88,13 +92,28 @@ public class TpccRootService extends RootService {
 
         boolean ok;
         try {
-            ok = Boolean.TRUE.equals(client.post().uri(url).body(distribution).retrieve().body(Boolean.class));
+            ok = call(distribution, callTicket, url, client);
         } catch (RestClientResponseException e) {
             logger.error("Payment transaction at a {} warehouse failed in an unknown manner",
                     callPg ? "PostgreSQL" : "MySQL");
             throw e;
         }
 
+        return ok;
+    }
+
+    private boolean call(Distribution distribution, boolean callTicket, String url, RestClient client) {
+        boolean ok;
+        if (callTicket) {
+            long ts = counter.incrementAndGet();
+            ok = Boolean.TRUE.equals(client.post()
+                    .uri(url)
+                    .body(new TpccBranchService.WithTicket<>(ts, distribution))
+                    .retrieve()
+                    .body(Boolean.class));
+        } else {
+            ok = Boolean.TRUE.equals(client.post().uri(url).body(distribution).retrieve().body(Boolean.class));
+        }
         return ok;
     }
 

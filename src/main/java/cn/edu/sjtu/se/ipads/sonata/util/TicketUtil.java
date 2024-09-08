@@ -13,8 +13,13 @@ public class TicketUtil {
         jdbcClient = JdbcClient.create(dataSource);
     }
 
+    public void reset() {
+        // noinspection SqlWithoutWhere
+        jdbcClient.sql("update ticket set ticket=0").update();
+    }
+
     public void takeTicket(int partitionId, long assigned) {
-        Optional<Long> current = jdbcClient.sql("select ticket from ticket where partition_id = :p")
+        Optional<Long> current = jdbcClient.sql("select ticket from ticket where partition_id = :p for update")
                 .param("p", partitionId)
                 .query(Long.class)
                 .optional();
