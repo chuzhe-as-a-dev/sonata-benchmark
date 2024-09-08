@@ -52,7 +52,7 @@ def from_iso8601_seconds(duration_in_iso8601):
 def encode_form_data(raw):
     encoded = {}
 
-    duration_fields = ["warmUp", "duration", "coolDown"]
+    duration_fields = ["warmUp", "measure", "coolDown"]
 
     for key in raw.keys():
         if key in duration_fields:
@@ -67,7 +67,7 @@ def mysql_druid_warm_up(url):
     request_data_template = {
         "mode": "TXN",
         "warmUp": "PT0S",
-        "duration": "PT1S",
+        "measure": "PT1S",
         "coolDown": "PT0S",
         "concurrency": "1",
         # Must be 1 (we use this template to send an initial req to non-concurrently init Druid's MySqlUtils
@@ -99,7 +99,7 @@ def run_benchmark_suits(url, options):
         if response.status_code == 200:
             print(",".join([data[key] for key in names]), end=",")
             print_measurements(
-                from_iso8601_seconds(data["duration"]),
+                from_iso8601_seconds(data["measure"]),
                 json_result,
             )
         elif "warning" in json_result and json_result["warning"] is not None and len(json_result["warning"]) != 0:
@@ -107,3 +107,6 @@ def run_benchmark_suits(url, options):
         else:
             print("Non-200 response but no warning")
             print(response.text)
+
+        if json_result["totalRunTimeInSec"] > (args["warmUp"] + args["measure"] + args["coolDown"]) * 1.1:
+            print(f"This run takes 10% more time than expected ({json_result['totalRunTimeInSec''']}s)")
