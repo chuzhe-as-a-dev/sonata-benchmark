@@ -28,17 +28,8 @@ public class TpccRootService extends RootService {
     }
 
     @GlobalTransactional
-    public void doWorkTxn(Distribution distribution, Transaction.TxnType type) {
-        boolean ok = doWork(distribution, type, false);
-        if (!ok) {
-            // In declarative transaction management, we use exceptions to abort transaction.
-            throw new GlobalTransactionAbort();
-        }
-    }
-
-    @GlobalTransactional
-    public void doWorkTicket(Distribution distribution, Transaction.TxnType type) {
-        boolean ok = doWork(distribution, type, true);
+    public void doWorkTxn(Distribution distribution, Transaction.TxnType type, boolean callTicket) {
+        boolean ok = doWork(distribution, type, callTicket);
         if (!ok) {
             // In declarative transaction management, we use exceptions to abort transaction.
             throw new GlobalTransactionAbort();

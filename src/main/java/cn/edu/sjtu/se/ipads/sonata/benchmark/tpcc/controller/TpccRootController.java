@@ -15,40 +15,32 @@ public class TpccRootController {
     public record WorkRequest(Distribution distribution, Transaction.TxnType type) {
     }
 
-    private final TpccRootService workService;
+    private final TpccRootService tpccRootService;
 
 
-    public TpccRootController(TpccRootService workService) {
-        this.workService = workService;
+    public TpccRootController(TpccRootService tpccRootService) {
+        this.tpccRootService = tpccRootService;
     }
 
     @PostMapping("/init")
     public void init(int warehouses, boolean clearHistories) {
-        workService.init(warehouses, clearHistories);
-        workService.prepareDummyTable();
+        tpccRootService.init(warehouses, clearHistories);
+        tpccRootService.prepareDummyTable();
     }
 
     @PostMapping("/unit-of-work-txn")
     public boolean workUnitTxn(@RequestBody WorkRequest request) throws Throwable {
-        try {
-            workService.doWorkTxn(request.distribution, request.type);
-        } catch (GlobalTransactionAbort e) {
-            return false;
-        } catch (UndeclaredThrowableException e) {
-            Throwable cause = e.getCause();
-            if (cause instanceof TmTransactionException & cause.getMessage().contains("transaction timeout")) {
-                // Likely timeout caused by inter-branch deadlock
-                return false;
-            }
-            throw cause;
-        }
-        return true;
+        return workUnitTxnImpl(request, false);
     }
 
     @PostMapping("/unit-of-work-ticket")
     public boolean workUnitTicket(@RequestBody WorkRequest request) throws Throwable {
+        return workUnitTxnImpl(request, true);
+    }
+
+    private boolean workUnitTxnImpl(WorkRequest request, boolean callTicket) throws Throwable {
         try {
-            workService.doWorkTicket(request.distribution, request.type);
+            tpccRootService.doWorkTxn(request.distribution, request.type, callTicket);
         } catch (GlobalTransactionAbort e) {
             return false;
         } catch (UndeclaredThrowableException e) {
@@ -64,6 +56,6 @@ public class TpccRootController {
 
     @PostMapping("/unit-of-work")
     public boolean workUnit(@RequestBody WorkRequest request) {
-        return workService.doWork(request.distribution, request.type, false);
+        return tpccRootService.doWork(request.distribution, request.type, false);
     }
 }
