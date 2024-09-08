@@ -54,7 +54,7 @@ public class MicroRootController {
     @PostMapping("/benchmark")
     public ResponseEntity<RunResult> run(@RequestParam(defaultValue = "100") int tableSize,
                                          @RequestParam(defaultValue = "PT0S") Duration warmUp,
-                                         @RequestParam(defaultValue = "PT1S") Duration duration,
+                                         @RequestParam(defaultValue = "PT1S") Duration measure,
                                          @RequestParam(defaultValue = "PT0S") Duration coolDown,
                                          @RequestParam(defaultValue = "16") int concurrency,
                                          @RequestParam(defaultValue = "50") int pgPercentage,
@@ -64,12 +64,12 @@ public class MicroRootController {
                                          @RequestParam(defaultValue = "NO_TXN") Mode mode) {
         if (pgPercentage < 0 || pgPercentage > 100) {
             return ResponseEntity.badRequest()
-                    .body(new RunResult("bad request", "pgPercentage should be within [0, 100].", 0, null));
+                    .body(new RunResult("pgPercentage should be within [0, 100].", 0, null));
         }
 
         if ((readsPerBranch + writesPerBranch) * branchesPerTxn > tableSize) {
             return ResponseEntity.badRequest()
-                    .body(new RunResult("bad request", "Table too small to avoid intra-txn conflicts.", 0, null));
+                    .body(new RunResult("Table too small to avoid intra-txn conflicts.", 0, null));
         }
 
         workService.init(branchesPerTxn, tableSize);
@@ -79,14 +79,14 @@ public class MicroRootController {
         Collection<Long> failureLatenciesInNs = new ConcurrentLinkedQueue<>();
 
         long startTimeInMs = System.currentTimeMillis();
-        long endTimeInMs = startTimeInMs + warmUp.plus(duration).plus(coolDown).toMillis();
+        long endTimeInMs = startTimeInMs + warmUp.plus(measure).plus(coolDown).toMillis();
 
         AtomicBoolean stop = new AtomicBoolean(false);
         ConcurrentLinkedQueue<String> stopReasons = new ConcurrentLinkedQueue<>();
 
         Runnable worker = () -> {
             long warmUpInMs = warmUp.toMillis();
-            long warmUpAndMeasureInMs = warmUp.plus(duration).toMillis();
+            long warmUpAndMeasureInMs = warmUp.plus(measure).toMillis();
 
             long nowInMs = System.currentTimeMillis();
             while (nowInMs < endTimeInMs && !stop.get()) {
@@ -147,16 +147,16 @@ public class MicroRootController {
                     "[Micro] All queries finished in %.01fs (including %.01fs/%.01fs warm-up/cool-down)\n",
                     totalRunTimeInSec, warmUp.toMillis() / 1000.0, coolDown.toMillis() / 1000.0));
             metaSummary.append(String.format("[Micro] Measure Duration: %.01fs, Concurrency: %d, Mode: %s ========\n",
-                    duration.toMillis() / 1000.0, concurrency, mode));
+                    measure.toMillis() / 1000.0, concurrency, mode));
         }
 
         List<Long> aggregateInNs = Stream.concat(successLatenciesInNs.stream(), failureLatenciesInNs.stream())
                 .sorted()
                 .toList();
         Map<String, RunResult.Entry> entries = new HashMap<>();
-        entries.put("success", RunResult.Entry.make(successLatenciesInNs, duration, "Success"));
-        entries.put("failure", RunResult.Entry.make(failureLatenciesInNs, duration, "Failure"));
-        entries.put("overall", RunResult.Entry.make(aggregateInNs, duration, "Overall"));
+        entries.put("success", RunResult.Entry.make(successLatenciesInNs, measure, "Success"));
+        entries.put("failure", RunResult.Entry.make(failureLatenciesInNs, measure, "Failure"));
+        entries.put("overall", RunResult.Entry.make(aggregateInNs, measure, "Overall"));
 
         if (stop.get()) {
             StringBuilder warning = new StringBuilder(
@@ -169,10 +169,10 @@ public class MicroRootController {
             }
 
             return ResponseEntity.internalServerError()
-                    .body(new RunResult(metaSummary.toString(), warning.toString(), totalRunTimeInSec, entries));
+                    .body(new RunResult(warning.toString(), totalRunTimeInSec, entries));
         }
 
-        return ResponseEntity.ok(new RunResult(metaSummary.toString(), null, totalRunTimeInSec, entries));
+        return ResponseEntity.ok(new RunResult(null, totalRunTimeInSec, entries));
     }
 
     @PostMapping("/unit-of-work-txn")

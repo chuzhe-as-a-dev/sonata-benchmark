@@ -6,7 +6,7 @@ from common import *
 REQUEST_DATA_TEMPLATE = {
     "mode": "TXN",
     "warmUp": "PT0S",
-    "duration": "PT1S",
+    "measure": "PT1S",
     "coolDown": "PT0S",
     "concurrency": "1",
     # Must be 1 (we use this template to send an initial req to non-concurrently init Druid's MySqlUtils
@@ -30,7 +30,7 @@ if __name__ == '__main__':
         ("readsPerBranch", "Reads", [5]),
         ("writesPerBranch", "Writes", [5]),
         ("warmUp", "Warm Up", [0]),
-        ("duration", "Duration", [1]),
+        ("measure", "Duration", [1]),
         ("coolDown", "CoolDown", [0]),
     ]
 

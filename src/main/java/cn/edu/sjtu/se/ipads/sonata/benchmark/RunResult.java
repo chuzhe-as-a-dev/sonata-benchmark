@@ -5,13 +5,13 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-public record RunResult(String metaSummary, String warning, double totalRunTimeInSec, Map<String, Entry> entries) {
+public record RunResult(String warning, double totalRunTimeInSec, Map<String, Entry> entries) {
     public record Entry(String summary, int totalOps, LatencyInUs latency) {
-        static public Entry make(Collection<Long> unsortedLatenciesInNs, Duration duration, String label) {
+        static public Entry make(Collection<Long> unsortedLatenciesInNs, Duration measure, String label) {
             List<Long> sortedInUs = unsortedLatenciesInNs.stream().map(i -> i / 1000).sorted().toList();
             int numOp = sortedInUs.size();
             if (numOp > 0) {
-                double throughput = 1000.0 * numOp / duration.toMillis();  // in case of fractional seconds
+                double throughput = 1000.0 * numOp / measure.toMillis();  // in case of fractional seconds
                 long average = sortedInUs.stream().reduce(0L, Long::sum) / numOp;
                 long p50 = sortedInUs.get((numOp * 50) / 100);
                 long p90 = sortedInUs.get((numOp * 90) / 100);

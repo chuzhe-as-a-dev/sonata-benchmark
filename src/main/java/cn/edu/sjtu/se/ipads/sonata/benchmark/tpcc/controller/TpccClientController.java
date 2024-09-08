@@ -54,20 +54,21 @@ public class TpccClientController {
     }
 
     @PostMapping("/run")
-    public ResponseEntity<RunResult> run(int warehouses, int remoteItemChance, Duration warmUp, Duration duration,
-                                         Duration coolDown, int concurrency, int pgPercentage,
+    public ResponseEntity<RunResult> run(int warehouses, int remoteItemChance, @RequestParam("warmUp") Duration warmUp,
+                                         @RequestParam("measure") Duration measure,
+                                         @RequestParam("coolDown") Duration coolDown, int concurrency, int pgPercentage,
                                          Mode mode, boolean clearHistories, int newOrderPercentage,
                                          int paymentPercentage, int orderStatusPercentage, int deliveryPercentage,
                                          int stockLevelPercentage) {
         if (pgPercentage < 0 || pgPercentage > 100) {
             return ResponseEntity.badRequest()
-                    .body(new RunResult("bad request",
+                    .body(new RunResult(
                             "pgPercentage (currently %d) should be within [0, 100].".formatted(pgPercentage), 0, null));
         }
 
         if (remoteItemChance < 0 || remoteItemChance > 100) {
             return ResponseEntity.badRequest()
-                    .body(new RunResult("bad request",
+                    .body(new RunResult(
                             "remoteItemChance (currently %d) should be within [0, 100].".formatted(remoteItemChance), 0,
                             null));
         }
@@ -75,8 +76,7 @@ public class TpccClientController {
         Mix mix = new Mix(newOrderPercentage, paymentPercentage, orderStatusPercentage, deliveryPercentage,
                 stockLevelPercentage);
         if (!mix.valid()) {
-            return ResponseEntity.badRequest()
-                    .body(new RunResult("bad request", "transaction type does not add up to 100.", 0, null));
+            return ResponseEntity.badRequest().body(new RunResult("transaction type does not add up to 100.", 0, null));
         }
 
         MultiValueMap<String, String> initParams = new LinkedMultiValueMap<>();
@@ -116,7 +116,7 @@ public class TpccClientController {
 
                 if (numTerminals > Constants.DIST_PER_WH) {
                     return ResponseEntity.badRequest()
-                            .body(new RunResult("bad request",
+                            .body(new RunResult(
                                     "Too many workers to assign unique districts for stock level transaction.", 0,
                                     null));
                 }
@@ -141,7 +141,7 @@ public class TpccClientController {
         Collection<Long> failureLatenciesInNs = new ConcurrentLinkedQueue<>();
 
         long startTimeInMs = System.currentTimeMillis();
-        long endTimeInMs = startTimeInMs + warmUp.plus(duration).plus(coolDown).toMillis();
+        long endTimeInMs = startTimeInMs + warmUp.plus(measure).plus(coolDown).toMillis();
 
         AtomicBoolean stop = new AtomicBoolean(false);
         ConcurrentLinkedQueue<String> stopReasons = new ConcurrentLinkedQueue<>();
@@ -152,7 +152,7 @@ public class TpccClientController {
             for (Distribution distribution : distributions) {
                 Runnable worker = () -> {
                     long warmUpInMs = warmUp.toMillis();
-                    long warmUpAndMeasureInMs = warmUp.plus(duration).toMillis();
+                    long warmUpAndMeasureInMs = warmUp.plus(measure).toMillis();
 
                     Transaction.TxnType nextTxn = pickOne(mix);
                     long nowInMs = System.currentTimeMillis();
@@ -210,16 +210,16 @@ public class TpccClientController {
                     "[Micro] All queries finished in %.01fs (including %.01fs/%.01fs warm-up/cool-down)\n",
                     totalRunTimeInSec, warmUp.toMillis() / 1000.0, coolDown.toMillis() / 1000.0));
             metaSummary.append(String.format("[Micro] Measure Duration: %.01fs, Concurrency: %d, Mode: %s ========\n",
-                    duration.toMillis() / 1000.0, concurrency, mode));
+                    measure.toMillis() / 1000.0, concurrency, mode));
         }
 
         List<Long> aggregateInNs = Stream.concat(successLatenciesInNs.stream(), failureLatenciesInNs.stream())
                 .sorted()
                 .toList();
         Map<String, RunResult.Entry> entries = new HashMap<>();
-        entries.put("success", RunResult.Entry.make(successLatenciesInNs, duration, "Success"));
-        entries.put("failure", RunResult.Entry.make(failureLatenciesInNs, duration, "Failure"));
-        entries.put("overall", RunResult.Entry.make(aggregateInNs, duration, "Overall"));
+        entries.put("success", RunResult.Entry.make(successLatenciesInNs, measure, "Success"));
+        entries.put("failure", RunResult.Entry.make(failureLatenciesInNs, measure, "Failure"));
+        entries.put("overall", RunResult.Entry.make(aggregateInNs, measure, "Overall"));
 
         if (stop.get()) {
             StringBuilder warning = new StringBuilder(
@@ -232,10 +232,10 @@ public class TpccClientController {
             }
 
             return ResponseEntity.internalServerError()
-                    .body(new RunResult(metaSummary.toString(), warning.toString(), totalRunTimeInSec, entries));
+                    .body(new RunResult(warning.toString(), totalRunTimeInSec, entries));
         }
 
-        return ResponseEntity.ok(new RunResult(metaSummary.toString(), null, totalRunTimeInSec, entries));
+        return ResponseEntity.ok(new RunResult(null, totalRunTimeInSec, entries));
     }
 
     private Transaction.TxnType pickOne(Mix mix) {
