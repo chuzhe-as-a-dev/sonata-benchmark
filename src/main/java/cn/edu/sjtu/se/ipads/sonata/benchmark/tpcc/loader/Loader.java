@@ -70,6 +70,7 @@ public abstract class Loader extends TimedRunner {
 
     final protected void initItems(int whCount) {
         // Make sure every warehouse have the same set of items
+        ThreadLocalRandom.current().setSeed(0);
         int wId = 1;
         loadForWarehouse(tables.item(), wId, Constants.ITEM_COUNT, () -> {
             var items = new ArrayList<Item>();
@@ -84,6 +85,9 @@ public abstract class Loader extends TimedRunner {
             loadForWarehouse(tables.item(), wId, Constants.ITEM_COUNT,
                     () -> jdbcClient.sql(dml.insertOtherWarehouseItems(finalWId)).update());
         }
+
+        // Ensure other tables are not correlated
+        ThreadLocalRandom.current().setSeed(System.currentTimeMillis());
     }
 
     final protected void initWarehouses(int whCount) {
