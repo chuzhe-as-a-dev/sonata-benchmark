@@ -19,7 +19,7 @@ public class MicroPgService {
     private final JdbcClient jdbcClient;
     private final JdbcTemplate jdbcTemplate;
 
-    public MicroPgService(@Qualifier("pgDataSource") DataSource pgDataSource) {
+    public MicroPgService(@Qualifier("pgSeataDataSource") DataSource pgDataSource) {
         this.jdbcClient = JdbcClient.create(pgDataSource);
         this.jdbcTemplate = new JdbcTemplate(pgDataSource);
     }
@@ -63,7 +63,7 @@ public class MicroPgService {
         }
     }
 
-    @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doBranch(int tableId, List<Integer> readSet, List<Integer> writeSet) {
         // Do read first
         for (int key : readSet) {

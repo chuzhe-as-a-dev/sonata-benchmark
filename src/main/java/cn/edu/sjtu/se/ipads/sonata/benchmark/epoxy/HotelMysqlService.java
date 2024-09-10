@@ -19,7 +19,7 @@ public class HotelMysqlService {
 
     private final JdbcClient mysqlClient;
 
-    public HotelMysqlService(@Qualifier("mysqlDataSource") DataSource mysqlDataSource) {
+    public HotelMysqlService(@Qualifier("mysqlSeataDataSource") DataSource mysqlDataSource) {
         this.mysqlClient = JdbcClient.create(mysqlDataSource);
     }
 
@@ -40,7 +40,7 @@ public class HotelMysqlService {
         }
     }
 
-    @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public List<Integer> searchHotelMysql(List<Integer> hotelIds) {
         List<Integer> availableHotels = new ArrayList<>();
         for (Integer id : hotelIds) {
@@ -56,7 +56,7 @@ public class HotelMysqlService {
         return availableHotels;
     }
 
-    @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public boolean makeReservationMysql(@RequestBody int hotelId) {
         int rooms = mysqlClient.sql("select available_rooms from hotels where id=:id for update")
                 .param("id", hotelId)

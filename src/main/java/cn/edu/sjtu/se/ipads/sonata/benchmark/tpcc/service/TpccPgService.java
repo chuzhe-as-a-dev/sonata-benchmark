@@ -20,7 +20,7 @@ import java.util.List;
 @Service
 public class TpccPgService extends TpccBranchService {
 
-    public TpccPgService(PgLoader loader, @Qualifier("pgDataSource") DataSource dataSource, PgTables tables) {
+    public TpccPgService(PgLoader loader, @Qualifier("pgSeataDataSource") DataSource dataSource, PgTables tables) {
         super(loader, dataSource, tables);
         JdbcClient jdbcClient = JdbcClient.create(dataSource);
 
@@ -40,37 +40,37 @@ public class TpccPgService extends TpccBranchService {
      * in coming Spring 6.2.x.
      */
 
-    @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
     public void doNewOrder(Distribution dist, Long ts) {
         super.doNewOrder(dist, ts);
     }
 
-    @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
     public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork remoteWork, Long ts) {
         return super.doNewOrderRemote(remoteWork, ts);
     }
 
-    @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
     public void doPayment(Distribution dist, Long ts) {
         super.doPayment(dist, ts);
     }
 
-    @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
     public CustomerFinder.Customer doPaymentRemote(Payment.RemoteWork remoteWork, Long ts) {
         return super.doPaymentRemote(remoteWork, ts);
     }
 
-    @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
     public void doOrderStatus(Distribution dist) {
         super.doOrderStatus(dist);
     }
 
-    @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
     public void doDelivery(Distribution dist) {
         super.doDelivery(dist);
     }
 
-    @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
     public void doStockLevel(Distribution dist) {
         super.doStockLevel(dist);
     }

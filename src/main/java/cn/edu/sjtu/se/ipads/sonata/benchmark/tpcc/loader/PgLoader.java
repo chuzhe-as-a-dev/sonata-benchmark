@@ -9,7 +9,7 @@ import javax.sql.DataSource;
 
 @Component
 public class PgLoader extends Loader {
-    public PgLoader(@Qualifier("pgDataSource") DataSource dataSource, PgTables tables, PgDdl ddl) {
+    public PgLoader(@Qualifier("pgSeataDataSource") DataSource dataSource, PgTables tables, PgDdl ddl) {
         super(dataSource, tables, ddl);
     }
 

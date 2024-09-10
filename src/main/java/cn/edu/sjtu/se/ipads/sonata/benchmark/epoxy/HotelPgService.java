@@ -16,7 +16,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class HotelPgService {
     private final JdbcClient pgClient;
 
-    public HotelPgService(@Qualifier("pgDataSource") DataSource pgDataSource) {
+    public HotelPgService(@Qualifier("pgSeataDataSource") DataSource pgDataSource) {
         this.pgClient = JdbcClient.create(pgDataSource);
     }
 
@@ -51,7 +51,7 @@ public class HotelPgService {
         pgClient.sql("create index hotels_point_index on epoxy_hotel.hotels using brin (point)").update();
     }
 
-    @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public List<Integer> searchHotelPg(int longitude, int latitude) throws SQLException {
         PGobject point = new PGobject();
         point.setType("spoint");
@@ -68,7 +68,7 @@ public class HotelPgService {
                 .list();
     }
 
-    @Transactional(value = "pgTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void makeReservationPg(int reservationId, int hotelId, int customerId) {
         pgClient.sql("insert into epoxy_hotel.reservations (id, hotel_id, customer_id) values (:id, :hotel, :customer)")
                 .param("id", reservationId)

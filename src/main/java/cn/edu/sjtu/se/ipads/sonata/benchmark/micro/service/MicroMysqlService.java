@@ -1,36 +1,40 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
+import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.jdbc.core.BatchPreparedStatementSetter;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class MicroMysqlService {
     private final JdbcClient jdbcClient;
-    private final JdbcTemplate jdbcTemplate;
+    private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
+    record MicroRow(long __beginVersion__, long __endVersion__, int key, int value) {
+    }
 
-    public MicroMysqlService(@Qualifier("mysqlDataSource") DataSource mysqlDataSource) {
+    public MicroMysqlService(@Qualifier("mysqlSeataDataSource") DataSource mysqlDataSource) {
         this.jdbcClient = JdbcClient.create(mysqlDataSource);
-        this.jdbcTemplate = new JdbcTemplate(mysqlDataSource);
+        this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(mysqlDataSource);
     }
 
     public void init(int tables, int tableSize) {
         for (int i = 0; i < tables; i++) {
+            // language=MySQL
             jdbcClient.sql("""
-                    create table if not exists `micro-""" + i + """
-                    ` (`key`   int not null primary key,
-                       `value` int not null )""").update();
+                    create table if not exists `micro-%d`
+                    (
+                        `key`   int not null primary key,
+                        `value` int not null
+                    )""".formatted(i)).update();
 
             int existingSize = jdbcClient.sql("select count(*) from `micro-" + i + "`").query(Integer.class).single();
             if (existingSize > tableSize) {
@@ -38,27 +42,22 @@ public class MicroMysqlService {
                         .param("table_size", tableSize)
                         .update();
             } else {
-                jdbcTemplate.batchUpdate("insert into `micro-" + i + "` (`key`, value) values (?, ?)",
-                        new BatchPreparedStatementSetter() {
-                            @Override
-                            public void setValues(@NonNull PreparedStatement ps, int i) throws SQLException {
-                                ps.setInt(1, existingSize + i);
-                                ps.setInt(2, 0);
-                            }
+                List<MicroRow> rows = new ArrayList<>();
+                for (int rowId = existingSize; rowId < tables; rowId++) {
+                    rows.add(new MicroRow(0, Long.MAX_VALUE, rowId, 0));
+                }
 
-                            @Override
-                            public int getBatchSize() {
-                                return tableSize - existingSize;
-                            }
-                        });
+                // language=MySQL
+                namedParameterJdbcTemplate.batchUpdate(
+                        "insert into `micro-%d` (`key`, value) values (:key, :value)".formatted(i),
+                        SqlParameterSourceUtils.createBatch(rows));
             }
         }
 
-        // Purge binary logs to avoid out-of-disk-space
-        jdbcClient.sql("purge binary logs before now()").update();
+        SanityCheckers.mysqlInitCheck(jdbcClient);
     }
 
-    @Transactional(value = "mysqlTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doBranch(int tableId, List<Integer> readSet, List<Integer> writeSet) {
         // Do read first
         for (int key : readSet) {

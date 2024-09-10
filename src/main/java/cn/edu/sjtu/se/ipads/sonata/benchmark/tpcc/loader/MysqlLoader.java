@@ -11,7 +11,7 @@ import java.util.Objects;
 
 @Component
 public class MysqlLoader extends Loader {
-    public MysqlLoader(@Qualifier("mysqlDataSource") DataSource dataSource, MysqlTables tables, MysqlDdl ddl) {
+    public MysqlLoader(@Qualifier("mysqlSeataDataSource") DataSource dataSource, MysqlTables tables, MysqlDdl ddl) {
         super(dataSource, tables, ddl);
     }
 

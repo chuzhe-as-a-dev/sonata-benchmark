@@ -35,6 +35,7 @@ logging:
 
 seata:
   data-source-proxy-mode: XA
+  enable-auto-data-source-proxy: false
   sonata-mysql-update-retry-limit: 5
   sonata-dummy-table-size: 1000
   sonata-pg-helper-batch-size: 100

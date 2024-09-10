@@ -18,7 +18,7 @@ public class HelperMysqlService {
     private final String dummyTableName;
     private final int dummyTableSize;
 
-    public HelperMysqlService(@Qualifier("mysqlDataSource") DataSource mysqlDataSource, CcProperties ccProperties) {
+    public HelperMysqlService(@Qualifier("mysqlSeataDataSource") DataSource mysqlDataSource, CcProperties ccProperties) {
         this.jdbcClient = JdbcClient.create(mysqlDataSource);
         this.jdbcTemplate = new JdbcTemplate(mysqlDataSource);
         this.dummyTableName = ccProperties.getMysqlDummyTable();

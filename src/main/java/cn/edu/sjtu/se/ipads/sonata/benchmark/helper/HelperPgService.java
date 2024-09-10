@@ -19,7 +19,7 @@ public class HelperPgService {
     private final int dummyTableSize;
 
 
-    public HelperPgService(@Qualifier("pgDataSource") DataSource pgDataSource, CcProperties ccProperties) {
+    public HelperPgService(@Qualifier("pgSeataDataSource") DataSource pgDataSource, CcProperties ccProperties) {
         this.jdbcClient = JdbcClient.create(pgDataSource);
         this.jdbcTemplate = new JdbcTemplate(pgDataSource);
         this.dummyTableName = ccProperties.getPgDummyTable();

@@ -4,6 +4,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.helper.CcProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import com.zaxxer.hikari.HikariDataSource;
 import io.seata.rm.datasource.xa.ConnectionProxyXA;
+import io.seata.rm.datasource.xa.DataSourceProxyXA;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -68,13 +69,23 @@ public class Config {
     }
 
     @Bean
-    @Primary
-    public PlatformTransactionManager mysqlTxManager() {
-        return new JdbcTransactionManager(mysqlDataSource());
+    public DataSource mysqlSeataDataSource() {
+        return new DataSourceProxyXA(mysqlDataSource());
+    }
+
+    @Bean()
+    public DataSource pgSeataDataSource() {
+        return new DataSourceProxyXA(pgDataSource());
     }
 
     @Bean
-    public PlatformTransactionManager pgTxManager() {
-        return new JdbcTransactionManager(pgDataSource());
+    @Primary
+    public PlatformTransactionManager mysqlSeataTxManager() {
+        return new JdbcTransactionManager(mysqlSeataDataSource());
+    }
+
+    @Bean
+    public PlatformTransactionManager pgSeataTxManager() {
+        return new JdbcTransactionManager(pgSeataDataSource());
     }
 }
