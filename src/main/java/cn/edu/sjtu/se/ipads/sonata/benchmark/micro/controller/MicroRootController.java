@@ -1,8 +1,9 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.micro;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.controller;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import io.seata.core.exception.TmTransactionException;

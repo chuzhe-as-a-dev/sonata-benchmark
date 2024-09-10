@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.micro;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.RootService;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;

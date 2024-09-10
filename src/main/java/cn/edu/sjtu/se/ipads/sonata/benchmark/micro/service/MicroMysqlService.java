@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.micro;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
