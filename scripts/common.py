@@ -79,8 +79,12 @@ def mysql_druid_warm_up(url):
     }
 
     print("Running warm-up request...", end="")
-    requests.post(url, data=request_data_template)
-    print("Done!")
+    response = requests.post(url, data=request_data_template)
+    if response.status_code != 200:
+        print("Warm-up failed with status code", response.status_code)
+        print(response.text)
+    else:
+        print("Done!")
 
 
 def run_benchmark_suits(url, options):
