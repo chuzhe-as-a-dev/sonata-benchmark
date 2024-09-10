@@ -10,12 +10,12 @@ import java.time.Duration;
 
 @RestController
 @RequestMapping("/tpcc")
-public class TpccClientController {
+public class TpccBenchmarkController {
 
     private final TpccBenchmarkService tpccBenchmarkService;
 
 
-    public TpccClientController(TpccBenchmarkService tpccBenchmarkService) {
+    public TpccBenchmarkController(TpccBenchmarkService tpccBenchmarkService) {
         this.tpccBenchmarkService = tpccBenchmarkService;
     }
 
