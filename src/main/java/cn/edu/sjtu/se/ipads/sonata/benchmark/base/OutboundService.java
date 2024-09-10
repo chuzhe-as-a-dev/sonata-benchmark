@@ -13,6 +13,7 @@ public class OutboundService {
 
     protected RestClient mysqlRestClient;
     protected RestClient pgRestClient;
+    protected RestClient aggregateClient;
 
     @Autowired
     private void setMysqlRestClient(RestClient.Builder builder,
@@ -30,6 +31,16 @@ public class OutboundService {
         this.pgRestClient = builder.clone()
                 .requestInterceptor(seataRestTemplateInterceptor)
                 .baseUrl("http://" + benchmarkProperties.getPgServiceHost() + ":" + serverProperties.getPort())
+                .build();
+    }
+
+    @Autowired
+    private void setAggregateClient(RestClient.Builder builder,
+                                    SeataRestTemplateInterceptor seataRestTemplateInterceptor,
+                                    BenchmarkProperties benchmarkProperties, ServerProperties serverProperties) {
+        this.aggregateClient = builder.clone()
+                .requestInterceptor(seataRestTemplateInterceptor)
+                .baseUrl("http://" + benchmarkProperties.getAggregateServiceHost() + ":" + serverProperties.getPort())
                 .build();
     }
 }

@@ -102,11 +102,11 @@ def run_benchmark_suits(url, options):
                 from_iso8601_seconds(data["measure"]),
                 json_result,
             )
+
+            if json_result["totalRunTimeInSec"] > (args["warmUp"] + args["measure"] + args["coolDown"]) * 1.1:
+                print(f"This run takes 10% more time than expected ({json_result['totalRunTimeInSec''']}s)")
         elif "warning" in json_result and json_result["warning"] is not None and len(json_result["warning"]) != 0:
             print(json_result["warning"])
         else:
             print("Non-200 response but no warning")
             print(response.text)
-
-        if json_result["totalRunTimeInSec"] > (args["warmUp"] + args["measure"] + args["coolDown"]) * 1.1:
-            print(f"This run takes 10% more time than expected ({json_result['totalRunTimeInSec''']}s)")

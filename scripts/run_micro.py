@@ -15,11 +15,11 @@ REQUEST_DATA_TEMPLATE = {
     "readsPerBranch": "1",
     "writesPerBranch": "1",
 }
-URL = "http://localhost:4778/micro/benchmark"
+URL = "http://localhost:4778/micro/run"
 
 if __name__ == '__main__':
     # A warm-up request to bypass Druid MySqlUtils concurrency bug...
-    mysql_druid_warm_up("http://localhost:4778/micro/benchmark")
+    mysql_druid_warm_up("http://localhost:4778/micro/run")
 
     options = [
         ("mode", "Mode", ["TXN"]),  # "NO_TXN"
