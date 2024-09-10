@@ -69,8 +69,9 @@ public abstract class Loader extends TimedRunner {
     protected abstract void initCustomerIndex(int wId);
 
     final protected void initItems(int whCount) {
-        // Make sure every warehouse have the same set of items
-        ThreadLocalRandom.current().setSeed(0);
+        // The item details are not exactly the same across databases. They have the same IDs though, so txn
+        // behavior-wise it's not distinguishable, so we are not "fixing" it.
+
         int wId = 1;
         loadForWarehouse(tables.item(), wId, Constants.ITEM_COUNT, () -> {
             var items = new ArrayList<Item>();
@@ -85,9 +86,6 @@ public abstract class Loader extends TimedRunner {
             loadForWarehouse(tables.item(), wId, Constants.ITEM_COUNT,
                     () -> jdbcClient.sql(dml.insertOtherWarehouseItems(finalWId)).update());
         }
-
-        // Ensure other tables are not correlated
-        ThreadLocalRandom.current().setSeed(System.currentTimeMillis());
     }
 
     final protected void initWarehouses(int whCount) {
@@ -120,8 +118,7 @@ public abstract class Loader extends TimedRunner {
                 for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
                     districts.add(District.makeOne(d_id, finalWId));
                 }
-                jdbcTemplate.batchUpdate(dml.insertDistricts(finalWId),
-                        SqlParameterSourceUtils.createBatch(districts));
+                jdbcTemplate.batchUpdate(dml.insertDistricts(finalWId), SqlParameterSourceUtils.createBatch(districts));
             });
         }
     }
@@ -136,8 +133,7 @@ public abstract class Loader extends TimedRunner {
                         customers.add(Customer.makeOne(c_id, c_d_id, finalWId));
                     }
                 }
-                jdbcTemplate.batchUpdate(dml.insertCustomers(finalWId),
-                        SqlParameterSourceUtils.createBatch(customers));
+                jdbcTemplate.batchUpdate(dml.insertCustomers(finalWId), SqlParameterSourceUtils.createBatch(customers));
             });
         }
     }
@@ -157,8 +153,7 @@ public abstract class Loader extends TimedRunner {
                                 Routines.randomStr(Routines.randomNumber(10, 24))));
                     }
                 }
-                jdbcTemplate.batchUpdate(dml.insertHistories(finalWId),
-                        SqlParameterSourceUtils.createBatch(histories));
+                jdbcTemplate.batchUpdate(dml.insertHistories(finalWId), SqlParameterSourceUtils.createBatch(histories));
             });
         }
     }
