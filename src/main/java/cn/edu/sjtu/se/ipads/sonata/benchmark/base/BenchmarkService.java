@@ -24,6 +24,12 @@ public abstract class BenchmarkService extends OutboundService {
 
     protected void init(Duration warmUp, Duration measure, Duration coolDown, int concurrency, int pgPercentage,
                         Mode mode) {
+        if (mode == Mode.TICKET && coolDown.toSeconds() < 5) {
+            throw new IllegalArgumentException(
+                    "coolDown (currently %d) should be larger than or equal to 5, to give time for deadlock resolution (likely to happen in Ticket mode).".formatted(
+                            coolDown.toSeconds()));
+        }
+
         if (pgPercentage < 0 || pgPercentage > 100) {
             throw new IllegalArgumentException("pgPercentage must be between 0 and 100");
         }
@@ -41,15 +47,14 @@ public abstract class BenchmarkService extends OutboundService {
         Collection<Long> failureLatenciesInNs = new ConcurrentLinkedQueue<>();
 
         long startTimeInMs = System.currentTimeMillis();
-        long endTimeInMs = startTimeInMs + warmUp.plus(measure).plus(coolDown).toMillis();
 
         AtomicBoolean stop = new AtomicBoolean(false);
         ConcurrentLinkedQueue<String> stopReasons = new ConcurrentLinkedQueue<>();
 
         double totalRunTimeInSec;
         try (ExecutorService threadPool = Executors.newFixedThreadPool(concurrency)) {
-            for (int i = 0; i < concurrency; i++) {
-                threadPool.submit(makeWorker(successLatenciesInNs, failureLatenciesInNs, stopReasons, stop));
+            for (int workerId = 0; workerId < concurrency; workerId++) {
+                threadPool.submit(makeWorker(workerId, successLatenciesInNs, failureLatenciesInNs, stop, stopReasons));
             }
         } finally {
             totalRunTimeInSec = (System.currentTimeMillis() - startTimeInMs) / 1000.0;
@@ -79,6 +84,7 @@ public abstract class BenchmarkService extends OutboundService {
         return new RunResult(null, totalRunTimeInSec, entries);
     }
 
-    abstract protected Runnable makeWorker(Collection<Long> successLatenciesInNs, Collection<Long> failureLatenciesInNs,
-                                           ConcurrentLinkedQueue<String> stopReasons, AtomicBoolean stop);
+    abstract protected Runnable makeWorker(int workerId, Collection<Long> successLatenciesInNs,
+                                           Collection<Long> failureLatenciesInNs, AtomicBoolean stop,
+                                           ConcurrentLinkedQueue<String> stopReasons);
 }

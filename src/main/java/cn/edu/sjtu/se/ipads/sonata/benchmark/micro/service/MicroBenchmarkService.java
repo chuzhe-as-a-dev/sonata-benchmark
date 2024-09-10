@@ -41,8 +41,8 @@ public class MicroBenchmarkService extends BenchmarkService {
     }
 
     @Override
-    protected Runnable makeWorker(Collection<Long> successLatenciesInNs, Collection<Long> failureLatenciesInNs,
-                                  ConcurrentLinkedQueue<String> stopReasons, AtomicBoolean stop) {
+    protected Runnable makeWorker(int workerId, Collection<Long> successLatenciesInNs, Collection<Long> failureLatenciesInNs,
+                                  AtomicBoolean stop, ConcurrentLinkedQueue<String> stopReasons) {
         return () -> {
             long warmUpInMs = warmUp.toMillis();
             long warmUpAndMeasureInMs = warmUp.plus(measure).toMillis();

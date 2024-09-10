@@ -1,0 +1,200 @@
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
+
+import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.base.BenchmarkService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
+import org.springframework.stereotype.Service;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+
+import java.time.Duration;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static cn.edu.sjtu.se.ipads.sonata.benchmark.Mode.TICKET;
+import static cn.edu.sjtu.se.ipads.sonata.benchmark.Mode.TXN;
+
+@Service
+public class TpccBenchmarkService extends BenchmarkService {
+
+    public record Mix(int newOrder, int payment, int orderStatus, int delivery, int stockLevel) {
+        public boolean valid() {
+            return this.newOrder + this.payment + this.orderStatus + this.delivery + this.stockLevel == 100;
+        }
+    }
+
+    public record WorkRequest(Distribution distribution, Transaction.TxnType type) {
+    }
+
+    private Mix mix;
+    List<Distribution> distributions;
+
+    public void init(Duration warmUp, Duration measure, Duration coolDown, int concurrency, int pgPercentage, Mode mode,
+                     int warehouses, int remoteItemChance, boolean clearHistories, int newOrderPercentage,
+                     int paymentPercentage, int orderStatusPercentage, int deliveryPercentage,
+                     int stockLevelPercentage) {
+
+        if (remoteItemChance < 0 || remoteItemChance > 100) {
+            throw new IllegalArgumentException(
+                    "remoteItemChance (currently %d) should be within [0, 100].".formatted(remoteItemChance));
+        }
+
+        Mix mix = new Mix(newOrderPercentage, paymentPercentage, orderStatusPercentage, deliveryPercentage,
+                stockLevelPercentage);
+        if (!mix.valid()) {
+            throw new IllegalArgumentException("Transaction percentages do not add up to 100");
+        }
+
+        init(warmUp, measure, coolDown, concurrency, pgPercentage, mode);
+        this.mix = mix;
+
+        MultiValueMap<String, String> initParams = new LinkedMultiValueMap<>();
+        initParams.add("warehouses", String.valueOf(warehouses));
+        initParams.add("clearHistories", String.valueOf(clearHistories));
+        aggregateClient.post().uri("/tpcc/init").body(initParams).retrieve().toBodilessEntity();
+
+        distributions = new ArrayList<>();
+        if (concurrency < warehouses) {
+            // Only first <concurrency> warehouses are assigned, since TPC-C requires terminals binding to fixed
+            // warehouses. Note that, other warehouses might still be accessed due to remote items or remote orders.
+            for (int warehouseId = 1; warehouseId <= concurrency; warehouseId++) {
+                Distribution distribution = new Distribution(warehouseId, warehouses, 1, Constants.DIST_PER_WH,
+                        pgPercentage, remoteItemChance);
+                distributions.add(distribution);
+            }
+        } else {
+            if (concurrency % warehouses != 0) {
+                logger.warn("Warehouses (currently {}) are not evenly assigned to workers (currently {})!", warehouses,
+                        concurrency);
+            }
+
+            // Copied from BenchBase:
+            // We distribute terminals evenly across the warehouses. E.g. if there are 10 terminals across 7 warehouses,
+            // they are distributed as 1, 1, 2, 1, 2, 1, 2
+            final double terminalsPerWarehouse = (double) concurrency / warehouses;
+            for (int w = 0; w < warehouses; w++) {
+                // Compute the number of terminals in *this* warehouse
+                int lowerTerminalIndex = (int) (w * terminalsPerWarehouse);
+                int upperTerminalIndex = (int) ((w + 1) * terminalsPerWarehouse);
+                // protect against double rounding errors
+                int warehouseId = w + 1;
+                if (warehouseId == warehouses) {
+                    upperTerminalIndex = concurrency;
+                }
+                int numTerminals = upperTerminalIndex - lowerTerminalIndex;
+
+                if (numTerminals > Constants.DIST_PER_WH) {
+                    throw new IllegalArgumentException(
+                            "Too many workers to assign unique districts for stock level transaction");
+                }
+
+                int districtsPerTerminal = Constants.DIST_PER_WH / numTerminals;
+                for (int i = 0; i < numTerminals; i++) {
+                    // Note that indexes start with 0, so we add 1 to (only) begin index to get an inclusive ID range.
+                    int districtIndexBegin = i * districtsPerTerminal;
+                    int districtIndexEnd = districtIndexBegin + districtsPerTerminal;
+                    if (i == numTerminals - 1) {
+                        districtIndexEnd = Constants.DIST_PER_WH;
+                    }
+
+                    Distribution distribution = new Distribution(warehouseId, warehouses, districtIndexBegin + 1,
+                            districtIndexEnd, pgPercentage, remoteItemChance);
+                    distributions.add(distribution);
+                }
+            }
+        }
+    }
+
+    @Override
+    protected Runnable makeWorker(int workerId, Collection<Long> successLatenciesInNs,
+                                  Collection<Long> failureLatenciesInNs, AtomicBoolean stop,
+                                  ConcurrentLinkedQueue<String> stopReasons) {
+        return () -> {
+            long warmUpInMs = warmUp.toMillis();
+            long warmUpAndMeasureInMs = warmUp.plus(measure).toMillis();
+
+            long startTimeInMs = System.currentTimeMillis();
+            long endTimeInMs = startTimeInMs + warmUp.plus(measure)
+                    .plus(coolDown.minus(5, ChronoUnit.SECONDS))
+                    .toMillis();
+
+            Transaction.TxnType nextTxn = pickOne(mix);
+            long nowInMs = System.currentTimeMillis();
+            while (nowInMs < endTimeInMs && !stop.get()) {
+                long t0 = System.nanoTime();
+                boolean ok;
+
+                try {
+                    String url = "/tpcc/unit-of-work";
+                    if ((nextTxn == Transaction.TxnType.NO || nextTxn == Transaction.TxnType.PAY)) {
+                        // Only NO and PAY is potentially multi-DB, by ECO / ticket's assumption, only they
+                        // require additional CC
+                        if (mode == TXN) {
+                            url = "/tpcc/unit-of-work-txn";
+                        } else if (mode == TICKET) {
+                            url = "/tpcc/unit-of-work-ticket";
+                        }
+                    }
+                    ok = Boolean.TRUE.equals(aggregateClient.post()
+                            .uri(url)
+                            .body(new WorkRequest(distributions.get(workerId), nextTxn))
+                            .retrieve()
+                            .body(Boolean.class));
+                } catch (Exception e) {
+                    logger.error("Worker stopped due to error: {}", e.getMessage());
+                    stop.set(true);
+                    stopReasons.add(e.toString());
+                    break;
+                }
+
+                // Record only if *started* in measuring period.
+                long latency = System.nanoTime() - t0;
+                if (nowInMs - startTimeInMs > warmUpInMs & nowInMs - startTimeInMs < warmUpAndMeasureInMs) {
+                    if (ok) {
+                        successLatenciesInNs.add(latency);
+                    } else {
+                        failureLatenciesInNs.add(latency);
+                    }
+                }
+
+                // Retry until success
+                if (ok) {
+                    nextTxn = pickOne(mix);
+                }
+
+                nowInMs = System.currentTimeMillis();
+            }
+        };
+    }
+
+    private Transaction.TxnType pickOne(Mix mix) {
+        int dice = ThreadLocalRandom.current().nextInt(100);
+        if (dice < mix.newOrder()) {
+            return Transaction.TxnType.NO;
+        }
+        dice -= mix.newOrder();
+
+        if (dice < mix.payment()) {
+            return Transaction.TxnType.PAY;
+        }
+        dice -= mix.payment();
+
+        if (dice < mix.orderStatus()) {
+            return Transaction.TxnType.OS;
+        }
+        dice -= mix.orderStatus();
+
+        if (dice < mix.delivery()) {
+            return Transaction.TxnType.DEL;
+        }
+
+        return Transaction.TxnType.SL;
+    }
+}

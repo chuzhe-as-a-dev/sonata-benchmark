@@ -26,10 +26,11 @@ public class MicroBenchmarkController {
      * The entry point for MySQL-only microbenchmark.
      */
     @PostMapping("/run")
-    public ResponseEntity<RunResult> run(int tableSize, @RequestParam("warmUp") Duration warmUp,
+    public ResponseEntity<RunResult> run(@RequestParam("warmUp") Duration warmUp,
                                          @RequestParam("measure") Duration measure,
                                          @RequestParam("coolDown") Duration coolDown, int concurrency, int pgPercentage,
-                                         int branchesPerTxn, int readsPerBranch, int writesPerBranch, Mode mode) {
+                                         Mode mode, int tableSize, int branchesPerTxn, int readsPerBranch,
+                                         int writesPerBranch) {
         try {
             microBenchmarkService.init(warmUp, measure, coolDown, concurrency, pgPercentage, mode, tableSize,
                     branchesPerTxn, readsPerBranch, writesPerBranch);
@@ -38,7 +39,6 @@ public class MicroBenchmarkController {
         }
 
         var result = microBenchmarkService.run();
-
         if (result.warning() != null) {
             return ResponseEntity.internalServerError().body(result);
         }
