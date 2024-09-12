@@ -77,11 +77,7 @@ public class MicroMysqlEpoxyService {
             String sql =
                     "select value from `micro-epoxy-" + tableId + "` where `key`=?" + mysqlTxnContext.epoxyFilter();
             var epoxyParams = mysqlTxnContext.epoxyParams();
-            try {
-                jdbcClient.sql(sql).param(key).params(epoxyParams).query(Integer.class).single();
-            } catch (Exception e) {
-                throw e;
-            }
+            jdbcClient.sql(sql).param(key).params(epoxyParams).query(Integer.class).single();
         }
 
         // Do write then
