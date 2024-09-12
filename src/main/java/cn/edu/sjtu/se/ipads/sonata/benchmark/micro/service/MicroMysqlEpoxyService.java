@@ -44,7 +44,7 @@ public class MicroMysqlEpoxyService {
                         key (__beginVersion__),
                         key (__endVersion__)
                     )""".formatted(i)).update();
-            int existingSize = jdbcClient.sql("select count(*) from `micro-epoxy-" + i + "`")
+            int existingSize = jdbcClient.sql("select count(distinct `key`) from `micro-epoxy-" + i + "`")
                     .query(Integer.class)
                     .single();
             if (existingSize > tableSize) {
@@ -74,12 +74,14 @@ public class MicroMysqlEpoxyService {
 
         // Do read first
         for (int key : readSet) {
-            jdbcClient.sql(
-                            "select value from `micro-epoxy-" + tableId + "` where `key`=?" + mysqlTxnContext.epoxyFilter())
-                    .param(key)
-                    .params(mysqlTxnContext.epoxyParams())
-                    .query(Integer.class)
-                    .single();
+            String sql =
+                    "select value from `micro-epoxy-" + tableId + "` where `key`=?" + mysqlTxnContext.epoxyFilter();
+            var epoxyParams = mysqlTxnContext.epoxyParams();
+            try {
+                jdbcClient.sql(sql).param(key).params(epoxyParams).query(Integer.class).single();
+            } catch (Exception e) {
+                throw e;
+            }
         }
 
         // Do write then
