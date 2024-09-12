@@ -74,6 +74,11 @@ public class MicroBenchmarkService extends BenchmarkService {
                                 .body(params)
                                 .retrieve()
                                 .body(Boolean.class));
+                        case EPOXY -> ok = Boolean.TRUE.equals(pgRestClient.post()
+                                .uri("/micro/pg/unit-of-work-epoxy")
+                                .body(params)
+                                .retrieve()
+                                .body(Boolean.class));
                         default -> throw new IllegalStateException("Unexpected value: " + mode);
                     }
                 } catch (Exception e) {
