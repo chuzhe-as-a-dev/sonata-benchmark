@@ -166,7 +166,10 @@ public class MysqlTxnContext {
     public void commit(Map<String, List<String>> writtenKeys) {
         for (String table : writtenKeys.keySet()) {
             for (String key : writtenKeys.get(table)) {
-                LOCK_MANAGER.get(table).get(key).set(false);
+                var ok = LOCK_MANAGER.get(table).get(key).compareAndSet(true, false);
+                if (!ok) {
+                    throw new RuntimeException("Key %s:%s is already unlocked when commit".formatted(table, key));
+                }
             }
         }
     }
@@ -179,7 +182,10 @@ public class MysqlTxnContext {
                     .param(txc.txID())
                     .update();
             for (String key : writtenKeys.get(table)) {
-                LOCK_MANAGER.get(table).get(key).set(false);
+                var ok = LOCK_MANAGER.get(table).get(key).compareAndSet(true, false);
+                if (!ok) {
+                    throw new RuntimeException("Key %s:%s is already unlocked when commit".formatted(table, key));
+                }
             }
         }
     }
