@@ -9,10 +9,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
@@ -26,8 +23,8 @@ public class MicroRootService extends RootService {
         MultiValueMap<String, Integer> params = new LinkedMultiValueMap<>();
         params.add("tableSize", tableSize);
         params.add("tables", tables);
-        mysqlRestClient.post().uri("/micro/init/mysql").body(params).retrieve().toBodilessEntity();
-        pgRestClient.post().uri("/micro/init/pg").body(params).retrieve().toBodilessEntity();
+        mysqlRestClient.post().uri("/micro/mysql/init").body(params).retrieve().toBodilessEntity();
+        pgRestClient.post().uri("/micro/pg/init").body(params).retrieve().toBodilessEntity();
 
         logger.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
     }
@@ -51,7 +48,7 @@ public class MicroRootService extends RootService {
             var writeSet = makeWorkingSet(writesPerBranch, tableSize, usedKeys);
 
             boolean callPg = random.nextInt(100) < pgPercentage;
-            String url = callPg ? "/micro/branch/pg" : "/micro/branch/mysql";
+            String url = callPg ? "/micro/pg/branch" : "/micro/mysql/branch";
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
             try {
@@ -70,10 +67,10 @@ public class MicroRootService extends RootService {
         return true;
     }
 
-    private List<Integer> makeWorkingSet(int writesPerBranch, int tableSize, Set<Integer> usedKeys) {
+    public static List<Integer> makeWorkingSet(int opsPerBranch, int tableSize, Set<Integer> usedKeys) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         List<Integer> workingSet = new ArrayList<>();
-        while (workingSet.size() < writesPerBranch) {
+        while (workingSet.size() < opsPerBranch) {
             int candidate = random.nextInt(tableSize);
             if (!usedKeys.contains(candidate)) {
                 usedKeys.add(candidate);

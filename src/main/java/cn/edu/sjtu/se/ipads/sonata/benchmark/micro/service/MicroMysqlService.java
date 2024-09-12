@@ -10,15 +10,14 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 @Service
 public class MicroMysqlService {
     private final JdbcClient jdbcClient;
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
-    record MicroRow(long __beginVersion__, long __endVersion__, int key, int value) {
+    record MicroRow(int key, int value) {
     }
 
     public MicroMysqlService(@Qualifier("mysqlSeataDataSource") DataSource mysqlDataSource) {
@@ -27,6 +26,7 @@ public class MicroMysqlService {
     }
 
     public void init(int tables, int tableSize) {
+        // Normal tables
         for (int i = 0; i < tables; i++) {
             // language=MySQL
             jdbcClient.sql("""
@@ -35,7 +35,6 @@ public class MicroMysqlService {
                         `key`   int not null primary key,
                         `value` int not null
                     )""".formatted(i)).update();
-
             int existingSize = jdbcClient.sql("select count(*) from `micro-" + i + "`").query(Integer.class).single();
             if (existingSize > tableSize) {
                 jdbcClient.sql("delete from `micro-" + i + "` where `key` >= :table_size")
@@ -43,8 +42,8 @@ public class MicroMysqlService {
                         .update();
             } else {
                 List<MicroRow> rows = new ArrayList<>();
-                for (int rowId = existingSize; rowId < tables; rowId++) {
-                    rows.add(new MicroRow(0, Long.MAX_VALUE, rowId, 0));
+                for (int rowId = existingSize; rowId < tableSize; rowId++) {
+                    rows.add(new MicroRow(rowId, 0));
                 }
 
                 // language=MySQL

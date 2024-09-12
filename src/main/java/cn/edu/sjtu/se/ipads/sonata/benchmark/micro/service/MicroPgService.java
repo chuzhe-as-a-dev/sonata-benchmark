@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -12,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.sql.DataSource;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.util.List;
+import java.util.*;
 
 @Service
 public class MicroPgService {
@@ -28,15 +29,13 @@ public class MicroPgService {
         jdbcClient.sql("create schema if not exists micro").update();
 
         for (int i = 0; i < tables; i++) {
-            boolean exists = jdbcClient.sql("select exists (select 1 from pg_tables where tablename = 'micro-" + i + "' )")
-                    .query(Boolean.class)
-                    .single();
-            if (!exists) {
-                jdbcClient.sql("""
-                        create table micro."micro-""" + i + """
-                        " (key   integer not null primary key,
-                           value integer not null )""").update();
-            }
+            // language=PostgreSQL
+            jdbcClient.sql("""
+                    create table if not exists micro."micro-%d"
+                    (
+                        key   integer not null primary key,
+                        value integer not null
+                    )""".formatted(i)).update();
 
             int existingSize = jdbcClient.sql("select count(*) from micro.\"micro-" + i + "\"")
                     .query(Integer.class)

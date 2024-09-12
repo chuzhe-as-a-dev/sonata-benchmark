@@ -80,6 +80,16 @@ public class Config {
 
     @Bean
     @Primary
+    public PlatformTransactionManager mysqlTxManager() {
+        return new JdbcTransactionManager(mysqlDataSource());
+    }
+
+    @Bean
+    public PlatformTransactionManager pgTxManager() {
+        return new JdbcTransactionManager(pgDataSource());
+    }
+
+    @Bean
     public PlatformTransactionManager mysqlSeataTxManager() {
         return new JdbcTransactionManager(mysqlSeataDataSource());
     }
