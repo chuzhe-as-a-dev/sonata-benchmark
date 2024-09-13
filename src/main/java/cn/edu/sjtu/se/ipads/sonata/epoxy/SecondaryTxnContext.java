@@ -4,6 +4,7 @@ import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.WriteLockUnavailableException
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.util.*;
@@ -133,19 +134,34 @@ public class SecondaryTxnContext {
         apiaryInput[1] = txc.txID();
         apiaryInput[2] = Long.MAX_VALUE;
         System.arraycopy(input, 0, apiaryInput, 3, input.length);
-        jdbcClient.sql(insert).params(Arrays.stream(apiaryInput).toList()).update();
+
+        while (true) {
+            try {
+                jdbcClient.sql(insert).params(Arrays.stream(apiaryInput).toList()).update();
+                break;
+            } catch (CannotAcquireLockException ignored) {
+            }
+        }
 
         // make writes visible
         // UPDATE table SET __endVersion__ = ? WHERE __apiaryID__ = ? and __beginVersion__ < ? and __endVersion__ == infinity
         String update = "update " + tableName + " set " + SecondaryTxnContext.endVersion + " = ? where " +
                 SecondaryTxnContext.apiaryID + " = ? and " + SecondaryTxnContext.beginVersion + " < ? and " +
                 SecondaryTxnContext.endVersion + " = ?";
-        int result = jdbcClient.sql(update)
-                .param(txc.txID())
-                .param(id)
-                .param(txc.txID())
-                .param(Long.MAX_VALUE)
-                .update();
+        int result;
+        while (true) {
+            try {
+                result = jdbcClient.sql(update)
+                        .param(txc.txID())
+                        .param(id)
+                        .param(txc.txID())
+                        .param(Long.MAX_VALUE)
+                        .update();
+                break;
+            } catch (CannotAcquireLockException ignored) {
+            }
+        }
+
         if (result > 1) {
             throw new RuntimeException(
                     "Visibility update to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
