@@ -81,14 +81,7 @@ public class MicroMysqlEpoxyService {
             String sql =
                     "select value from `micro-epoxy-" + tableId + "` where `key`=?" + secondaryTxnContext.epoxyFilter();
             var epoxyParams = secondaryTxnContext.epoxyParams();
-            try {
-                jdbcClient.sql(sql).param(key).params(epoxyParams).query(Integer.class).single();
-            } catch (IncorrectResultSizeDataAccessException e) {
-                System.out.println("sql = " + sql);
-                System.out.println("key = " + key);
-                System.out.println("epoxyParams = " + epoxyParams);
-                throw e;
-            }
+            jdbcClient.sql(sql).param(key).params(epoxyParams).query(Integer.class).single();
         }
 
         // Do write then

@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class MicroMysqlService {
@@ -58,16 +59,17 @@ public class MicroMysqlService {
     public void doBranch(int tableId, List<Integer> readSet, List<Integer> writeSet) {
         // Do read first
         for (int key : readSet) {
-            jdbcClient.sql("select value from `micro-" + tableId + "` where `key`=:key")
-                    .param("key", key)
+            jdbcClient.sql("select value from `micro-" + tableId + "` where `key`=?")
+                    .param(key)
                     .query(Integer.class)
                     .single();
         }
 
         // Do write then
         for (int key : writeSet) {
-            jdbcClient.sql("update `micro-" + tableId + "` set value=value+1 where `key`=:key")
-                    .param("key", key)
+            jdbcClient.sql("update `micro-" + tableId + "` set value=? where `key`=?")
+                    .param(ThreadLocalRandom.current().nextInt())
+                    .param(key)
                     .update();
         }
     }
