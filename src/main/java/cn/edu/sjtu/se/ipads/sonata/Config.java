@@ -86,11 +86,15 @@ public class Config {
 
     @Bean
     public PlatformTransactionManager mysqlSeataTxManager() {
-        return new JdbcTransactionManager(mysqlSeataDataSource());
+        var manager = new JdbcTransactionManager(mysqlSeataDataSource());
+        manager.setDefaultTimeout(5);
+        return manager;
     }
 
     @Bean
     public PlatformTransactionManager pgSeataTxManager() {
-        return new JdbcTransactionManager(pgSeataDataSource());
+        var manager = new JdbcTransactionManager(pgSeataDataSource());
+        manager.setDefaultTimeout(5);
+        return manager;
     }
 }

@@ -43,7 +43,7 @@ public class TpccMysqlService extends TpccBranchService {
      * in coming Spring 6.2.x.
      */
 
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doNewOrder(Distribution dist, Long ts) {
         super.doNewOrder(dist, ts);
     }
@@ -54,29 +54,29 @@ public class TpccMysqlService extends TpccBranchService {
     }
 
     // By spec, can be further broken down into 10 smaller transactions.
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doPayment(Distribution dist, Long ts) {
         super.doPayment(dist, ts);
     }
 
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public CustomerFinder.Customer doPaymentRemote(Payment.RemoteWork remoteWork, Long ts) {
         return super.doPaymentRemote(remoteWork, ts);
     }
 
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doOrderStatus(Distribution dist) {
         super.doOrderStatus(dist);
     }
 
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doDelivery(Distribution dist) {
         super.doDelivery(dist);
     }
 
     // By spec, can be further broken down into 10 smaller transactions.
     // By spec, can run as read committed, but it's unclear how this would affect other (global) transactions' isolation
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doStockLevel(Distribution dist) {
         super.doStockLevel(dist);
     }

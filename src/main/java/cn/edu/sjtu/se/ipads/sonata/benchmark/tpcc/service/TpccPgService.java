@@ -40,37 +40,37 @@ public class TpccPgService extends TpccBranchService {
      * in coming Spring 6.2.x.
      */
 
-    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doNewOrder(Distribution dist, Long ts) {
         super.doNewOrder(dist, ts);
     }
 
-    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork remoteWork, Long ts) {
         return super.doNewOrderRemote(remoteWork, ts);
     }
 
-    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doPayment(Distribution dist, Long ts) {
         super.doPayment(dist, ts);
     }
 
-    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public CustomerFinder.Customer doPaymentRemote(Payment.RemoteWork remoteWork, Long ts) {
         return super.doPaymentRemote(remoteWork, ts);
     }
 
-    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doOrderStatus(Distribution dist) {
         super.doOrderStatus(dist);
     }
 
-    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doDelivery(Distribution dist) {
         super.doDelivery(dist);
     }
 
-    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE, timeout = 5)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doStockLevel(Distribution dist) {
         super.doStockLevel(dist);
     }
