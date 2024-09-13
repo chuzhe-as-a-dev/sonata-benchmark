@@ -31,7 +31,7 @@ public class MicroRootService extends RootService {
         log.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
     }
 
-    @GlobalTransactional(timeoutMills = 1000)
+    @GlobalTransactional(timeoutMills = 10000)
     public void doWorkTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
         boolean ok = doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
         if (!ok) {
