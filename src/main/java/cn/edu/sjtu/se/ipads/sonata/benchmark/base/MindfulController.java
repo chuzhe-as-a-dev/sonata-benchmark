@@ -2,7 +2,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.base;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
-import cn.edu.sjtu.se.ipads.sonata.exception.TicketSerializationException;
+import cn.edu.sjtu.se.ipads.sonata.ticket.TicketSerializationException;
 import com.mysql.cj.jdbc.exceptions.MySQLTimeoutException;
 import org.postgresql.util.PSQLException;
 import org.springframework.dao.DataAccessResourceFailureException;

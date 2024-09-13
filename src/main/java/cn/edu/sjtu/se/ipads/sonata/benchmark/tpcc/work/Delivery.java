@@ -3,11 +3,13 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import lombok.extern.slf4j.Slf4j;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.*;
 
+@Slf4j
 public class Delivery extends Transaction {
     // language=GenericSQL
     public String getOrderId = """
@@ -98,7 +100,7 @@ public class Delivery extends Transaction {
                 .query(Integer.class)
                 .optional();
         if (id.isEmpty()) {
-            logger.warn(String.format("District has no new orders [w_id=%d, d_id=%d]", w_id, d_id));
+            log.warn(String.format("District has no new orders [w_id=%d, d_id=%d]", w_id, d_id));
         }
 
         return id.orElse(null);

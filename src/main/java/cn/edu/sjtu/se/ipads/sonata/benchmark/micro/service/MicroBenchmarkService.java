@@ -21,14 +21,15 @@ public class MicroBenchmarkService extends BenchmarkService {
     private int readsPerBranch;
     private int writesPerBranch;
 
-    public void init(Duration warmUp, Duration measure, Duration coolDown, int concurrency, int pgPercentage,
-                       Mode mode, int tableSize, int branchesPerTxn, int readsPerBranch, int writesPerBranch) {
+    public void init(Duration warmUp, Duration measure, Duration coolDown, int concurrency, int pgPercentage, Mode mode,
+            int tableSize, int branchesPerTxn, int readsPerBranch, int writesPerBranch) {
+        init(warmUp, measure, coolDown, concurrency, pgPercentage, mode);
+
         if ((readsPerBranch + writesPerBranch) * branchesPerTxn > tableSize) {
             throw new IllegalArgumentException(
                     "(reads + writes) * branches > table size, intra-txn conflicts will occur");
         }
 
-        init(warmUp, measure, coolDown, concurrency, pgPercentage, mode);
         this.tableSize = tableSize;
         this.branchesPerTxn = branchesPerTxn;
         this.readsPerBranch = readsPerBranch;
@@ -41,8 +42,8 @@ public class MicroBenchmarkService extends BenchmarkService {
     }
 
     @Override
-    protected Runnable makeWorker(int workerId, Collection<Long> successLatenciesInNs, Collection<Long> failureLatenciesInNs,
-                                  AtomicBoolean stop, ConcurrentLinkedQueue<String> stopReasons) {
+    protected Runnable makeWorker(int workerId, Collection<Long> successLatenciesInNs,
+            Collection<Long> failureLatenciesInNs, AtomicBoolean stop, ConcurrentLinkedQueue<String> stopReasons) {
         return () -> {
             long warmUpInMs = warmUp.toMillis();
             long warmUpAndMeasureInMs = warmUp.plus(measure).toMillis();
@@ -101,5 +102,12 @@ public class MicroBenchmarkService extends BenchmarkService {
                 nowInMs = System.currentTimeMillis();
             }
         };
+    }
+
+    @Override
+    protected void postRun() {
+        super.postRun();
+        mysqlRestClient.post().uri("/micro/mysql/epoxy/audit").retrieve().toBodilessEntity();
+        mysqlRestClient.post().uri("/micro/pg/epoxy/audit").retrieve().toBodilessEntity();
     }
 }

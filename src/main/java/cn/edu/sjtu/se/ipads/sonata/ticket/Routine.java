@@ -1,15 +1,14 @@
-package cn.edu.sjtu.se.ipads.sonata.util;
+package cn.edu.sjtu.se.ipads.sonata.ticket;
 
-import cn.edu.sjtu.se.ipads.sonata.exception.TicketSerializationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import javax.sql.DataSource;
 import java.util.Optional;
 
-public class TicketUtil {
+public class Routine {
     private final JdbcClient jdbcClient;
 
-    public TicketUtil(DataSource dataSource) {
+    public Routine(DataSource dataSource) {
         jdbcClient = JdbcClient.create(dataSource);
     }
 
@@ -18,6 +17,7 @@ public class TicketUtil {
         jdbcClient.sql("update ticket set ticket=0").update();
     }
 
+    @SuppressWarnings("JpaQueryApiInspection")
     public void takeTicket(int partitionId, long assigned) {
         Optional<Long> current = jdbcClient.sql("select ticket from ticket where partition_id = :p for update")
                 .param("p", partitionId)

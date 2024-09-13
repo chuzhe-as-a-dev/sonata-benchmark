@@ -40,6 +40,10 @@ public abstract class BenchmarkService extends OutboundService {
         this.concurrency = concurrency;
         this.pgPercentage = pgPercentage;
         this.mode = mode;
+
+        if (mode == Mode.EPOXY) {
+            pgRestClient.post().uri("/epoxy/pg/enableGc").retrieve().toBodilessEntity();
+        }
     }
 
     public RunResult run() {
@@ -59,6 +63,8 @@ public abstract class BenchmarkService extends OutboundService {
         } finally {
             totalRunTimeInSec = (System.currentTimeMillis() - startTimeInMs) / 1000.0;
         }
+
+        postRun();
 
         List<Long> aggregateInNs = Stream.concat(successLatenciesInNs.stream(), failureLatenciesInNs.stream())
                 .sorted()
@@ -87,4 +93,10 @@ public abstract class BenchmarkService extends OutboundService {
     abstract protected Runnable makeWorker(int workerId, Collection<Long> successLatenciesInNs,
                                            Collection<Long> failureLatenciesInNs, AtomicBoolean stop,
                                            ConcurrentLinkedQueue<String> stopReasons);
+
+    protected void postRun() {
+        if (mode == Mode.EPOXY) {
+            pgRestClient.post().uri("/epoxy/pg/disableGc").retrieve().toBodilessEntity();
+        }
+    }
 }

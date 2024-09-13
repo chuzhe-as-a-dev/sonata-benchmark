@@ -7,6 +7,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
+@Slf4j
 public class NewOrder extends Transaction {
     public record StockUpdate(int s_quantity, int ol_quantity, int s_remote_cnt_increment, int ol_i_id,
                               int ol_supply_w_id) {
@@ -277,7 +279,7 @@ public class NewOrder extends Transaction {
                 .paramSource(new cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.NewOrder(o_id, d_id, w_id))
                 .update();
         if (result == 0) {
-            logger.warn("new order not inserted");
+            log.warn("new order not inserted");
         }
     }
 
@@ -287,7 +289,7 @@ public class NewOrder extends Transaction {
                         new Timestamp(System.currentTimeMillis())))
                 .update();
         if (result == 0) {
-            logger.warn("open order not inserted");
+            log.warn("open order not inserted");
         }
     }
 

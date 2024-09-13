@@ -1,0 +1,8 @@
+package cn.edu.sjtu.se.ipads.sonata.epoxy;
+
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public record TxnContext(long txID, long xmin, long xmax, List<Long> activeTransactions,
+                         AtomicInteger querySeqNum /* TODO: seq num seems unnecessary */) {
+}

@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.exception;
+ package cn.edu.sjtu.se.ipads.sonata.ticket;
 
 import org.springframework.transaction.TransactionException;
 

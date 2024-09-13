@@ -3,6 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.epoxy;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import io.seata.spring.annotation.GlobalTransactional;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.web.ServerProperties;
@@ -29,9 +30,8 @@ import java.util.stream.Stream;
 
 @RestController
 @RequestMapping("/epoxy-hotel")
+@Slf4j
 public class HotelController {
-    private final Logger logger = LoggerFactory.getLogger(HotelController.class);
-
     private final RestClient aggregateClient;
     private final RestClient mysqlClient;
     private final RestClient pgClient;
@@ -41,12 +41,9 @@ public class HotelController {
     public enum Mode {NO_TXN, TXN}
 
 
-    public HotelController(HotelMysqlService hotelMysqlService,
-                           HotelPgService hotelPgService,
-                           RestClient.Builder builder,
-                           SeataRestTemplateInterceptor seataRestTemplateInterceptor,
-                           BenchmarkProperties benchmarkProperties,
-                           ServerProperties serverProperties) {
+    public HotelController(HotelMysqlService hotelMysqlService, HotelPgService hotelPgService,
+            RestClient.Builder builder, SeataRestTemplateInterceptor seataRestTemplateInterceptor,
+            BenchmarkProperties benchmarkProperties, ServerProperties serverProperties) {
         // Used when being requested as db service provider
         this.hotelMysqlService = hotelMysqlService;
         this.hotelPgService = hotelPgService;
@@ -55,12 +52,12 @@ public class HotelController {
         RestClient.Builder builderClone = builder.clone().requestInterceptor(seataRestTemplateInterceptor);
 
         // Used when being requested as business logic provider
-        this.aggregateClient = builderClone.baseUrl("http://" + benchmarkProperties.getAggregateServiceHost() + ":" + serverProperties.getPort())
-                .build();
-        this.mysqlClient = builderClone.baseUrl("http://" + benchmarkProperties.getMysqlServiceHost() + ":" + serverProperties.getPort())
-                .build();
-        this.pgClient = builderClone.baseUrl("http://" + benchmarkProperties.getPgServiceHost() + ":" + serverProperties.getPort())
-                .build();
+        this.aggregateClient = builderClone.baseUrl(
+                "http://" + benchmarkProperties.getAggregateServiceHost() + ":" + serverProperties.getPort()).build();
+        this.mysqlClient = builderClone.baseUrl(
+                "http://" + benchmarkProperties.getMysqlServiceHost() + ":" + serverProperties.getPort()).build();
+        this.pgClient = builderClone.baseUrl(
+                "http://" + benchmarkProperties.getPgServiceHost() + ":" + serverProperties.getPort()).build();
     }
 
     @PostMapping("/init")
@@ -68,19 +65,19 @@ public class HotelController {
         long loadStart = System.currentTimeMillis();
         hotelMysqlService.init(numHotels);
         hotelPgService.init(numHotels);
-        logger.info("Done loading hotel database in {}ms", System.currentTimeMillis() - loadStart);
+        log.info("Done loading hotel database in {}ms", System.currentTimeMillis() - loadStart);
     }
 
     @PostMapping("/run")
     public String run(@RequestParam(value = "num_hotels", defaultValue = "100") int numHotels,
-                      @RequestParam(value = "num_customers", defaultValue = "100") int numCustomers,
-                      @RequestParam(value = "warmup", defaultValue = "5") long warmupInSec,
-                      @RequestParam(value = "measure", defaultValue = "5") long durationInSec,
-                      @RequestParam(value = "qps", defaultValue = "100") int qps,
-                      @RequestParam(value = "thread_pool", defaultValue = "16") int threadPoolSize,
-                      @RequestParam(value = "search", defaultValue = "80") int percentageSearch,
-                      @RequestParam(value = "reserve", defaultValue = "20") int percentageReserve,
-                      @RequestParam(value = "mode", defaultValue = "NO_TXN") Mode mode) throws SQLException {
+            @RequestParam(value = "num_customers", defaultValue = "100") int numCustomers,
+            @RequestParam(value = "warmup", defaultValue = "5") long warmupInSec,
+            @RequestParam(value = "measure", defaultValue = "5") long durationInSec,
+            @RequestParam(value = "qps", defaultValue = "100") int qps,
+            @RequestParam(value = "thread_pool", defaultValue = "16") int threadPoolSize,
+            @RequestParam(value = "search", defaultValue = "80") int percentageSearch,
+            @RequestParam(value = "reserve", defaultValue = "20") int percentageReserve,
+            @RequestParam(value = "mode", defaultValue = "NO_TXN") Mode mode) throws SQLException {
         assert (percentageSearch + percentageReserve == 100);
 
         init(numHotels);
@@ -176,9 +173,7 @@ public class HotelController {
             long elapsedTimeInMs = (System.currentTimeMillis() - startTimeInMs) - warmupInSec * 1000;
 
             summary += String.format("[Epoxy Hotel] Duration: %ds, Submit QPS: %d, Mode: %s ========\n",
-                    elapsedTimeInMs / 1000,
-                    qps,
-                    mode);
+                    elapsedTimeInMs / 1000, qps, mode);
             List<Long> searchLatenciesInUs = searchLatenciesInNs.stream()
                     .map(i -> i / 1000)
                     .sorted()
@@ -195,8 +190,7 @@ public class HotelController {
             summary += statistics(aggregate, elapsedTimeInMs, "Overall");
         } finally {
             summary += String.format("[Epoxy Hotel] All queries finished in %ds (including %ds warmup)\n",
-                    (System.currentTimeMillis() - startTimeInMs) / 1000,
-                    warmupInSec);
+                    (System.currentTimeMillis() - startTimeInMs) / 1000, warmupInSec);
         }
 
         return summary;
@@ -241,19 +235,16 @@ public class HotelController {
     @PostMapping("reserve")
     public boolean makeReservation(int reservationId, int hotelId, int customerId) {
         try {
-            boolean available = Boolean.TRUE.equals(mysqlClient.post()
-                    .uri("/epoxy-hotel/reserve-mysql")
-                    .body(hotelId)
-                    .retrieve()
-                    .body(Boolean.class));
+            boolean available = Boolean.TRUE.equals(
+                    mysqlClient.post().uri("/epoxy-hotel/reserve-mysql").body(hotelId).retrieve().body(Boolean.class));
             if (!available) {
                 return false;
             }
         } catch (PessimisticLockingFailureException e) {
-            logger.info("MySQL locking failed (likely due to deadlock)");
+            log.info("MySQL locking failed (likely due to deadlock)");
             return false;
         } catch (RestClientResponseException e) {
-            logger.info("Reservation failed at MySQL (likely due to deadlock)");
+            log.info("Reservation failed at MySQL (likely due to deadlock)");
             return false;
         }
 
@@ -293,14 +284,8 @@ public class HotelController {
             long p50 = latenciesInUs.get(numOp / 2);
             long p99 = latenciesInUs.get((numOp * 99) / 100);
             long max = latenciesInUs.getLast();
-            return String.format("[%s] Total Ops: %d, QPS: %.01f, Average: %dμs, p50: %dμs, p99: %dμs, max: %dμs\n",
-                    op,
-                    numOp,
-                    throughput,
-                    average,
-                    p50,
-                    p99,
-                    max);
+            return String.format("[%s] Total Ops: %d, QPS: %.01f, Average: %dμs, p50: %dμs, p99: %dμs, max: %dμs\n", op,
+                    numOp, throughput, average, p50, p99, max);
         } else {
             return String.format("[%s] No op done\n", op);
         }

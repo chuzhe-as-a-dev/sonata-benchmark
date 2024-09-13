@@ -4,6 +4,8 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.base.MindfulController;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroPgEpoxyService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroPgService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,7 +35,20 @@ public class MicroPgController extends MindfulController {
     }
 
     @PostMapping("/unit-of-work-epoxy")
-    public boolean epoxyWorkUnit(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
+    public boolean epoxyWorkUnit(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
+            int tableSize) {
         return invoke(() -> pgEpoxyService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize));
+    }
+
+    @PostMapping("/epoxy/branch")
+    public BranchResult epoxyBranch(@RequestBody WithTxnContext<MicroRootService.BranchRequest> requestWithTxnContext) {
+        var req = requestWithTxnContext.wrapped();
+        var ctx = requestWithTxnContext.context();
+        return pgEpoxyService.doEpoxyBranch(req.tableId(), req.readSet(), req.writeSet(), ctx);
+    }
+
+    @PostMapping("/epoxy/audit")
+    public void epoxyAudit() {
+        pgEpoxyService.consistencyAudit();
     }
 }

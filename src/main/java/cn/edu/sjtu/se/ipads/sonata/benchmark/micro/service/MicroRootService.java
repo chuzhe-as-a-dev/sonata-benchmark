@@ -3,6 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.RootService;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
 import io.seata.spring.annotation.GlobalTransactional;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -13,6 +14,7 @@ import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
+@Slf4j
 public class MicroRootService extends RootService {
     public record BranchRequest(int tableId, List<Integer> readSet, List<Integer> writeSet) {
     }
@@ -26,7 +28,7 @@ public class MicroRootService extends RootService {
         mysqlRestClient.post().uri("/micro/mysql/init").body(params).retrieve().toBodilessEntity();
         pgRestClient.post().uri("/micro/pg/init").body(params).retrieve().toBodilessEntity();
 
-        logger.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
+        log.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
     }
 
     @GlobalTransactional(timeoutMills = 1000)
@@ -58,7 +60,7 @@ public class MicroRootService extends RootService {
                     return false;
                 }
             } catch (RestClientResponseException e) {
-                logger.error("{}-th branch request ({}) failed in an unknown manner", i,
+                log.error("{}-th branch request ({}) failed in an unknown manner", i,
                         callPg ? "PostgreSQL" : "MySQL");
                 throw e;
             }

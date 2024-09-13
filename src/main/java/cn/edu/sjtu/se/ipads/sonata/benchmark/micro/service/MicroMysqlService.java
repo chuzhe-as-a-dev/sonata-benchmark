@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.Row;
 import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -17,15 +18,14 @@ public class MicroMysqlService {
     private final JdbcClient jdbcClient;
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
-    record MicroRow(int key, int value) {
-    }
-
     public MicroMysqlService(@Qualifier("mysqlSeataDataSource") DataSource mysqlDataSource) {
         this.jdbcClient = JdbcClient.create(mysqlDataSource);
         this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(mysqlDataSource);
     }
 
     public void init(int tables, int tableSize) {
+        SanityCheckers.mysqlInitCheck(jdbcClient);
+
         // Normal tables
         for (int i = 0; i < tables; i++) {
             // language=MySQL
@@ -41,9 +41,9 @@ public class MicroMysqlService {
                         .param("table_size", tableSize)
                         .update();
             } else {
-                List<MicroRow> rows = new ArrayList<>();
+                List<Row> rows = new ArrayList<>();
                 for (int rowId = existingSize; rowId < tableSize; rowId++) {
-                    rows.add(new MicroRow(rowId, 0));
+                    rows.add(new Row(rowId, 0));
                 }
 
                 // language=MySQL
@@ -52,8 +52,6 @@ public class MicroMysqlService {
                         SqlParameterSourceUtils.createBatch(rows));
             }
         }
-
-        SanityCheckers.mysqlInitCheck(jdbcClient);
     }
 
     @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)

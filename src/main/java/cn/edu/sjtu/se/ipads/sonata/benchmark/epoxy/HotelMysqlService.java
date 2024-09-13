@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.epoxy;
 
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -14,9 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Service
+@Slf4j
 public class HotelMysqlService {
-    private final Logger logger = LoggerFactory.getLogger(HotelMysqlService.class);
-
     private final JdbcClient mysqlClient;
 
     public HotelMysqlService(@Qualifier("mysqlSeataDataSource") DataSource mysqlDataSource) {
@@ -63,7 +63,7 @@ public class HotelMysqlService {
                 .query(Integer.class)
                 .single();
         if (rooms <= 0) {
-            logger.warn("Hotel {} is out of rooms!!", hotelId);
+            log.warn("Hotel {} is out of rooms!!", hotelId);
             return false;
         }
 

@@ -1,0 +1,47 @@
+package cn.edu.sjtu.se.ipads.sonata.epoxy.controller;
+
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.service.EpoxyPrimaryService;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
+
+
+@RestController
+@RequestMapping("/epoxy/pg")
+public class EpoxyPgController {
+    private final EpoxyPrimaryService primaryService;
+
+    public EpoxyPgController(EpoxyPrimaryService primaryService) {
+        this.primaryService = primaryService;
+    }
+
+    @PostMapping("/validate")
+    public boolean epoxyValidate(@RequestBody WithTxnContext<Map<String, List<String>>> keysWithTxnContext) {
+        return primaryService.doEpoxyValidate(keysWithTxnContext.wrapped(), keysWithTxnContext.context());
+    }
+
+    @PostMapping("/commit")
+    public void epoxyCommit(@RequestBody WithTxnContext<Map<String, List<String>>> keysWithTxnContext) {
+        primaryService.doEpoxyCommit(keysWithTxnContext.wrapped(), keysWithTxnContext.context());
+    }
+
+    @PostMapping("/rollback")
+    public void epoxyRollback(@RequestBody WithTxnContext<Map<String, List<String>>> keysWithTxnContext) {
+        primaryService.doEpoxyRollback(keysWithTxnContext.wrapped(), keysWithTxnContext.context());
+    }
+
+    @PostMapping("/enableGc")
+    public void epoxyEnableGc() {
+        primaryService.enableGc();
+    }
+
+    @PostMapping("/disableGc")
+    public void epoxyDisableGc() throws InterruptedException {
+        primaryService.disableGc();
+    }
+}

@@ -1,28 +1,25 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.Row;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.jdbc.core.BatchPreparedStatementSetter;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
 import java.util.*;
 
 @Service
 public class MicroPgService {
     private final JdbcClient jdbcClient;
-    private final JdbcTemplate jdbcTemplate;
+    private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
     public MicroPgService(@Qualifier("pgSeataDataSource") DataSource pgDataSource) {
         this.jdbcClient = JdbcClient.create(pgDataSource);
-        this.jdbcTemplate = new JdbcTemplate(pgDataSource);
+        this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(pgDataSource);
     }
 
     public void init(int tables, int tableSize) {
@@ -45,19 +42,14 @@ public class MicroPgService {
                         .param("table_size", tableSize)
                         .update();
             } else {
-                jdbcTemplate.batchUpdate("insert into micro.\"micro-" + i + "\" (key, value) values (?, ?)",
-                        new BatchPreparedStatementSetter() {
-                            @Override
-                            public void setValues(@NonNull PreparedStatement ps, int i) throws SQLException {
-                                ps.setInt(1, existingSize + i);
-                                ps.setInt(2, 0);
-                            }
+                List<Row> rows = new ArrayList<>();
+                for (int rowId = existingSize; rowId < tableSize; rowId++) {
+                    rows.add(new Row(rowId, 0));
+                }
 
-                            @Override
-                            public int getBatchSize() {
-                                return tableSize - existingSize;
-                            }
-                        });
+                namedParameterJdbcTemplate.batchUpdate(
+                        "insert into micro.\"micro-" + i + "\" (key, value) values (:key, :value)",
+                        SqlParameterSourceUtils.createBatch(rows));
             }
         }
     }

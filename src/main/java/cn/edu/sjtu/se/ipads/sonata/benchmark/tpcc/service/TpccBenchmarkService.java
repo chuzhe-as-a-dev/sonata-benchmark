@@ -5,6 +5,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.base.BenchmarkService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -22,6 +23,7 @@ import static cn.edu.sjtu.se.ipads.sonata.benchmark.Mode.TICKET;
 import static cn.edu.sjtu.se.ipads.sonata.benchmark.Mode.TXN;
 
 @Service
+@Slf4j
 public class TpccBenchmarkService extends BenchmarkService {
 
     public record Mix(int newOrder, int payment, int orderStatus, int delivery, int stockLevel) {
@@ -71,7 +73,7 @@ public class TpccBenchmarkService extends BenchmarkService {
             }
         } else {
             if (concurrency % warehouses != 0) {
-                logger.warn("Warehouses (currently {}) are not evenly assigned to workers (currently {})!", warehouses,
+                log.warn("Warehouses (currently {}) are not evenly assigned to workers (currently {})!", warehouses,
                         concurrency);
             }
 
@@ -148,7 +150,7 @@ public class TpccBenchmarkService extends BenchmarkService {
                             .retrieve()
                             .body(Boolean.class));
                 } catch (Exception e) {
-                    logger.error("Worker stopped due to error: {}", e.getMessage());
+                    log.error("Worker stopped due to error: {}", e.getMessage());
                     stop.set(true);
                     stopReasons.add(e.toString());
                     break;

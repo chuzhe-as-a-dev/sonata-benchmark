@@ -5,7 +5,9 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
+import cn.edu.sjtu.se.ipads.sonata.util.TimedRunner;
 import io.seata.spring.annotation.GlobalTransactional;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -14,14 +16,13 @@ import org.springframework.web.client.RestClientResponseException;
 
 import java.util.concurrent.atomic.AtomicLong;
 
-import static cn.edu.sjtu.se.ipads.sonata.util.TimedRunner.runWithTiming;
-
 @Service
+@Slf4j
 public class TpccRootService extends RootService {
     private final AtomicLong counter = new AtomicLong(0);
 
     public void init(int warehouses, boolean clearHistories) {
-        runWithTiming(() -> {
+        TimedRunner.runAndTime(() -> {
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
             params.add("warehouses", String.valueOf(warehouses));
             params.add("clearHistories", String.valueOf(clearHistories));
@@ -75,7 +76,7 @@ public class TpccRootService extends RootService {
         try {
             ok = call(distribution, callTicket, url, client);
         } catch (RestClientResponseException e) {
-            logger.error("New order transaction at a {} warehouse failed in an unknown manner",
+            log.error("New order transaction at a {} warehouse failed in an unknown manner",
                     callPg ? "PostgreSQL" : "MySQL");
             throw e;
         }
@@ -94,7 +95,7 @@ public class TpccRootService extends RootService {
         try {
             ok = call(distribution, callTicket, url, client);
         } catch (RestClientResponseException e) {
-            logger.error("Payment transaction at a {} warehouse failed in an unknown manner",
+            log.error("Payment transaction at a {} warehouse failed in an unknown manner",
                     callPg ? "PostgreSQL" : "MySQL");
             throw e;
         }
@@ -125,7 +126,7 @@ public class TpccRootService extends RootService {
         try {
             ok = Boolean.TRUE.equals(client.post().uri(url).body(distribution).retrieve().body(Boolean.class));
         } catch (RestClientResponseException e) {
-            logger.error("Order status transaction at a {} warehouse failed in an unknown manner",
+            log.error("Order status transaction at a {} warehouse failed in an unknown manner",
                     callPg ? "PostgreSQL" : "MySQL");
             throw e;
         }
@@ -141,7 +142,7 @@ public class TpccRootService extends RootService {
         try {
             ok = Boolean.TRUE.equals(client.post().uri(url).body(distribution).retrieve().body(Boolean.class));
         } catch (RestClientResponseException e) {
-            logger.error("Delivery transaction at a {} warehouse failed in an unknown manner",
+            log.error("Delivery transaction at a {} warehouse failed in an unknown manner",
                     callPg ? "PostgreSQL" : "MySQL");
             throw e;
         }
@@ -157,7 +158,7 @@ public class TpccRootService extends RootService {
         try {
             ok = Boolean.TRUE.equals(client.post().uri(url).body(distribution).retrieve().body(Boolean.class));
         } catch (RestClientResponseException e) {
-            logger.error("Stock level transaction at a {} warehouse failed in an unknown manner",
+            log.error("Stock level transaction at a {} warehouse failed in an unknown manner",
                     callPg ? "PostgreSQL" : "MySQL");
             throw e;
         }

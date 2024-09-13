@@ -1,6 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.exception.EpoxyWriteLockUnavailableException;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.WriteLockUnavailableException;
+import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,24 +14,45 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
 @Slf4j
-public class MysqlTxnContext {
+public class SecondaryTxnContext {
     public static final String apiaryID = "__apiaryID__";
     public static final String beginVersion = "__beginVersion__";
     public static final String endVersion = "__endVersion__";
 
-    private static final Map<String, Map<String, AtomicBoolean>> LOCK_MANAGER = new ConcurrentHashMap<>();
+    private static final Map<DbType, Map<String, Map<String, AtomicBoolean>>> LOCK_MANAGER = new ConcurrentHashMap<>();
+    private static final Map<DbType, Map<String, Map<String, Set<Long>>>> COMMITTED_WRITES = new ConcurrentHashMap<>();
     private static final Lock VALIDATION_LOCK = new ReentrantLock();
-    private static final Map<String, Map<String, Set<Long>>> COMMITTED_WRITES = new ConcurrentHashMap<>();
 
-    private final PgTxnContext.TxnContext txc;
-    private final Map<String, Set<String>> currentLockedKeys = new HashMap<>();
+    private final TxnContext txc;
+    private final Map<String, Set<String>> currentLockedKeys = new HashMap<>();  // TODO: remove since we don't retry
     @Getter
     private final Map<String, List<String>> writtenKeys = new HashMap<>();
     private final JdbcClient jdbcClient;
 
-    public MysqlTxnContext(JdbcClient jdbcClient, PgTxnContext.TxnContext txc) {
+    public SecondaryTxnContext(JdbcClient jdbcClient, TxnContext txc) {
         this.txc = txc;
         this.jdbcClient = jdbcClient;
+    }
+
+    public static void gc(DbType dbType, Set<TxnContext> activeTransactions, JdbcClient jdbcClient) {
+        long globalxmin = activeTransactions.stream().mapToLong(TxnContext::xmin).min().getAsLong();
+        // No need to keep track of writes that are visible to all active or future transactions.
+        COMMITTED_WRITES.getOrDefault(dbType, Collections.emptyMap())
+                .values()
+                .forEach(i -> i.values().forEach(w -> w.removeIf(txID -> txID < globalxmin)));
+        // Delete old versions that are no longer visible to any active or future transaction.
+        // Retry until success.
+        for (String tableName : LOCK_MANAGER.getOrDefault(dbType, Collections.emptyMap()).keySet()) {
+            var query = String.format("delete from %s where %s < ?", tableName, endVersion);
+            boolean retry = false;
+            do {
+                try {
+                    jdbcClient.sql(query).param(globalxmin).update();
+                } catch (Exception e) {
+                    retry = true;
+                }
+            } while (retry);
+        }
     }
 
     public String epoxyFilter() {
@@ -85,15 +107,16 @@ public class MysqlTxnContext {
         return Arrays.stream(apiaryInput).toList();
     }
 
-    public void upsert(String tableName, String id, Object... input) {
+    public void upsert(DbType dbType, String tableName, String id, Object... input) {
 
         // Grab write lock for the upsert.
         // Remember which locks are grabbed because we do not want to re-grab the lock during local retries.
-        LOCK_MANAGER.putIfAbsent(tableName, new ConcurrentHashMap<>());
-        LOCK_MANAGER.get(tableName).putIfAbsent(id, new AtomicBoolean(false));
-        boolean available = LOCK_MANAGER.get(tableName).get(id).compareAndSet(false, true);
+        LOCK_MANAGER.putIfAbsent(dbType, new ConcurrentHashMap<>());
+        LOCK_MANAGER.get(dbType).putIfAbsent(tableName, new ConcurrentHashMap<>());
+        LOCK_MANAGER.get(dbType).get(tableName).putIfAbsent(id, new AtomicBoolean(false));
+        boolean available = LOCK_MANAGER.get(dbType).get(tableName).get(id).compareAndSet(false, true);
         if (!available) {
-            throw new EpoxyWriteLockUnavailableException("MySQL tuple locked");
+            throw new WriteLockUnavailableException("MySQL tuple locked");
         } else {
             currentLockedKeys.putIfAbsent(tableName, new HashSet<>());
             currentLockedKeys.get(tableName).add(id);
@@ -114,9 +137,9 @@ public class MysqlTxnContext {
 
         // make writes visible
         // UPDATE table SET __endVersion__ = ? WHERE __apiaryID__ = ? and __beginVersion__ < ? and __endVersion__ == infinity
-        String update = "update " + tableName + " set " + MysqlTxnContext.endVersion + " = ? where " +
-                        MysqlTxnContext.apiaryID + " = ? and " + MysqlTxnContext.beginVersion + " < ? and " +
-                        MysqlTxnContext.endVersion + " = ?";
+        String update = "update " + tableName + " set " + SecondaryTxnContext.endVersion + " = ? where " +
+                SecondaryTxnContext.apiaryID + " = ? and " + SecondaryTxnContext.beginVersion + " < ? and " +
+                SecondaryTxnContext.endVersion + " = ?";
         int result = jdbcClient.sql(update)
                 .param(txc.txID())
                 .param(id)
@@ -129,7 +152,7 @@ public class MysqlTxnContext {
         }
     }
 
-    public boolean validate(Map<String, List<String>> writtenKeys) {
+    public boolean validate(DbType dbType, Map<String, List<String>> writtenKeys) {
         Set<Long> activeTransactions = new HashSet<>(txc.activeTransactions());
 
         VALIDATION_LOCK.lock();
@@ -138,7 +161,8 @@ public class MysqlTxnContext {
         for (String table : writtenKeys.keySet()) {
             for (String key : writtenKeys.get(table)) {
                 // Has the key been modified by a transaction not in the snapshot?
-                Set<Long> writes = COMMITTED_WRITES.getOrDefault(table, Collections.emptyMap())
+                Set<Long> writes = COMMITTED_WRITES.getOrDefault(dbType, Collections.emptyMap())
+                        .getOrDefault(table, Collections.emptyMap())
                         .getOrDefault(key, Collections.emptySet());
                 for (Long write : writes) {
                     if (write >= txc.xmax() || activeTransactions.contains(write)) {
@@ -149,11 +173,12 @@ public class MysqlTxnContext {
             }
         }
         if (valid) {
-            for (String collection : writtenKeys.keySet()) {
-                for (String key : writtenKeys.get(collection)) {
-                    COMMITTED_WRITES.putIfAbsent(collection, new ConcurrentHashMap<>());
-                    COMMITTED_WRITES.get(collection).putIfAbsent(key, ConcurrentHashMap.newKeySet());
-                    COMMITTED_WRITES.get(collection).get(key).add(txc.txID());
+            for (String table : writtenKeys.keySet()) {
+                for (String key : writtenKeys.get(table)) {
+                    COMMITTED_WRITES.putIfAbsent(dbType, new ConcurrentHashMap<>());
+                    COMMITTED_WRITES.get(dbType).putIfAbsent(table, new ConcurrentHashMap<>());
+                    COMMITTED_WRITES.get(dbType).get(table).putIfAbsent(key, ConcurrentHashMap.newKeySet());
+                    COMMITTED_WRITES.get(dbType).get(table).get(key).add(txc.txID());
                 }
             }
         }
@@ -163,10 +188,10 @@ public class MysqlTxnContext {
         return valid;
     }
 
-    public void commit(Map<String, List<String>> writtenKeys) {
+    public void commit(DbType dbType, Map<String, List<String>> writtenKeys) {
         for (String table : writtenKeys.keySet()) {
             for (String key : writtenKeys.get(table)) {
-                var ok = LOCK_MANAGER.get(table).get(key).compareAndSet(true, false);
+                var ok = LOCK_MANAGER.get(dbType).get(table).get(key).compareAndSet(true, false);
                 if (!ok) {
                     throw new RuntimeException("Key %s:%s is already unlocked when commit".formatted(table, key));
                 }
@@ -174,7 +199,10 @@ public class MysqlTxnContext {
         }
     }
 
-    public void rollback(Map<String, List<String>> writtenKeys) {
+    public void rollback(DbType dbType, Map<String, List<String>> writtenKeys) {
+        // Seems that we need to remove the txn ID from COMMITTED_WRITES, but the original implementation does not. It's
+        // not a correctness issue but might rather cause future false validation failures.
+
         for (String table : writtenKeys.keySet()) {
             jdbcClient.sql("delete from " + table + " where " + beginVersion + " = ?").param(txc.txID()).update();
             jdbcClient.sql("update " + table + " set " + endVersion + " = ? where " + endVersion + " = ?")
@@ -182,7 +210,7 @@ public class MysqlTxnContext {
                     .param(txc.txID())
                     .update();
             for (String key : writtenKeys.get(table)) {
-                var ok = LOCK_MANAGER.get(table).get(key).compareAndSet(true, false);
+                var ok = LOCK_MANAGER.get(dbType).get(table).get(key).compareAndSet(true, false);
                 if (!ok) {
                     throw new RuntimeException("Key %s:%s is already unlocked when commit".formatted(table, key));
                 }

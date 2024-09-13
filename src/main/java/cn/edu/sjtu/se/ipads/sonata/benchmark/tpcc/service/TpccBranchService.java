@@ -1,12 +1,13 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
-import cn.edu.sjtu.se.ipads.sonata.util.TicketUtil;
+import cn.edu.sjtu.se.ipads.sonata.ticket.Routine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -14,6 +15,7 @@ import org.springframework.web.client.RestClientResponseException;
 import javax.sql.DataSource;
 import java.util.List;
 
+@Slf4j
 public class TpccBranchService extends OutboundService {
     public record WithTicket<T>(long ticket, T wrapped) {
     }
@@ -24,7 +26,7 @@ public class TpccBranchService extends OutboundService {
     private final Delivery delivery;
     private final OrderStatus orderStatus;
     private final StockLevel stockLevel;
-    private final TicketUtil ticketUtil;
+    private final Routine ticketRoutine;
 
     public TpccBranchService(Loader loader, DataSource dataSource, Tables tables) {
         this.loader = loader;
@@ -33,17 +35,17 @@ public class TpccBranchService extends OutboundService {
         this.delivery = new Delivery(tables, dataSource);
         this.orderStatus = new OrderStatus(tables, dataSource);
         this.stockLevel = new StockLevel(tables, dataSource);
-        this.ticketUtil = new TicketUtil(dataSource);
+        this.ticketRoutine = new Routine(dataSource);
     }
 
     public void init(int whCount, boolean clearHistories) {
         loader.init(whCount, clearHistories);
-        ticketUtil.reset();
+        ticketRoutine.reset();
     }
 
     public void doNewOrder(Distribution dist, Long ts) {
         if (ts != null) {
-            ticketUtil.takeTicket(dist.warehouseId(), ts);
+            ticketRoutine.takeTicket(dist.warehouseId(), ts);
         }
 
         newOrder.run(dist.warehouseId(), dist.numWarehouses(), dist.remoteItemChance(), (NewOrder.RemoteWork work) -> {
@@ -65,7 +67,7 @@ public class TpccBranchService extends OutboundService {
                     return client.post().uri(url).body(work).retrieve().body(typeRef);
                 }
             } catch (RestClientResponseException e) {
-                logger.error("New order remote portion at a {} warehouse failed in an unknown manner",
+                log.error("New order remote portion at a {} warehouse failed in an unknown manner",
                         callPg ? "PostgreSQL" : "MySQL");
                 throw e;
             }
@@ -74,7 +76,7 @@ public class TpccBranchService extends OutboundService {
 
     public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork work, Long ts) {
         if (ts != null) {
-            ticketUtil.takeTicket(work.supplierWarehouseId(), ts);
+            ticketRoutine.takeTicket(work.supplierWarehouseId(), ts);
         }
 
         return newOrder.handleRemoteItems(work);
@@ -82,7 +84,7 @@ public class TpccBranchService extends OutboundService {
 
     public void doPayment(Distribution dist, Long ts) {
         if (ts != null) {
-            ticketUtil.takeTicket(dist.warehouseId(), ts);
+            ticketRoutine.takeTicket(dist.warehouseId(), ts);
         }
 
         payment.run(dist.warehouseId(), dist.numWarehouses(), work -> {
@@ -102,7 +104,7 @@ public class TpccBranchService extends OutboundService {
                     return client.post().uri(url).body(work).retrieve().body(CustomerFinder.Customer.class);
                 }
             } catch (RestClientResponseException e) {
-                logger.error("Payment remote portion at a {} warehouse failed in an unknown manner",
+                log.error("Payment remote portion at a {} warehouse failed in an unknown manner",
                         callPg ? "PostgreSQL" : "MySQL");
                 throw e;
             }
@@ -111,7 +113,7 @@ public class TpccBranchService extends OutboundService {
 
     public CustomerFinder.Customer doPaymentRemote(Payment.RemoteWork work, Long ts) {
         if (ts != null) {
-            ticketUtil.takeTicket(work.customerWarehouseId(), ts);
+            ticketRoutine.takeTicket(work.customerWarehouseId(), ts);
         }
 
         return payment.handleCustomer(work.customerWarehouseId(), work.customerDistrictId(), work.paymentAmount(),

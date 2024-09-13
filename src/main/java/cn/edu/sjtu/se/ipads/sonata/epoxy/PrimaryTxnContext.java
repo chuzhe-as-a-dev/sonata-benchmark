@@ -1,6 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.Getter;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -12,25 +13,19 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-public class PgTxnContext {
-
-    public record TxnContext(long txID, long xmin, long xmax, List<Long> activeTransactions,
-                             AtomicInteger querySeqNum) {
-    }
+public class PrimaryTxnContext {
 
     private static final ReadWriteLock ACTIVE_TRANSACTIONS_LOCK = new ReentrantReadWriteLock();
     private static final Set<TxnContext> ACTIVE_TRANSACTIONS = ConcurrentHashMap.newKeySet();
     private static final Set<TxnContext> ABORTED_TRANSACTIONS = ConcurrentHashMap.newKeySet();
 
     private static long biggestxmin = Long.MIN_VALUE;
-    private static TxnContext latestTransactionContext;
 
     @Getter
     private final TxnContext txc;
-    @Getter
-    private final Map<String, List<Map<String, List<String>>>> secondaryWrittenKeys = new HashMap<>();
+    private final Map<DbType, List<Map<String, List<String>>>> secondaryWrittenKeys = new HashMap<>(); // note: never GC-ed
 
-    public PgTxnContext(JdbcClient jdbcClient) {
+    public PrimaryTxnContext(JdbcClient jdbcClient) {
         ACTIVE_TRANSACTIONS_LOCK.readLock().lock();
 
         long txID = jdbcClient.sql("select txid_current()").query(Long.class).single();
@@ -38,41 +33,42 @@ public class PgTxnContext {
         long xmin = PgUtil.parseXmin(snapshotStr);
         long xmax = PgUtil.parseXmax(snapshotStr);
         List<Long> activeTxIDs = PgUtil.parseActiveTransactions(snapshotStr);
-        activeTxIDs.addAll(ABORTED_TRANSACTIONS.stream().map(t -> t.txID).filter(t -> t < xmax).toList());
+        activeTxIDs.addAll(ABORTED_TRANSACTIONS.stream().map(TxnContext::txID).filter(t -> t < xmax).toList());
         for (TxnContext t : ACTIVE_TRANSACTIONS) {
-            if (t.txID < xmax && !activeTxIDs.contains(t.txID)) {
-                var status = jdbcClient.sql("select txid_status(" + t.txID + ")").query(String.class).single();
+            if (t.txID() < xmax && !activeTxIDs.contains(t.txID())) {
+                var status = jdbcClient.sql("select txid_status(" + t.txID() + ")").query(String.class).single();
                 if (status.equals("aborted")) {
-                    activeTxIDs.add(t.txID);
+                    activeTxIDs.add(t.txID());
                 }
             }
         }
         this.txc = new TxnContext(txID, xmin, xmax, activeTxIDs, new AtomicInteger(0));
 
         ACTIVE_TRANSACTIONS.add(txc);
-        latestTransactionContext = txc;
-        if (txc.xmin > biggestxmin) {
-            biggestxmin = txc.xmin;
+        if (txc.xmin() > biggestxmin) {
+            biggestxmin = txc.xmin();
         }
 
         ACTIVE_TRANSACTIONS_LOCK.readLock().unlock();
     }
 
-    public void addWrittenKeys(String dbType, Map<String, List<String>> keys) {
-        // Since there can be multiple branches of the same db type, we don't merge them so that separate validation
-        // commands can be sent.
+    public void addWrittenKeys(DbType dbType, Map<String, List<String>> writtenKeys) {
+        // We don't merge maps, as it is derived from the assumption that there is only a single DB instance for each DB
+        // type. In general, there can be many, and we need to send individual, different validate/commit/rollback
+        // requests.
 
         secondaryWrittenKeys.putIfAbsent(dbType, new ArrayList<>());
-        secondaryWrittenKeys.get(dbType).add(keys);
+        secondaryWrittenKeys.get(dbType).add(writtenKeys);
     }
 
-    public void validate(Function<WithTxnContext<Map<String, List<String>>>, Boolean> mysqlValidator,
-                         Function<WithTxnContext<Map<String, List<String>>>, Boolean> pgValidator) {
+    public boolean validate(Function<WithTxnContext<Map<String, List<String>>>, Boolean> mysqlValidator,
+            Function<WithTxnContext<Map<String, List<String>>>, Boolean> pgValidator) {
         boolean valid = true;
-        for (String secondary : secondaryWrittenKeys.keySet()) {
-            var maps = secondaryWrittenKeys.get(secondary);
+
+        for (DbType dbType : secondaryWrittenKeys.keySet()) {
+            var maps = secondaryWrittenKeys.get(dbType);
             for (var map : maps) {
-                if (secondary.equals("pg")) {
+                if (dbType == DbType.PG) {
                     valid &= pgValidator.apply(new WithTxnContext<>(txc, map));
                 } else {
                     valid &= mysqlValidator.apply(new WithTxnContext<>(txc, map));
@@ -80,17 +76,15 @@ public class PgTxnContext {
             }
         }
 
-        if (!valid) {
-            throw new GlobalTransactionAbort();
-        }
+        return valid;
     }
 
     public void commit(Consumer<WithTxnContext<Map<String, List<String>>>> mysqlCommitter,
-                       Consumer<WithTxnContext<Map<String, List<String>>>> pgCommitter) {
-        for (String secondary : secondaryWrittenKeys.keySet()) {
-            var maps = secondaryWrittenKeys.get(secondary);
+            Consumer<WithTxnContext<Map<String, List<String>>>> pgCommitter) {
+        for (DbType dbType : secondaryWrittenKeys.keySet()) {
+            var maps = secondaryWrittenKeys.get(dbType);
             for (var map : maps) {
-                if (secondary.equals("pg")) {
+                if (dbType == DbType.PG) {
                     pgCommitter.accept(new WithTxnContext<>(txc, map));
                 } else {
                     mysqlCommitter.accept(new WithTxnContext<>(txc, map));
@@ -102,13 +96,13 @@ public class PgTxnContext {
     }
 
     public void rollback(Consumer<WithTxnContext<Map<String, List<String>>>> mysqlAborter,
-                       Consumer<WithTxnContext<Map<String, List<String>>>> pgAborter) {
+            Consumer<WithTxnContext<Map<String, List<String>>>> pgAborter) {
         ABORTED_TRANSACTIONS.add(txc);
 
-        for (String secondary : secondaryWrittenKeys.keySet()) {
-            var maps = secondaryWrittenKeys.get(secondary);
+        for (DbType dbType : secondaryWrittenKeys.keySet()) {
+            var maps = secondaryWrittenKeys.get(dbType);
             for (var map : maps) {
-                if (secondary.equals("pg")) {
+                if (dbType == DbType.PG) {
                     pgAborter.accept(new WithTxnContext<>(txc, map));
                 } else {
                     mysqlAborter.accept(new WithTxnContext<>(txc, map));
@@ -119,4 +113,15 @@ public class PgTxnContext {
         ABORTED_TRANSACTIONS.remove(txc);
         ACTIVE_TRANSACTIONS.remove(txc);
     }
+
+    public static Set<TxnContext> getActiveTransactions() {
+        ACTIVE_TRANSACTIONS_LOCK.writeLock().lock();
+        var txSnapshot = new HashSet<>(ACTIVE_TRANSACTIONS);
+        if (txSnapshot.isEmpty()) {
+            txSnapshot.add(new TxnContext(0, biggestxmin, biggestxmin, new ArrayList<>(), new AtomicInteger(0)));
+        }
+        ACTIVE_TRANSACTIONS_LOCK.writeLock().unlock();
+        return txSnapshot;
+    }
+
 }
