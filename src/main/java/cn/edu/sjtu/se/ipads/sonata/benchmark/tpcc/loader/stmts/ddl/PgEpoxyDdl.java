@@ -1,12 +1,22 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.ddl;
 
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
+
+// PG requires columns referenced to be unique, so we have to drop all foreign keys.
 @Component
-public class MysqlDdl implements Ddl {
-    //language=MySQL
+public class PgEpoxyDdl implements Ddl {
+    //language=PostgreSQL
+    static final public String SCHEMA_DDL = "create schema if not exists tpcc";
+
+    //language=PostgreSQL
     static final public String WH_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_warehouse_%d (
+            CREATE TABLE IF NOT EXISTS tpcc.warehouse_epoxy_%d (
+                __apiaryID__     text not null,
+                __beginVersion__ bigint not null,
+                __endVersion__   bigint not null,
                 w_id       int            NOT NULL,
                 w_ytd      decimal(12, 2) NOT NULL,
                 w_tax      decimal(4, 4)  NOT NULL,
@@ -16,23 +26,29 @@ public class MysqlDdl implements Ddl {
                 w_city     varchar(20)    NOT NULL,
                 w_state    char(2)        NOT NULL,
                 w_zip      char(9)        NOT NULL,
-                PRIMARY KEY (w_id)
+                PRIMARY KEY (w_id, __beginVersion__)
             )""";
 
-    //language=MySQL
+    //language=PostgreSQL
     static final public String ITEM_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_item_%d (
+            CREATE TABLE IF NOT EXISTS tpcc.item_epoxy_%d (
+                __apiaryID__     text not null,
+                __beginVersion__ bigint not null,
+                __endVersion__   bigint not null,
                 i_id    int           NOT NULL,
                 i_name  varchar(24)   NOT NULL,
                 i_price decimal(5, 2) NOT NULL,
                 i_data  varchar(50)   NOT NULL,
                 i_im_id int           NOT NULL,
-                PRIMARY KEY (i_id)
+                PRIMARY KEY (i_id, __beginVersion__)
             )""";
 
-    //language=MySQL
+    //language=PostgreSQL
     static final public String ST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_stock_%d (
+            CREATE TABLE IF NOT EXISTS tpcc.stock_epoxy_%d (
+                __apiaryID__     text not null,
+                __beginVersion__ bigint not null,
+                __endVersion__   bigint not null,
                 s_w_id       int           NOT NULL,
                 s_i_id       int           NOT NULL,
                 s_quantity   int           NOT NULL,
@@ -50,14 +66,15 @@ public class MysqlDdl implements Ddl {
                 s_dist_08    char(24)      NOT NULL,
                 s_dist_09    char(24)      NOT NULL,
                 s_dist_10    char(24)      NOT NULL,
-                FOREIGN KEY (s_w_id) REFERENCES tpcc_warehouse_%d (w_id) ON DELETE CASCADE,
-                FOREIGN KEY (s_i_id) REFERENCES tpcc_item_%d (i_id) ON DELETE CASCADE,
-                PRIMARY KEY (s_w_id, s_i_id)
+                PRIMARY KEY (s_w_id, s_i_id, __beginVersion__)
             )""";
 
-    //language=MySQL
+    //language=PostgreSQL
     static final public String DIST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_district_%d (
+            CREATE TABLE IF NOT EXISTS tpcc.district_epoxy_%d (
+                __apiaryID__     text not null,
+                __beginVersion__ bigint not null,
+                __endVersion__   bigint not null,
                 d_w_id      int            NOT NULL,
                 d_id        int            NOT NULL,
                 d_ytd       decimal(12, 2) NOT NULL,
@@ -69,13 +86,15 @@ public class MysqlDdl implements Ddl {
                 d_city      varchar(20)    NOT NULL,
                 d_state     char(2)        NOT NULL,
                 d_zip       char(9)        NOT NULL,
-                FOREIGN KEY (d_w_id) REFERENCES tpcc_warehouse_%d (w_id) ON DELETE CASCADE,
-                PRIMARY KEY (d_w_id, d_id)
+                PRIMARY KEY (d_w_id, d_id, __beginVersion__)
             )""";
 
-    //language=MySQL
+    //language=PostgreSQL
     static final public String CUST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_customer_%d (
+            CREATE TABLE IF NOT EXISTS tpcc.customer_epoxy_%d (
+                __apiaryID__     text not null,
+                __beginVersion__ bigint not null,
+                __endVersion__   bigint not null,
                 c_w_id         int            NOT NULL,
                 c_d_id         int            NOT NULL,
                 c_id           int            NOT NULL,
@@ -97,15 +116,17 @@ public class MysqlDdl implements Ddl {
                 c_since        timestamp      NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 c_middle       char(2)        NOT NULL,
                 c_data         varchar(500)   NOT NULL,
-                FOREIGN KEY (c_w_id, c_d_id) REFERENCES tpcc_district_%d (d_w_id, d_id) ON DELETE CASCADE,
-                PRIMARY KEY (c_w_id, c_d_id, c_id)
+                PRIMARY KEY (c_w_id, c_d_id, c_id, __beginVersion__)
             )""";
 
     // Sometimes customers place orders at non-home warehouses, and histories could either colocate with the customer or
     // the warehouse. So we dropped the reference to customer table.
-    //language=MySQL
+    //language=PostgreSQL
     static final public String HIST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_history_%d (
+            CREATE TABLE IF NOT EXISTS tpcc.history_epoxy_%d (
+                __apiaryID__     text not null,
+                __beginVersion__ bigint not null,
+                __endVersion__   bigint not null,
                 h_c_id   int           NOT NULL,
                 h_c_d_id int           NOT NULL,
                 h_c_w_id int           NOT NULL,
@@ -113,13 +134,15 @@ public class MysqlDdl implements Ddl {
                 h_w_id   int           NOT NULL,
                 h_date   timestamp     NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 h_amount decimal(6, 2) NOT NULL,
-                h_data   varchar(24)   NOT NULL,
-                FOREIGN KEY (h_w_id, h_d_id) REFERENCES tpcc_district_%d (d_w_id, d_id) ON DELETE CASCADE
+                h_data   varchar(24)   NOT NULL
             )""";
 
-    //language=MySQL
+    //language=PostgreSQL
     static final public String ORD_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_order_%d (
+            CREATE TABLE IF NOT EXISTS tpcc.order_epoxy_%d (
+                __apiaryID__     text not null,
+                __beginVersion__ bigint not null,
+                __endVersion__   bigint not null,
                 o_w_id       int       NOT NULL,
                 o_d_id       int       NOT NULL,
                 o_id         int       NOT NULL,
@@ -128,26 +151,30 @@ public class MysqlDdl implements Ddl {
                 o_ol_cnt     int       NOT NULL,
                 o_all_local  int       NOT NULL,
                 o_entry_d    timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (o_w_id, o_d_id, o_id),
-                FOREIGN KEY (o_w_id, o_d_id, o_c_id) REFERENCES tpcc_customer_%d (c_w_id, c_d_id, c_id) ON DELETE CASCADE,
+                PRIMARY KEY (o_w_id, o_d_id, o_id, __beginVersion__),
                 UNIQUE (o_w_id, o_d_id, o_c_id, o_id)
             )""";
 
-    //language=MySQL
+    //language=PostgreSQL
     static final public String NO_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_new_order_%d (
+            CREATE TABLE IF NOT EXISTS tpcc.new_order_epoxy_%d (
+                __apiaryID__     text not null,
+                __beginVersion__ bigint not null,
+                __endVersion__   bigint not null,
                 no_w_id int NOT NULL,
                 no_d_id int NOT NULL,
                 no_o_id int NOT NULL,
-                FOREIGN KEY (no_w_id, no_d_id, no_o_id) REFERENCES tpcc_order_%d (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
-                PRIMARY KEY (no_w_id, no_d_id, no_o_id)
+                PRIMARY KEY (no_w_id, no_d_id, no_o_id, __beginVersion__)
             )""";
 
     // No foreign key (ol_supply_w_id, ol_i_id)->tpcc_stock(s_w_id, s_i_id), because with warehouse partitioning, it
     // causes cross-warehouse references
-    //language=MySQL
+    //language=PostgreSQL
     static final public String OL_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_order_line_%d (
+            CREATE TABLE IF NOT EXISTS tpcc.order_line_epoxy_%d (
+                __apiaryID__     text not null,
+                __beginVersion__ bigint not null,
+                __endVersion__   bigint not null,
                 ol_w_id        int           NOT NULL,
                 ol_d_id        int           NOT NULL,
                 ol_o_id        int           NOT NULL,
@@ -156,62 +183,65 @@ public class MysqlDdl implements Ddl {
                 ol_delivery_d  timestamp     NULL DEFAULT NULL,
                 ol_amount      decimal(6, 2) NOT NULL,
                 ol_supply_w_id int           NOT NULL,
-                ol_quantity    int           NOT NULL,
+                ol_quantity    decimal(6,2)  NOT NULL,
                 ol_dist_info   char(24)      NOT NULL,
-                FOREIGN KEY (ol_w_id, ol_d_id, ol_o_id) REFERENCES tpcc_order_%d (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
-                PRIMARY KEY (ol_w_id, ol_d_id, ol_o_id, ol_number)
+                PRIMARY KEY (ol_w_id, ol_d_id, ol_o_id, ol_number, __beginVersion__)
             )""";
 
-    //language=MySQL
-    static final public String CUST_IDX_DDL = "CREATE INDEX idx_customer_name ON tpcc_customer_%d (c_w_id, c_d_id, c_last, c_first)";
+    //language=PostgreSQL
+    static final public String CUST_IDX_DDL = "CREATE INDEX IF NOT EXISTS idx_customer_name ON tpcc.customer_epoxy_%d (c_w_id, c_d_id, c_last, c_first)";
 
     @Override
-    public String warehouse(int wId) {
-        return WH_DDL.formatted(wId);
+    public List<String> warehouse(int wId) {
+        return withEpoxyIndexes(WH_DDL.formatted(wId), "tpcc.warehouse_epoxy_%d".formatted(wId));
     }
 
     @Override
-    public String item(int wId) {
-        return ITEM_DDL.formatted(wId);
+    public List<String> item(int wId) {
+        return withEpoxyIndexes(ITEM_DDL.formatted(wId), "tpcc.item_epoxy_%d".formatted(wId));
     }
 
     @Override
-    public String stock(int wId) {
-        return ST_DDL.formatted(wId, wId, wId);
+    public List<String> stock(int wId) {
+        return withEpoxyIndexes(ST_DDL.formatted(wId, wId, wId), "tpcc.stock_epoxy_%d".formatted(wId));
     }
 
     @Override
-    public String district(int wId) {
-        return DIST_DDL.formatted(wId, wId);
+    public List<String> district(int wId) {
+        return withEpoxyIndexes(DIST_DDL.formatted(wId, wId), "tpcc.district_epoxy_%d".formatted(wId));
     }
 
     @Override
-    public String customer(int wId) {
-        return CUST_DDL.formatted(wId, wId);
+    public List<String> customer(int wId) {
+        var stmts = new java.util.ArrayList<>(
+                withEpoxyIndexes(CUST_DDL.formatted(wId, wId), "tpcc.customer_epoxy_%d".formatted(wId)));
+        stmts.add(CUST_IDX_DDL.formatted(wId));
+        return stmts;
     }
 
     @Override
-    public String history(int wId) {
-        return HIST_DDL.formatted(wId, wId);
+    public List<String> history(int wId) {
+        return withEpoxyIndexes(HIST_DDL.formatted(wId, wId), "tpcc.history_epoxy_%d".formatted(wId));
     }
 
     @Override
-    public String order(int wId) {
-        return ORD_DDL.formatted(wId, wId);
+    public List<String> order(int wId) {
+        return withEpoxyIndexes(ORD_DDL.formatted(wId, wId), "tpcc.order_epoxy_%d".formatted(wId));
     }
 
     @Override
-    public String newOrder(int wId) {
-        return NO_DDL.formatted(wId, wId);
+    public List<String> newOrder(int wId) {
+        return withEpoxyIndexes(NO_DDL.formatted(wId, wId), "tpcc.new_order_epoxy_%d".formatted(wId));
     }
 
     @Override
-    public String orderLine(int wId) {
-        return OL_DDL.formatted(wId, wId);
+    public List<String> orderLine(int wId) {
+        return withEpoxyIndexes(OL_DDL.formatted(wId, wId), "tpcc.order_line_epoxy_%d".formatted(wId));
     }
 
-    @Override
-    public String customerIdx(int wId) {
-        return CUST_IDX_DDL.formatted(wId);
+    private List<String> withEpoxyIndexes(String tableDdl, String table) {
+        return List.of(tableDdl, "create index if not exists apiaryID on %s (__apiaryID__)".formatted(table),
+                "create index if not exists beginVersion on %s (__beginVersion__)".formatted(table),
+                "create index if not exists endVersion on %s (__endVersion__)".formatted(table));
     }
 }

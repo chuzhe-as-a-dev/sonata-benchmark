@@ -1,10 +1,11 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.*;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.Ddl;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.Dml;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.ddl.Ddl;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.Dml;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.EpoxyDml;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.OrdinaryDml;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
 import cn.edu.sjtu.se.ipads.sonata.util.TimedRunner;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -12,7 +13,6 @@ import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import javax.sql.DataSource;
-import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -23,12 +23,12 @@ public abstract class Loader extends TimedRunner {
     protected final Ddl ddl;
     private final Dml dml;
 
-    public Loader(DataSource DataSource, Tables tables, Ddl ddl) {
+    public Loader(DataSource DataSource, Tables tables, Ddl ddl, boolean epoxy) {
         this.jdbcClient = JdbcClient.create(DataSource);
         this.jdbcTemplate = new NamedParameterJdbcTemplate(DataSource);
         this.ddl = ddl;
         this.tables = tables;
-        this.dml = new Dml(this.tables);
+        this.dml = epoxy ? new EpoxyDml(tables) : new OrdinaryDml(this.tables);
     }
 
     protected void preInit() {
@@ -38,16 +38,15 @@ public abstract class Loader extends TimedRunner {
         preInit();
 
         for (int wId = 1; wId <= whCount; wId++) {
-            jdbcClient.sql(ddl.warehouse(wId)).update();
-            jdbcClient.sql(ddl.item(wId)).update();
-            jdbcClient.sql(ddl.stock(wId)).update();
-            jdbcClient.sql(ddl.district(wId)).update();
-            jdbcClient.sql(ddl.customer(wId)).update();
-            jdbcClient.sql(ddl.history(wId)).update();
-            jdbcClient.sql(ddl.order(wId)).update();
-            jdbcClient.sql(ddl.newOrder(wId)).update();
-            jdbcClient.sql(ddl.orderLine(wId)).update();
-            initCustomerIndex(wId);
+            ddl.warehouse(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
+            ddl.item(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
+            ddl.stock(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
+            ddl.district(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
+            ddl.customer(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
+            ddl.history(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
+            ddl.order(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
+            ddl.newOrder(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
+            ddl.orderLine(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
         }
 
         initItems(whCount);
@@ -65,8 +64,6 @@ public abstract class Loader extends TimedRunner {
         // GC here because many small objects are created, especially at 1st init or when wh count increases.
         System.gc();
     }
-
-    protected abstract void initCustomerIndex(int wId);
 
     final protected void initItems(int whCount) {
         // The item details are not exactly the same across databases. They have the same IDs though, so txn
@@ -148,9 +145,7 @@ public abstract class Loader extends TimedRunner {
                 var histories = new ArrayList<History>(); // 30k inserts per batch
                 for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
                     for (int c_id = 1; c_id <= Constants.CUST_PER_DIST; c_id++) {
-                        histories.add(new History(c_id, d_id, finalWId, d_id, finalWId,
-                                new Timestamp(System.currentTimeMillis()), 10,
-                                Routines.randomStr(Routines.randomNumber(10, 24))));
+                        histories.add(History.makeOne(c_id, d_id, finalWId));
                     }
                 }
                 jdbcTemplate.batchUpdate(dml.insertHistories(finalWId), SqlParameterSourceUtils.createBatch(histories));
@@ -219,7 +214,7 @@ public abstract class Loader extends TimedRunner {
                                 // 900 rows in the ORDER table for that district (i.e.,
                                 // with NO_O_ID between 2,101 and 3,000)
                                 if (o_id >= Constants.FIRST_UNPROCESSED_O_ID) {
-                                    newOrders.add(new NewOrder(o_id, d_id, finalWId));
+                                    newOrders.add(NewOrder.makeOne(o_id, d_id, finalWId));
                                 }
                             }
                         }
@@ -274,7 +269,7 @@ public abstract class Loader extends TimedRunner {
     }
 
     private void loadForWarehouse(String tablePrefix, int wId, int ultimateSize, boolean nullOrUltimateSizeBeforeInit,
-                                  boolean ultimateSizeAfterInit, Runnable loader) {
+            boolean ultimateSizeAfterInit, Runnable loader) {
         int existingSize = jdbcClient.sql(dml.countTable(tablePrefix, wId)).query(Integer.class).single();
         if (existingSize == 0) {
             try {
@@ -292,8 +287,7 @@ public abstract class Loader extends TimedRunner {
     }
 
     private void loadForWarehouse(String tablePrefix, int wId, int ultimateSizeLow, int ultimateSizeHigh,
-                                  boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit,
-                                  Runnable loader) {
+            boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit, Runnable loader) {
         int existingSize = jdbcClient.sql(dml.countTable(tablePrefix, wId)).query(Integer.class).single();
         if (existingSize == 0) {
             try {
@@ -301,7 +295,8 @@ public abstract class Loader extends TimedRunner {
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
-        } else if (nullOrUltimateSizeBeforeInit && (existingSize < ultimateSizeLow || existingSize > ultimateSizeHigh)) {
+        } else if (nullOrUltimateSizeBeforeInit &&
+                (existingSize < ultimateSizeLow || existingSize > ultimateSizeHigh)) {
             throw new RuntimeException("Unexpected number of %s_%d rows before init".formatted(tablePrefix, wId));
         }
 

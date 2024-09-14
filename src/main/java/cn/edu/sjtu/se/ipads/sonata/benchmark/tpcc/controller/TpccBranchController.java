@@ -13,70 +13,73 @@ import org.springframework.web.bind.annotation.RequestBody;
 import java.util.List;
 
 public class TpccBranchController extends MindfulController {
-    private final TpccBranchService service;
+    private final TpccBranchService ordinary;
+    private final TpccBranchService epoxy;
 
-    public TpccBranchController(TpccBranchService service) {
-        this.service = service;
+    public TpccBranchController(TpccBranchService ordinary, TpccBranchService epoxy) {
+        this.ordinary = ordinary;
+        this.epoxy = epoxy;
     }
 
     @PostMapping("/init")
     public void init(int warehouses, boolean clearHistories) {
-        service.init(warehouses, clearHistories);
+        ordinary.init(warehouses, clearHistories);
+        epoxy.init(warehouses, clearHistories);
     }
 
     @PostMapping("/new-order")
     public boolean newOrder(@RequestBody Distribution dist) {
-        return invoke(() -> service.doNewOrder(dist, null));
+        return invoke(() -> ordinary.doNewOrder(dist, null));
     }
 
     @PostMapping("/new-order-remote")
     public List<OrderLine> newOrderRemote(@RequestBody NewOrder.RemoteWork work) {
-        return invoke(() -> service.doNewOrderRemote(work, null));
+        return invoke(() -> ordinary.doNewOrderRemote(work, null));
     }
 
     @PostMapping("/new-order-ticket")
     public boolean newOrderTicket(@RequestBody TpccBranchService.WithTicket<Distribution> dist) {
-        return invoke(() -> service.doNewOrder(dist.wrapped(), dist.ticket()));
+        return invoke(() -> ordinary.doNewOrder(dist.wrapped(), dist.ticket()));
     }
 
     @PostMapping("/new-order-remote-ticket")
     public List<OrderLine> newOrderRemoteTicket(@RequestBody TpccBranchService.WithTicket<NewOrder.RemoteWork> work) {
-        return invoke(() -> service.doNewOrderRemote(work.wrapped(), work.ticket()));
+        return invoke(() -> ordinary.doNewOrderRemote(work.wrapped(), work.ticket()));
     }
 
     @PostMapping("/payment")
     public boolean payment(@RequestBody Distribution dist) {
-        return invoke(() -> service.doPayment(dist, null));
+        return invoke(() -> ordinary.doPayment(dist, null));
     }
 
     @PostMapping("/payment-remote")
     public CustomerFinder.Customer paymentRemote(@RequestBody Payment.RemoteWork work) {
-        return invoke(() -> service.doPaymentRemote(work, null));
+        return invoke(() -> ordinary.doPaymentRemote(work, null));
     }
 
     @PostMapping("/payment-ticket")
     public boolean paymentTicket(@RequestBody TpccBranchService.WithTicket<Distribution> dist) {
-        return invoke(() -> service.doPayment(dist.wrapped(), dist.ticket()));
+        return invoke(() -> ordinary.doPayment(dist.wrapped(), dist.ticket()));
     }
 
     @PostMapping("/payment-remote-ticket")
     public CustomerFinder.Customer paymentRemoteTicket(
             @RequestBody TpccBranchService.WithTicket<Payment.RemoteWork> work) {
-        return invoke(() -> service.doPaymentRemote(work.wrapped(), work.ticket()));
+        return invoke(() -> ordinary.doPaymentRemote(work.wrapped(), work.ticket()));
     }
 
     @PostMapping("/order-status")
     public boolean orderStatus(@RequestBody Distribution dist) {
-        return invoke(() -> service.doOrderStatus(dist));
+        return invoke(() -> ordinary.doOrderStatus(dist));
     }
 
     @PostMapping("/delivery")
     public boolean delivery(@RequestBody Distribution dist) {
-        return invoke(() -> service.doDelivery(dist));
+        return invoke(() -> ordinary.doDelivery(dist));
     }
 
     @PostMapping("/stock-level")
     public boolean stockLevel(@RequestBody Distribution dist) {
-        return invoke(() -> service.doStockLevel(dist));
+        return invoke(() -> ordinary.doStockLevel(dist));
     }
 }

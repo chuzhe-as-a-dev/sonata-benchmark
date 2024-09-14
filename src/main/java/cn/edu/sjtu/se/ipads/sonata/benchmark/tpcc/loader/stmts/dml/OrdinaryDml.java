@@ -1,8 +1,8 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
 
-public class Dml {
+public class OrdinaryDml implements Dml {
     private final Tables tables;
 
     // language=GenericSQL
@@ -108,74 +108,91 @@ public class Dml {
                             and h.h_date = n.date
                             and n.rn > 1)""";
 
-    public Dml(Tables tables) {
+    public OrdinaryDml(Tables tables) {
         this.tables = tables;
     }
 
+    @Override
     public String countTable(String tablePrefix, int wId) {
         return countTable.formatted(tablePrefix, wId);
     }
 
+    @Override
     public String insertWarehouseOneItems() {
         return insertWarehouseOneItems.formatted(tables.item());
     }
 
+    @Override
     public String insertOtherWarehouseItems(int wId) {
         return insertOtherWarehouseItems.formatted(tables.item(), wId, tables.item());
     }
 
+    @Override
     public String insertWarehouses(int wId) {
         return insertWarehouses.formatted(tables.warehouse(), wId);
     }
 
+    @Override
     public String insertStocks(int wId) {
         return insertStocks.formatted(tables.stock(), wId);
     }
 
+    @Override
     public String insertDistricts(int wId) {
         return insertDistricts.formatted(tables.district(), wId);
     }
 
+    @Override
     public String insertCustomers(int wId) {
         return insertCustomers.formatted(tables.customer(), wId);
     }
 
+    @Override
     public String insertHistories(int wId) {
         return insertHistories.formatted(tables.history(), wId);
     }
 
+    @Override
     public String deleteBenchmarkTimeOrders(int wId) {
         return deleteBenchmarkTimeOrders.formatted(tables.order(), wId);
     }
 
+    @Override
     public String insertOrders(int wId) {
         return insertOrders.formatted(tables.order(), wId);
     }
 
+    @Override
     public String deleteAllNewOrders(int wId) {
         return deleteAllNewOrders.formatted(tables.newOrder(), wId);
     }
 
+    @Override
     public String insertNewOrders(int wId) {
         return insertNewOrders.formatted(tables.newOrder(), wId);
     }
 
+    @Override
     public String deleteBenchmarkTimeOrderLines(int wId) {
         return deleteBenchmarkTimeOrderLines.formatted(tables.orderLine(), wId);
     }
 
+    @Override
     public String getOrderLineItemCounts(int wId) {
         return getOrderLineItemCounts.formatted(tables.order(), wId);
     }
 
+    @Override
     public String insertOrderLines(int wId) {
         return insertOrderLines.formatted(tables.orderLine(), wId);
     }
 
+    @Override
     public String checkOrderLineItemCounts(int wId) {
         return checkOrderLineItemCounts.formatted(tables.orderLine(), wId, tables.order(), wId);
     }
 
+    @Override
     public String deleteExcessiveHistories(int wId) {
         return deleteBenchmarkTimeHistories.formatted(tables.history(), wId, tables.history(), wId);
     }

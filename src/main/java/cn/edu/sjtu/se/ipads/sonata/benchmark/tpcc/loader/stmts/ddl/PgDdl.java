@@ -1,6 +1,9 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.ddl;
 
 import org.springframework.stereotype.Component;
+
+import java.util.Collections;
+import java.util.List;
 
 @Component
 public class PgDdl implements Ddl {
@@ -169,52 +172,48 @@ public class PgDdl implements Ddl {
     static final public String CUST_IDX_DDL = "CREATE INDEX IF NOT EXISTS idx_customer_name ON tpcc.customer_%d (c_w_id, c_d_id, c_last, c_first)";
 
     @Override
-    public String warehouse(int wId) {
-        return WH_DDL.formatted(wId);
+    public List<String> warehouse(int wId) {
+        return Collections.singletonList(WH_DDL.formatted(wId));
     }
 
     @Override
-    public String item(int wId) {
-        return ITEM_DDL.formatted(wId);
+    public List<String> item(int wId) {
+        return Collections.singletonList(ITEM_DDL.formatted(wId));
     }
 
     @Override
-    public String stock(int wId) {
-        return ST_DDL.formatted(wId, wId, wId);
+    public List<String> stock(int wId) {
+        return Collections.singletonList(ST_DDL.formatted(wId, wId, wId));
     }
 
     @Override
-    public String district(int wId) {
-        return DIST_DDL.formatted(wId, wId);
+    public List<String> district(int wId) {
+        return Collections.singletonList(DIST_DDL.formatted(wId, wId));
     }
 
     @Override
-    public String customer(int wId) {
-        return CUST_DDL.formatted(wId, wId);
+    public List<String> customer(int wId) {
+        return List.of(CUST_DDL.formatted(wId, wId), CUST_IDX_DDL.formatted(wId));
     }
 
     @Override
-    public String history(int wId) {
-        return HIST_DDL.formatted(wId, wId);
+    public List<String> history(int wId) {
+        return Collections.singletonList(HIST_DDL.formatted(wId, wId));
     }
 
     @Override
-    public String order(int wId) {
-        return ORD_DDL.formatted(wId, wId);
+    public List<String> order(int wId) {
+        return Collections.singletonList(ORD_DDL.formatted(wId, wId));
     }
 
     @Override
-    public String newOrder(int wId) {
-        return NO_DDL.formatted(wId, wId);
+    public List<String> newOrder(int wId) {
+        return Collections.singletonList(NO_DDL.formatted(wId, wId));
     }
 
     @Override
-    public String orderLine(int wId) {
-        return OL_DDL.formatted(wId, wId);
+    public List<String> orderLine(int wId) {
+        return Collections.singletonList(OL_DDL.formatted(wId, wId));
     }
 
-    @Override
-    public String customerIdx(int wId) {
-        return CUST_IDX_DDL.formatted(wId);
-    }
 }
