@@ -19,18 +19,20 @@ public class EpoxyPrimaryService extends EpoxySecondaryService {
 
     public void enableGc() {
         gcThread = new Thread(() -> {
+            boolean stop = false;
             while (true) {
                 var activeTransactions = PrimaryTxnContext.getActiveTransactions();
                 gc(activeTransactions);
-                mysqlRestClient.post()
-                        .uri("/epoxy/mysql/gc")
-                        .body(activeTransactions)
-                        .retrieve()
-                        .toBodilessEntity();
+                mysqlRestClient.post().uri("/epoxy/mysql/gc").body(activeTransactions).retrieve().toBodilessEntity();
+
+                if (stop) {
+                    break;
+                }
+
                 try {
                     Thread.sleep(GC_INTERVAL_MS);
                 } catch (InterruptedException e) {
-                    return;
+                    stop = true;  // don't exit immediately, one more GC to leave only 1 version in the DB
                 }
             }
         });
