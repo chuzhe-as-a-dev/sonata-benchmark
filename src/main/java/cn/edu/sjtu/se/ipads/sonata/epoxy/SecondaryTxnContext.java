@@ -8,7 +8,7 @@ import cn.edu.sjtu.se.ipads.sonata.exception.UserAbortException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.util.*;
@@ -240,11 +240,16 @@ public class SecondaryTxnContext {
         // not a correctness issue but might rather cause future false validation failures.
 
         for (String table : writtenKeys.keySet()) {
-            jdbcClient.sql("delete from " + table + " where " + beginVersion + " = ?").param(txc.txID()).update();
-            jdbcClient.sql("update " + table + " set " + endVersion + " = ? where " + endVersion + " = ?")
-                    .param(Long.MAX_VALUE)
-                    .param(txc.txID())
-                    .update();
+            repeatUntilSuccess(() -> {
+                jdbcClient.sql("delete from " + table + " where " + beginVersion + " = ?").param(txc.txID()).update();
+            });
+            repeatUntilSuccess(() -> {
+                jdbcClient.sql("update " + table + " set " + endVersion + " = ? where " + endVersion + " = ?")
+                        .param(Long.MAX_VALUE)
+                        .param(txc.txID())
+                        .update();
+            });
+
             for (String key : writtenKeys.get(table)) {
                 var ok = LOCK_MANAGER.get(dbType).get(table).get(key).compareAndSet(true, false);
                 if (!ok) {
@@ -259,7 +264,7 @@ public class SecondaryTxnContext {
             try {
                 runnable.run();
                 break;
-            } catch (CannotAcquireLockException ignored) {
+            } catch (PessimisticLockingFailureException ignored) {
             }
         }
     }
@@ -268,7 +273,7 @@ public class SecondaryTxnContext {
         while (true) {
             try {
                 return callable.call();
-            } catch (CannotAcquireLockException ignored) {
+            } catch (PessimisticLockingFailureException ignored) {
             }
         }
     }
