@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.epoxy.controller;
 
-import cn.edu.sjtu.se.ipads.sonata.epoxy.TxnContext;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.service.EpoxySecondaryService;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
@@ -27,17 +27,17 @@ public class EpoxyMysqlController {
 
     @PostMapping("/validate")
     public boolean epoxyValidate(@RequestBody WithTxnContext<Map<String, List<String>>> keysWithTxnContext) {
-        return secondaryService.doEpoxyValidate(keysWithTxnContext.wrapped(), keysWithTxnContext.context());
+        return secondaryService.doEpoxyValidate(keysWithTxnContext.wrapped(), keysWithTxnContext.txnContext());
     }
 
     @PostMapping("/commit")
     public void epoxyCommit(@RequestBody WithTxnContext<Map<String, List<String>>> keysWithTxnContext) {
-        secondaryService.doEpoxyCommit(keysWithTxnContext.wrapped(), keysWithTxnContext.context());
+        secondaryService.doEpoxyCommit(keysWithTxnContext.wrapped(), keysWithTxnContext.txnContext());
     }
 
     @PostMapping("/rollback")
     public void epoxyRollback(@RequestBody WithTxnContext<Map<String, List<String>>> keysWithTxnContext) {
-        secondaryService.doEpoxyRollback(keysWithTxnContext.wrapped(), keysWithTxnContext.context());
+        secondaryService.doEpoxyRollback(keysWithTxnContext.wrapped(), keysWithTxnContext.txnContext());
     }
 
     @PostMapping("/gc")

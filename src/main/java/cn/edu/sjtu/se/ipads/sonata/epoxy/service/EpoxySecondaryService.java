@@ -2,7 +2,7 @@ package cn.edu.sjtu.se.ipads.sonata.epoxy.service;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.TxnContext;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 

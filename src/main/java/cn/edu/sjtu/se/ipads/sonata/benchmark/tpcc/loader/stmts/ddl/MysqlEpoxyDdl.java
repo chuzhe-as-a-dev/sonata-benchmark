@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import java.util.Collections;
 import java.util.List;
 
+// Due to multi versioning, and MySQL requires either restrict or cascade on update/write, we have to drop all foreign keys.
 @Component
 public class MysqlEpoxyDdl implements Ddl {
     //language=MySQL
@@ -68,8 +69,6 @@ public class MysqlEpoxyDdl implements Ddl {
                 s_dist_08    char(24)      NOT NULL,
                 s_dist_09    char(24)      NOT NULL,
                 s_dist_10    char(24)      NOT NULL,
-                FOREIGN KEY (s_w_id) REFERENCES tpcc_warehouse_epoxy_%d (w_id) ON DELETE CASCADE,
-                FOREIGN KEY (s_i_id) REFERENCES tpcc_item_epoxy_%d (i_id) ON DELETE CASCADE,
                 PRIMARY KEY (s_w_id, s_i_id, __beginVersion__),
                 key (__apiaryID__),
                 key (__beginVersion__),
@@ -93,7 +92,6 @@ public class MysqlEpoxyDdl implements Ddl {
                 d_city      varchar(20)    NOT NULL,
                 d_state     char(2)        NOT NULL,
                 d_zip       char(9)        NOT NULL,
-                FOREIGN KEY (d_w_id) REFERENCES tpcc_warehouse_epoxy_%d (w_id) ON DELETE CASCADE,
                 PRIMARY KEY (d_w_id, d_id, __beginVersion__),
                 key (__apiaryID__),
                 key (__beginVersion__),
@@ -127,16 +125,13 @@ public class MysqlEpoxyDdl implements Ddl {
                 c_since        timestamp      NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 c_middle       char(2)        NOT NULL,
                 c_data         varchar(500)   NOT NULL,
-                FOREIGN KEY (c_w_id, c_d_id) REFERENCES tpcc_district_epoxy_%d (d_w_id, d_id) ON DELETE CASCADE,
-                PRIMARY KEY (c_w_id, c_d_id, c_id, __beginVersion__),
                 KEY (c_w_id, c_d_id, c_last, c_first),
+                PRIMARY KEY (c_w_id, c_d_id, c_id, __beginVersion__),
                 key (__apiaryID__),
                 key (__beginVersion__),
                 key (__endVersion__)
             )""";
 
-    // Sometimes customers place orders at non-home warehouses, and histories could either colocate with the customer or
-    // the warehouse. So we dropped the reference to customer table.
     //language=MySQL
     static final public String HIST_DDL = """
             CREATE TABLE IF NOT EXISTS tpcc_history_epoxy_%d (
@@ -151,7 +146,6 @@ public class MysqlEpoxyDdl implements Ddl {
                 h_date   timestamp     NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 h_amount decimal(6, 2) NOT NULL,
                 h_data   varchar(24)   NOT NULL,
-                FOREIGN KEY (h_w_id, h_d_id) REFERENCES tpcc_district_epoxy_%d (d_w_id, d_id) ON DELETE CASCADE,
                 key (__apiaryID__),
                 key (__beginVersion__),
                 key (__endVersion__)
@@ -172,8 +166,7 @@ public class MysqlEpoxyDdl implements Ddl {
                 o_all_local  int       NOT NULL,
                 o_entry_d    timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (o_w_id, o_d_id, o_id, __beginVersion__),
-                FOREIGN KEY (o_w_id, o_d_id, o_c_id) REFERENCES tpcc_customer_epoxy_%d (c_w_id, c_d_id, c_id) ON DELETE CASCADE,
-                UNIQUE (o_w_id, o_d_id, o_c_id, o_id),
+                KEY (o_w_id, o_d_id, o_c_id, o_id),
                 key (__apiaryID__),
                 key (__beginVersion__),
                 key (__endVersion__)
@@ -188,15 +181,12 @@ public class MysqlEpoxyDdl implements Ddl {
                 no_w_id int NOT NULL,
                 no_d_id int NOT NULL,
                 no_o_id int NOT NULL,
-                FOREIGN KEY (no_w_id, no_d_id, no_o_id) REFERENCES tpcc_order_epoxy_%d (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
                 PRIMARY KEY (no_w_id, no_d_id, no_o_id, __beginVersion__),
                 key (__apiaryID__),
                 key (__beginVersion__),
                 key (__endVersion__)
             )""";
 
-    // No foreign key (ol_supply_w_id, ol_i_id)->tpcc_stock(s_w_id, s_i_id), because with warehouse partitioning, it
-    // causes cross-warehouse references
     //language=MySQL
     static final public String OL_DDL = """
             CREATE TABLE IF NOT EXISTS tpcc_order_line_epoxy_%d (
@@ -213,7 +203,6 @@ public class MysqlEpoxyDdl implements Ddl {
                 ol_supply_w_id int           NOT NULL,
                 ol_quantity    int           NOT NULL,
                 ol_dist_info   char(24)      NOT NULL,
-                FOREIGN KEY (ol_w_id, ol_d_id, ol_o_id) REFERENCES tpcc_order_epoxy_%d (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
                 PRIMARY KEY (ol_w_id, ol_d_id, ol_o_id, ol_number, __beginVersion__),
                 key (__apiaryID__),
                 key (__beginVersion__),

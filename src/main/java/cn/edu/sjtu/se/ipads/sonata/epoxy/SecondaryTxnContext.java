@@ -1,6 +1,10 @@
 package cn.edu.sjtu.se.ipads.sonata.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.WriteLockUnavailableException;
+import cn.edu.sjtu.se.ipads.sonata.exception.UserAbortException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -8,6 +12,7 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.util.*;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.Lock;
@@ -25,13 +30,20 @@ public class SecondaryTxnContext {
     private static final Lock VALIDATION_LOCK = new ReentrantLock();
 
     private final TxnContext txc;
+    @Getter
+    private final String filterClause;
+    @Getter
+    private final List<Object> filterParams;
+
+    private final JdbcClient jdbcClient;
     private final Map<String, Set<String>> currentLockedKeys = new HashMap<>();  // TODO: remove since we don't retry
     @Getter
     private final Map<String, List<String>> writtenKeys = new HashMap<>();
-    private final JdbcClient jdbcClient;
 
     public SecondaryTxnContext(JdbcClient jdbcClient, TxnContext txc) {
         this.txc = txc;
+        this.filterClause = buildFilterClause();
+        this.filterParams = buildFilterParams();
         this.jdbcClient = jdbcClient;
     }
 
@@ -45,18 +57,31 @@ public class SecondaryTxnContext {
         // Retry until success.
         for (String tableName : LOCK_MANAGER.getOrDefault(dbType, Collections.emptyMap()).keySet()) {
             var query = String.format("delete from %s where %s < ?", tableName, endVersion);
-            boolean retry = false;
-            do {
-                try {
-                    jdbcClient.sql(query).param(globalxmin).update();
-                } catch (Exception e) {
-                    retry = true;
-                }
-            } while (retry);
+            repeatUntilSuccess(() -> {
+                jdbcClient.sql(query).param(globalxmin).update();
+            });
         }
     }
 
-    public String epoxyFilter() {
+    public BranchResult doBranch(Runnable runnable) {
+        try {
+            runnable.run();
+            return new BranchResult(true, getWrittenKeys());
+        } catch (WriteLockUnavailableException e) {
+            return new BranchResult(false, getWrittenKeys());
+        }
+    }
+
+    public <T> WithBranchResult<T> doBranch(Callable<T> callable) throws Exception {
+        try {
+            var result = callable.call();
+            return new WithBranchResult<>(result, new BranchResult(true, getWrittenKeys()));
+        } catch (WriteLockUnavailableException | UserAbortException e) {
+            return new WithBranchResult<>(null, new BranchResult(false, getWrittenKeys()));
+        }
+    }
+
+    private String buildFilterClause() {
         // TODO: This implementation assume predicates at the end. No more group by or others. May find a better solution.
         // Also hard to use prepared statement because the number of active transactions varies.
         StringBuilder filterQuery = new StringBuilder();
@@ -90,7 +115,7 @@ public class SecondaryTxnContext {
         return filterQuery.toString();
     }
 
-    public List<Object> epoxyParams() {
+    private List<Object> buildFilterParams() {
         int inputIdx = 0;
         int numParams = 4 + (2 * txc.activeTransactions().size());
         Object[] apiaryInput = new Object[numParams];
@@ -124,8 +149,7 @@ public class SecondaryTxnContext {
         }
 
         // TODO: This interface is not the natural SQL interface. Figure out a better one? E.g., can we support arbitrary update queries?
-        String insert = "insert into %s values (?, ?, ?" + ", ?".repeat(input.length) + ");";
-        insert = String.format(insert, tableName);
+        String insert = "insert into %s values (?, ?, ?".formatted(tableName) + ", ?".repeat(input.length) + ");";
 
         writtenKeys.putIfAbsent(tableName, new ArrayList<>());
         writtenKeys.get(tableName).add(id);
@@ -135,37 +159,33 @@ public class SecondaryTxnContext {
         apiaryInput[2] = Long.MAX_VALUE;
         System.arraycopy(input, 0, apiaryInput, 3, input.length);
 
-        while (true) {
-            try {
-                jdbcClient.sql(insert).params(Arrays.stream(apiaryInput).toList()).update();
-                break;
-            } catch (CannotAcquireLockException ignored) {
+        repeatUntilSuccess(() -> {
+            int result = jdbcClient.sql(insert).params(Arrays.stream(apiaryInput).toList()).update();
+            if (result != 1) {
+                throw new RuntimeException(
+                        "Inserting new version to table %s (id: %s) affected %d row(s)".formatted(tableName, id,
+                                result));
             }
-        }
+        });
 
         // make writes visible
         // UPDATE table SET __endVersion__ = ? WHERE __apiaryID__ = ? and __beginVersion__ < ? and __endVersion__ == infinity
         String update = "update " + tableName + " set " + SecondaryTxnContext.endVersion + " = ? where " +
-                SecondaryTxnContext.apiaryID + " = ? and " + SecondaryTxnContext.beginVersion + " < ? and " +
-                SecondaryTxnContext.endVersion + " = ?";
-        int result;
-        while (true) {
-            try {
-                result = jdbcClient.sql(update)
-                        .param(txc.txID())
-                        .param(id)
-                        .param(txc.txID())
-                        .param(Long.MAX_VALUE)
-                        .update();
-                break;
-            } catch (CannotAcquireLockException ignored) {
+                        SecondaryTxnContext.apiaryID + " = ? and " + SecondaryTxnContext.beginVersion + " < ? and " +
+                        SecondaryTxnContext.endVersion + " = ?";
+        repeatUntilSuccess(() -> {
+            int result = jdbcClient.sql(update)
+                    .param(txc.txID())
+                    .param(id)
+                    .param(txc.txID())
+                    .param(Long.MAX_VALUE)
+                    .update();
+            if (result > 1) {
+                throw new RuntimeException(
+                        "Visibility update to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
             }
-        }
+        });
 
-        if (result > 1) {
-            throw new RuntimeException(
-                    "Visibility update to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
-        }
     }
 
     public boolean validate(DbType dbType, Map<String, List<String>> writtenKeys) {
@@ -230,6 +250,25 @@ public class SecondaryTxnContext {
                 if (!ok) {
                     throw new RuntimeException("Key %s:%s is already unlocked when commit".formatted(table, key));
                 }
+            }
+        }
+    }
+
+    public static void repeatUntilSuccess(Runnable runnable) {
+        while (true) {
+            try {
+                runnable.run();
+                break;
+            } catch (CannotAcquireLockException ignored) {
+            }
+        }
+    }
+
+    public static <T> T repeatUntilSuccess(Callable<T> callable) throws Exception {
+        while (true) {
+            try {
+                return callable.call();
+            } catch (CannotAcquireLockException ignored) {
             }
         }
     }

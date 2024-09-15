@@ -34,7 +34,7 @@ public class MicroMysqlController extends MindfulController {
     @PostMapping("/epoxy/branch")
     public BranchResult epoxyBranch(@RequestBody WithTxnContext<MicroRootService.BranchRequest> requestWithTxnContext) {
         var req = requestWithTxnContext.wrapped();
-        var ctx = requestWithTxnContext.context();
+        var ctx = requestWithTxnContext.txnContext();
         return mysqlEpoxyService.doEpoxyBranch(req.tableId(), req.readSet(), req.writeSet(), ctx);
     }
 

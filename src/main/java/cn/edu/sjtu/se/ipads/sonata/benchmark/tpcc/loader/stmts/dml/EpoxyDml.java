@@ -6,9 +6,12 @@ public class EpoxyDml implements Dml {
     private final Tables tables;
 
     // language=GenericSQL
+    private final String clearTable = "delete from %s_epoxy_%d";
+
+    // language=GenericSQL
     private final String countTable = """
             select count(*)
-              from %s_epoxy_%d""";
+              from (select distinct %s from %s_epoxy_%d) as deduped""";
 
     //language=GenericSQL
     private final String insertWarehouseOneItems = """
@@ -112,8 +115,12 @@ public class EpoxyDml implements Dml {
         this.tables = tables;
     }
 
-    public String countTable(String tablePrefix, int wId) {
-        return countTable.formatted(tablePrefix, wId);
+    public String clearTable(String tablePrefix, int wId) {
+        return clearTable.formatted(tablePrefix, wId);
+    }
+
+    public String countTable(String tablePrefix, int wId, String pk) {
+        return countTable.formatted(pk, tablePrefix, wId);
     }
 
     public String insertWarehouseOneItems() {

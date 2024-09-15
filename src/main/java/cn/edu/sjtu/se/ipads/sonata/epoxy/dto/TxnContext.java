@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.epoxy.dto;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;

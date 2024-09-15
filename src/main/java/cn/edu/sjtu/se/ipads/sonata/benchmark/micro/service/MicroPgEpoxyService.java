@@ -4,6 +4,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.EpoxyRow;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.*;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.WriteLockUnavailableException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
@@ -110,8 +111,8 @@ public class MicroPgEpoxyService extends OutboundService {
 
                 var branchResult = client.post()
                         .uri(url)
-                        .body(new WithTxnContext<>(primaryTxnContext.getTxc(),
-                                new MicroRootService.BranchRequest(currentBranch, readSet, writeSet)))
+                        .body(new WithTxnContext<>(new MicroRootService.BranchRequest(currentBranch, readSet, writeSet),
+                                primaryTxnContext.getTxc()))
                         .retrieve()
                         .body(BranchResult.class);
 
@@ -120,15 +121,7 @@ public class MicroPgEpoxyService extends OutboundService {
             }
         });
 
-        context.commit((keysWithCtx) -> mysqlRestClient.post()
-                .uri("/epoxy/mysql/commit")
-                .body(keysWithCtx)
-                .retrieve()
-                .toBodilessEntity(), (keysWithCtx) -> pgRestClient.post()
-                .uri("/epoxy/pg/commit")
-                .body(keysWithCtx)
-                .retrieve()
-                .toBodilessEntity());
+        context.commitSecondaries(mysqlRestClient, pgRestClient);
     }
 
     public BranchResult doEpoxyBranch(int tableId, List<Integer> readSet, List<Integer> writeSet, TxnContext context) {
@@ -137,9 +130,8 @@ public class MicroPgEpoxyService extends OutboundService {
         // Do read first
         for (int key : readSet) {
             String sql = "select value from micro.\"micro-epoxy-" + tableId + "\" where key=?" +
-                    secondaryTxnContext.epoxyFilter();
-            var epoxyParams = secondaryTxnContext.epoxyParams();
-            jdbcClient.sql(sql).param(key).params(epoxyParams).query(Integer.class).single();
+                    secondaryTxnContext.getFilterClause();
+            jdbcClient.sql(sql).param(key).params(secondaryTxnContext.getFilterParams()).query(Integer.class).single();
         }
 
         // Do write then

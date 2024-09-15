@@ -1,7 +1,9 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml;
 
 public interface Dml {
-    String countTable(String tablePrefix, int wId);
+    String clearTable(String tablePrefix, int wId);
+
+    String countTable(String tablePrefix, int wId, String pk);
 
     String insertWarehouseOneItems();
 

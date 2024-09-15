@@ -6,9 +6,12 @@ public class OrdinaryDml implements Dml {
     private final Tables tables;
 
     // language=GenericSQL
+    private final String clearTable = "delete %s_%d";
+
+    // language=GenericSQL
     private final String countTable = """
             select count(*)
-              from %s_%d""";
+              from (select distinct %s from %s_%d) as deduped""";
 
     //language=GenericSQL
     private final String insertWarehouseOneItems = """
@@ -113,8 +116,13 @@ public class OrdinaryDml implements Dml {
     }
 
     @Override
-    public String countTable(String tablePrefix, int wId) {
-        return countTable.formatted(tablePrefix, wId);
+    public String clearTable(String tablePrefix, int wId) {
+        return clearTable.formatted(tablePrefix, wId);
+    }
+
+    @Override
+    public String countTable(String tablePrefix, int wId, String pk) {
+        return countTable.formatted(pk, tablePrefix, wId);
     }
 
     @Override

@@ -2,10 +2,12 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
+import lombok.Getter;
 
 import java.sql.Timestamp;
 import java.util.Objects;
 
+@Getter  // for jackson serialization
 public class OrderLine {
     private final int ol_o_id;
     private final int ol_d_id;

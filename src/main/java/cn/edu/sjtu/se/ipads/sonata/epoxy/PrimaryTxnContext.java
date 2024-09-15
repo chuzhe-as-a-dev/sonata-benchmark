@@ -1,9 +1,11 @@
 package cn.edu.sjtu.se.ipads.sonata.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.Getter;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.client.RestClient;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -61,7 +63,43 @@ public class PrimaryTxnContext {
         secondaryWrittenKeys.get(dbType).add(writtenKeys);
     }
 
-    public boolean validate(Function<WithTxnContext<Map<String, List<String>>>, Boolean> mysqlValidator,
+    public void commitSecondaries(RestClient mysqlRestClient, RestClient pgRestClient) {
+        commitSecondaries((keysWithCtx) -> mysqlRestClient.post()
+                .uri("/epoxy/mysql/commit")
+                .body(keysWithCtx)
+                .retrieve()
+                .toBodilessEntity(), (keysWithCtx) -> pgRestClient.post()
+                .uri("/epoxy/pg/commit")
+                .body(keysWithCtx)
+                .retrieve()
+                .toBodilessEntity());
+    }
+
+    public boolean validateSecondaries(RestClient mysqlRestClient, RestClient pgRestClient) {
+        return validateSecondaries((keysWithCtx) -> mysqlRestClient.post()
+                .uri("/epoxy/mysql/validate")
+                .body(keysWithCtx)
+                .retrieve()
+                .body(Boolean.class), (keysWithCtx) -> pgRestClient.post()
+                .uri("/epoxy/pg/validate")
+                .body(keysWithCtx)
+                .retrieve()
+                .body(Boolean.class));
+    }
+
+    public void rollbackSecondaries(RestClient mysqlRestClient, RestClient pgRestClient) {
+        rollbackSecondaries((keysWithCtx) -> mysqlRestClient.post()
+                .uri("/epoxy/mysql/rollback")
+                .body(keysWithCtx)
+                .retrieve()
+                .toBodilessEntity(), (keysWithCtx) -> pgRestClient.post()
+                .uri("/epoxy/pg/rollback")
+                .body(keysWithCtx)
+                .retrieve()
+                .toBodilessEntity());
+    }
+
+    private boolean validateSecondaries(Function<WithTxnContext<Map<String, List<String>>>, Boolean> mysqlValidator,
             Function<WithTxnContext<Map<String, List<String>>>, Boolean> pgValidator) {
         boolean valid = true;
 
@@ -69,9 +107,9 @@ public class PrimaryTxnContext {
             var maps = secondaryWrittenKeys.get(dbType);
             for (var map : maps) {
                 if (dbType == DbType.PG) {
-                    valid &= pgValidator.apply(new WithTxnContext<>(txc, map));
+                    valid &= pgValidator.apply(new WithTxnContext<>(map, txc));
                 } else {
-                    valid &= mysqlValidator.apply(new WithTxnContext<>(txc, map));
+                    valid &= mysqlValidator.apply(new WithTxnContext<>(map, txc));
                 }
             }
         }
@@ -79,15 +117,15 @@ public class PrimaryTxnContext {
         return valid;
     }
 
-    public void commit(Consumer<WithTxnContext<Map<String, List<String>>>> mysqlCommitter,
+    private void commitSecondaries(Consumer<WithTxnContext<Map<String, List<String>>>> mysqlCommitter,
             Consumer<WithTxnContext<Map<String, List<String>>>> pgCommitter) {
         for (DbType dbType : secondaryWrittenKeys.keySet()) {
             var maps = secondaryWrittenKeys.get(dbType);
             for (var map : maps) {
                 if (dbType == DbType.PG) {
-                    pgCommitter.accept(new WithTxnContext<>(txc, map));
+                    pgCommitter.accept(new WithTxnContext<>(map, txc));
                 } else {
-                    mysqlCommitter.accept(new WithTxnContext<>(txc, map));
+                    mysqlCommitter.accept(new WithTxnContext<>(map, txc));
                 }
             }
         }
@@ -95,7 +133,7 @@ public class PrimaryTxnContext {
         ACTIVE_TRANSACTIONS.remove(txc);
     }
 
-    public void rollback(Consumer<WithTxnContext<Map<String, List<String>>>> mysqlAborter,
+    private void rollbackSecondaries(Consumer<WithTxnContext<Map<String, List<String>>>> mysqlAborter,
             Consumer<WithTxnContext<Map<String, List<String>>>> pgAborter) {
         ABORTED_TRANSACTIONS.add(txc);
 
@@ -103,9 +141,9 @@ public class PrimaryTxnContext {
             var maps = secondaryWrittenKeys.get(dbType);
             for (var map : maps) {
                 if (dbType == DbType.PG) {
-                    pgAborter.accept(new WithTxnContext<>(txc, map));
+                    pgAborter.accept(new WithTxnContext<>(map, txc));
                 } else {
-                    mysqlAborter.accept(new WithTxnContext<>(txc, map));
+                    mysqlAborter.accept(new WithTxnContext<>(map, txc));
                 }
             }
         }

@@ -39,15 +39,7 @@ public class EpoxyDelegate extends OutboundService {
         }
 
         if (!shouldAbort) {
-            var valid = context.validate((keysWithCtx) -> mysqlRestClient.post()
-                    .uri("/epoxy/mysql/validate")
-                    .body(keysWithCtx)
-                    .retrieve()
-                    .body(Boolean.class), (keysWithCtx) -> pgRestClient.post()
-                    .uri("/epoxy/pg/validate")
-                    .body(keysWithCtx)
-                    .retrieve()
-                    .body(Boolean.class));
+            var valid = context.validateSecondaries(mysqlRestClient, pgRestClient);
             shouldAbort = !valid;
         }
 
@@ -55,15 +47,7 @@ public class EpoxyDelegate extends OutboundService {
             return context;
         }
 
-        context.rollback((keysWithCtx) -> mysqlRestClient.post()
-                .uri("/epoxy/mysql/rollback")
-                .body(keysWithCtx)
-                .retrieve()
-                .toBodilessEntity(), (keysWithCtx) -> pgRestClient.post()
-                .uri("/epoxy/pg/rollback")
-                .body(keysWithCtx)
-                .retrieve()
-                .toBodilessEntity());
+        context.rollbackSecondaries(mysqlRestClient, pgRestClient);
 
         throw new GlobalTransactionAbort();
     }

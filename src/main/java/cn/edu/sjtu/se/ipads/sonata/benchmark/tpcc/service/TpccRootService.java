@@ -28,7 +28,9 @@ public class TpccRootService extends RootService {
             params.add("clearHistories", String.valueOf(clearHistories));
 
             mysqlRestClient.post().uri("/tpcc/mysql/init").body(params).retrieve().toBodilessEntity();
+            mysqlRestClient.post().uri("/tpcc/mysql/epoxy/init").body(params).retrieve().toBodilessEntity();
             pgRestClient.post().uri("/tpcc/pg/init").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/pg/epoxy/init").body(params).retrieve().toBodilessEntity();
         }, "loading TPC-C databases", getClass());
     }
 

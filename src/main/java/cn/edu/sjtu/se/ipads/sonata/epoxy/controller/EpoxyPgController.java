@@ -22,17 +22,17 @@ public class EpoxyPgController {
 
     @PostMapping("/validate")
     public boolean epoxyValidate(@RequestBody WithTxnContext<Map<String, List<String>>> keysWithTxnContext) {
-        return primaryService.doEpoxyValidate(keysWithTxnContext.wrapped(), keysWithTxnContext.context());
+        return primaryService.doEpoxyValidate(keysWithTxnContext.wrapped(), keysWithTxnContext.txnContext());
     }
 
     @PostMapping("/commit")
     public void epoxyCommit(@RequestBody WithTxnContext<Map<String, List<String>>> keysWithTxnContext) {
-        primaryService.doEpoxyCommit(keysWithTxnContext.wrapped(), keysWithTxnContext.context());
+        primaryService.doEpoxyCommit(keysWithTxnContext.wrapped(), keysWithTxnContext.txnContext());
     }
 
     @PostMapping("/rollback")
     public void epoxyRollback(@RequestBody WithTxnContext<Map<String, List<String>>> keysWithTxnContext) {
-        primaryService.doEpoxyRollback(keysWithTxnContext.wrapped(), keysWithTxnContext.context());
+        primaryService.doEpoxyRollback(keysWithTxnContext.wrapped(), keysWithTxnContext.txnContext());
     }
 
     @PostMapping("/enableGc")

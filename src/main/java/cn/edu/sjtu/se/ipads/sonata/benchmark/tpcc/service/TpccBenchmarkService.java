@@ -39,9 +39,8 @@ public class TpccBenchmarkService extends BenchmarkService {
     List<Distribution> distributions;
 
     public void init(Duration warmUp, Duration measure, Duration coolDown, int concurrency, int pgPercentage, Mode mode,
-                     int warehouses, int remoteItemChance, boolean clearHistories, int newOrderPercentage,
-                     int paymentPercentage, int orderStatusPercentage, int deliveryPercentage,
-                     int stockLevelPercentage) {
+            int warehouses, int remoteItemChance, boolean clearHistories, int newOrderPercentage, int paymentPercentage,
+            int orderStatusPercentage, int deliveryPercentage, int stockLevelPercentage) {
 
         if (remoteItemChance < 0 || remoteItemChance > 100) {
             throw new IllegalArgumentException(
@@ -116,16 +115,14 @@ public class TpccBenchmarkService extends BenchmarkService {
 
     @Override
     protected Runnable makeWorker(int workerId, Collection<Long> successLatenciesInNs,
-                                  Collection<Long> failureLatenciesInNs, AtomicBoolean stop,
-                                  ConcurrentLinkedQueue<String> stopReasons) {
+            Collection<Long> failureLatenciesInNs, AtomicBoolean stop, ConcurrentLinkedQueue<String> stopReasons) {
         return () -> {
             long warmUpInMs = warmUp.toMillis();
             long warmUpAndMeasureInMs = warmUp.plus(measure).toMillis();
 
             long startTimeInMs = System.currentTimeMillis();
-            long endTimeInMs = startTimeInMs + warmUp.plus(measure)
-                    .plus(coolDown.minus(5, ChronoUnit.SECONDS))
-                    .toMillis();
+            long endTimeInMs =
+                    startTimeInMs + warmUp.plus(measure).plus(coolDown.minus(5, ChronoUnit.SECONDS)).toMillis();
 
             Transaction.TxnType nextTxn = pickOne(mix);
             long nowInMs = System.currentTimeMillis();
@@ -134,16 +131,29 @@ public class TpccBenchmarkService extends BenchmarkService {
                 boolean ok;
 
                 try {
-                    String url = "/tpcc/unit-of-work";
-                    if ((nextTxn == Transaction.TxnType.NO || nextTxn == Transaction.TxnType.PAY)) {
-                        // Only NO and PAY is potentially multi-DB, by ECO / ticket's assumption, only they
-                        // require additional CC
-                        if (mode == TXN) {
-                            url = "/tpcc/unit-of-work-txn";
-                        } else if (mode == TICKET) {
-                            url = "/tpcc/unit-of-work-ticket";
+                    String url;
+                    switch (mode) {
+                        case NO_TXN -> url = "/tpcc/unit-of-work";
+                        case TXN -> {
+                            // By ECO, only multi-DB txn needs additional CC
+                            if ((nextTxn == Transaction.TxnType.NO || nextTxn == Transaction.TxnType.PAY)) {
+                                url = "/tpcc/unit-of-work-txn";
+                            } else {
+                                url = "/tpcc/unit-of-work";
+                            }
                         }
+                        case TICKET -> {
+                            // For ticket methods, only multi-DB txn needs additional CC
+                            if ((nextTxn == Transaction.TxnType.NO || nextTxn == Transaction.TxnType.PAY)) {
+                                url = "/tpcc/unit-of-work-ticket";
+                            } else {
+                                url = "/tpcc/unit-of-work";
+                            }
+                        }
+                        case EPOXY -> url = "/tpcc/pg/epoxy/unit-of-work";
+                        default -> throw new IllegalStateException("Unexpected value: " + mode);
                     }
+
                     ok = Boolean.TRUE.equals(aggregateClient.post()
                             .uri(url)
                             .body(new WorkRequest(distributions.get(workerId), nextTxn))

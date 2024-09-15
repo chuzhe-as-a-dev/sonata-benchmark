@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 
-// PG requires columns referenced to be unique, so we have to drop all foreign keys.
+// Due to multi versioning, and PG requires columns referenced to be unique, we have to drop all foreign keys.
 @Component
 public class PgEpoxyDdl implements Ddl {
     //language=PostgreSQL
@@ -151,8 +151,7 @@ public class PgEpoxyDdl implements Ddl {
                 o_ol_cnt     int       NOT NULL,
                 o_all_local  int       NOT NULL,
                 o_entry_d    timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (o_w_id, o_d_id, o_id, __beginVersion__),
-                UNIQUE (o_w_id, o_d_id, o_c_id, o_id)
+                PRIMARY KEY (o_w_id, o_d_id, o_id, __beginVersion__)
             )""";
 
     //language=PostgreSQL
@@ -167,8 +166,6 @@ public class PgEpoxyDdl implements Ddl {
                 PRIMARY KEY (no_w_id, no_d_id, no_o_id, __beginVersion__)
             )""";
 
-    // No foreign key (ol_supply_w_id, ol_i_id)->tpcc_stock(s_w_id, s_i_id), because with warehouse partitioning, it
-    // causes cross-warehouse references
     //language=PostgreSQL
     static final public String OL_DDL = """
             CREATE TABLE IF NOT EXISTS tpcc.order_line_epoxy_%d (
@@ -226,7 +223,11 @@ public class PgEpoxyDdl implements Ddl {
 
     @Override
     public List<String> order(int wId) {
-        return withEpoxyIndexes(ORD_DDL.formatted(wId, wId), "tpcc.order_epoxy_%d".formatted(wId));
+        var stmts = new java.util.ArrayList<>(
+                withEpoxyIndexes(ORD_DDL.formatted(wId, wId), "tpcc.order_epoxy_%d".formatted(wId)));
+        stmts.add(
+                "create index if not exists wdco on tpcc.order_epoxy_%d (o_w_id, o_d_id, o_c_id, o_id)".formatted(wId));
+        return stmts;
     }
 
     @Override

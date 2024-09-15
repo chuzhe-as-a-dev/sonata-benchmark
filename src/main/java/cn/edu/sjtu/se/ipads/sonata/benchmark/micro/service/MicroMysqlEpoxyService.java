@@ -3,7 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.EpoxyRow;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.TxnContext;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.WriteLockUnavailableException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
@@ -77,10 +77,9 @@ public class MicroMysqlEpoxyService {
 
         // Do read first
         for (int key : readSet) {
-            String sql =
-                    "select value from `micro-epoxy-" + tableId + "` where `key`=?" + secondaryTxnContext.epoxyFilter();
-            var epoxyParams = secondaryTxnContext.epoxyParams();
-            jdbcClient.sql(sql).param(key).params(epoxyParams).query(Integer.class).single();
+            String sql = "select value from `micro-epoxy-" + tableId + "` where `key`=?" +
+                    secondaryTxnContext.getFilterClause();
+            jdbcClient.sql(sql).param(key).params(secondaryTxnContext.getFilterParams()).query(Integer.class).single();
         }
 
         // Do write then
