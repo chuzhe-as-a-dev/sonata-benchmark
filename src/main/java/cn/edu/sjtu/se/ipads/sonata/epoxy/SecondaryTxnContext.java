@@ -3,7 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.epoxy;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.WriteLockUnavailableException;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxyWriteLockUnavailableException;
 import cn.edu.sjtu.se.ipads.sonata.exception.UserAbortException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.Getter;
@@ -67,7 +67,7 @@ public class SecondaryTxnContext {
         try {
             runnable.run();
             return new BranchResult(true, getWrittenKeys());
-        } catch (WriteLockUnavailableException e) {
+        } catch (EpoxyWriteLockUnavailableException | UserAbortException e) {
             return new BranchResult(false, getWrittenKeys());
         }
     }
@@ -76,7 +76,7 @@ public class SecondaryTxnContext {
         try {
             var result = callable.call();
             return new WithBranchResult<>(result, new BranchResult(true, getWrittenKeys()));
-        } catch (WriteLockUnavailableException | UserAbortException e) {
+        } catch (EpoxyWriteLockUnavailableException | UserAbortException e) {
             return new WithBranchResult<>(null, new BranchResult(false, getWrittenKeys()));
         }
     }
@@ -142,7 +142,7 @@ public class SecondaryTxnContext {
         LOCK_MANAGER.get(dbType).get(tableName).putIfAbsent(id, new AtomicBoolean(false));
         boolean available = LOCK_MANAGER.get(dbType).get(tableName).get(id).compareAndSet(false, true);
         if (!available) {
-            throw new WriteLockUnavailableException("MySQL tuple locked");
+            throw new EpoxyWriteLockUnavailableException("MySQL tuple locked");
         } else {
             currentLockedKeys.putIfAbsent(tableName, new HashSet<>());
             currentLockedKeys.get(tableName).add(id);

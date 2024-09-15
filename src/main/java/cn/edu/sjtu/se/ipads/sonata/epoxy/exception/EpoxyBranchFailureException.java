@@ -1,0 +1,11 @@
+package cn.edu.sjtu.se.ipads.sonata.epoxy.exception;
+
+import cn.edu.sjtu.se.ipads.sonata.epoxy.PrimaryTxnContext;
+
+public class EpoxyBranchFailureException extends EpoxyPrimaryException {
+
+    public EpoxyBranchFailureException(PrimaryTxnContext primaryTxnContext) {
+        super(primaryTxnContext, "An Epoxy branch failed with primary context: " + primaryTxnContext);
+    }
+
+}

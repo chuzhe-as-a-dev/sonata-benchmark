@@ -1,8 +1,8 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.MindfulController;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.TpccBranchService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.TpccBranchService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.CustomerFinder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 import java.util.List;
+import java.util.Optional;
 
 public class TpccBranchController extends MindfulController {
     private final TpccBranchService service;
@@ -30,7 +31,7 @@ public class TpccBranchController extends MindfulController {
     }
 
     @PostMapping("/new-order-remote")
-    public List<OrderLine> newOrderRemote(@RequestBody NewOrder.RemoteWork work) throws Exception {
+    public Optional<List<OrderLine>> newOrderRemote(@RequestBody NewOrder.RemoteWork work) throws Exception {
         return invoke(() -> service.doNewOrderRemote(work, null));
     }
 
@@ -40,7 +41,8 @@ public class TpccBranchController extends MindfulController {
     }
 
     @PostMapping("/new-order-remote-ticket")
-    public List<OrderLine> newOrderRemoteTicket(@RequestBody TpccBranchService.WithTicket<NewOrder.RemoteWork> work) throws Exception {
+    public Optional<List<OrderLine>> newOrderRemoteTicket(
+            @RequestBody TpccBranchService.WithTicket<NewOrder.RemoteWork> work) throws Exception {
         return invoke(() -> service.doNewOrderRemote(work.wrapped(), work.ticket()));
     }
 
@@ -50,7 +52,7 @@ public class TpccBranchController extends MindfulController {
     }
 
     @PostMapping("/payment-remote")
-    public CustomerFinder.Customer paymentRemote(@RequestBody Payment.RemoteWork work) throws Exception {
+    public Optional<CustomerFinder.Customer> paymentRemote(@RequestBody Payment.RemoteWork work) throws Exception {
         return invoke(() -> service.doPaymentRemote(work, null));
     }
 
@@ -60,7 +62,7 @@ public class TpccBranchController extends MindfulController {
     }
 
     @PostMapping("/payment-remote-ticket")
-    public CustomerFinder.Customer paymentRemoteTicket(
+    public Optional<CustomerFinder.Customer> paymentRemoteTicket(
             @RequestBody TpccBranchService.WithTicket<Payment.RemoteWork> work) throws Exception {
         return invoke(() -> service.doPaymentRemote(work.wrapped(), work.ticket()));
     }

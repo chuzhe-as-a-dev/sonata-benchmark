@@ -9,6 +9,7 @@ import org.springframework.util.MultiValueMap;
 
 import java.time.Duration;
 import java.util.Collection;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -61,27 +62,20 @@ public class MicroBenchmarkService extends BenchmarkService {
                 params.add("tableSize", tableSize);
 
                 long t0 = System.nanoTime();
-                boolean ok;
+                Boolean ok;
 
                 try {
+                    String url;
                     switch (mode) {
-                        case NO_TXN -> ok = Boolean.TRUE.equals(aggregateClient.post()
-                                .uri("/micro/unit-of-work")
-                                .body(params)
-                                .retrieve()
-                                .body(Boolean.class));
-                        case TXN -> ok = Boolean.TRUE.equals(aggregateClient.post()
-                                .uri("/micro/unit-of-work-txn")
-                                .body(params)
-                                .retrieve()
-                                .body(Boolean.class));
-                        case EPOXY -> ok = Boolean.TRUE.equals(pgRestClient.post()
-                                .uri("/micro/epoxy/pg/unit-of-work")
-                                .body(params)
-                                .retrieve()
-                                .body(Boolean.class));
+                        case NO_TXN -> url = "/micro/unit-of-work";
+                        case TXN -> url = "/micro/unit-of-work-txn";
+                        case EPOXY -> url = "/micro/epoxy/pg/unit-of-work";
                         default -> throw new IllegalStateException("Unexpected value: " + mode);
                     }
+
+                    var client = mode == Mode.EPOXY ? pgRestClient : aggregateClient;
+                    ok = client.post().uri(url).body(params).retrieve().body(Boolean.class);
+                    Objects.requireNonNull(ok, "Micro benchmark work unit response body unavailable");
                 } catch (Exception e) {
                     log.error("Worker stopped due to error: {}", e.getMessage());
                     stop.set(true);

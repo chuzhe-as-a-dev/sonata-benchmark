@@ -3,11 +3,12 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
-import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
+import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
-import java.sql.*;
+import java.sql.Timestamp;
+import java.util.Optional;
 import java.util.function.Function;
 
 public class Payment extends Transaction {
@@ -83,7 +84,8 @@ public class Payment extends Transaction {
         customerFinder = new CustomerFinder(tables, dataSource);
     }
 
-    public void run(int warehouseId, int numWarehouses, Function<RemoteWork, CustomerFinder.Customer> remoter) {
+    public void run(int warehouseId, int numWarehouses,
+            Function<RemoteWork, Optional<CustomerFinder.Customer>> remoter) {
         int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
         float paymentAmount = (float) (Routines.randomNumber(100, 500000) / 100.0);
 
@@ -99,10 +101,11 @@ public class Payment extends Transaction {
         CustomerFinder.Customer customer;
         if (customerWarehouseId != warehouseId) {
             var work = new RemoteWork(customerWarehouseId, customerDistrictId, paymentAmount, warehouseId, districtId);
-            customer = remoter.apply(work);
-            if (customer == null) {
-                throw new GlobalTransactionAbort("Payment abort due to remote customer failure");
+            var optionalCustomer = remoter.apply(work);
+            if (optionalCustomer.isEmpty()) {
+                throw new GlobalTransactionRollbackException("Payment abort due to remote customer failure");
             }
+            customer = optionalCustomer.get();
         } else {
             customer = handleCustomer(customerWarehouseId, customerDistrictId, paymentAmount, warehouseId, districtId);
         }
@@ -112,7 +115,7 @@ public class Payment extends Transaction {
     }
 
     public CustomerFinder.Customer handleCustomer(int customerWarehouseId, int customerDistrictId, float paymentAmount,
-                                                  int paymentWarehouseId, int paymentDistrictId) {
+            int paymentWarehouseId, int paymentDistrictId) {
         CustomerFinder.Customer customer = customerFinder.getCustomer(customerDistrictId, customerWarehouseId);
 
         customer.c_balance -= paymentAmount;
@@ -185,7 +188,7 @@ public class Payment extends Transaction {
     }
 
     private String getCData(int w_id, int districtId, int customerDistrictId, int customerWarehouseId,
-                            float paymentAmount, CustomerFinder.Customer c) {
+            float paymentAmount, CustomerFinder.Customer c) {
         String c_data = jdbcClient.sql(getCustomerData.formatted(customerWarehouseId))
                 .param("c_w_id", customerWarehouseId)
                 .param("c_d_id", customerDistrictId)
@@ -193,7 +196,8 @@ public class Payment extends Transaction {
                 .query(String.class)
                 .single();
 
-        c_data = c.c_id + " " + customerDistrictId + " " + customerWarehouseId + " " + districtId + " " + w_id + " " + paymentAmount + " | " + c_data;
+        c_data = c.c_id + " " + customerDistrictId + " " + customerWarehouseId + " " + districtId + " " + w_id + " " +
+                 paymentAmount + " | " + c_data;
         if (c_data.length() > 500) {
             c_data = c_data.substring(0, 500);
         }
@@ -213,7 +217,8 @@ public class Payment extends Transaction {
                 .update();
         if (result == 0) {
             throw new RuntimeException(
-                    "Error in PYMNT Txn updating Customer c_id=" + c.c_id + " c_w_id=" + customerWarehouseId + " c_d_id=" + customerDistrictId);
+                    "Error in PYMNT Txn updating Customer c_id=" + c.c_id + " c_w_id=" + customerWarehouseId +
+                    " c_d_id=" + customerDistrictId);
         }
     }
 
@@ -229,12 +234,13 @@ public class Payment extends Transaction {
 
         if (result == 0) {
             throw new RuntimeException(
-                    "C_ID=" + c.c_id + " C_W_ID=" + customerWarehouseId + " C_D_ID=" + customerDistrictId + " not found!");
+                    "C_ID=" + c.c_id + " C_W_ID=" + customerWarehouseId + " C_D_ID=" + customerDistrictId +
+                    " not found!");
         }
     }
 
     private void insertHistory(int w_id, int districtId, int customerDistrictId, int customerWarehouseId,
-                               float paymentAmount, String w_name, String d_name, int customerId) {
+            float paymentAmount, String w_name, String d_name, int customerId) {
         if (w_name.length() > 10) {
             w_name = w_name.substring(0, 10);
         }

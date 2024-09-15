@@ -9,10 +9,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
@@ -54,9 +51,10 @@ public class MicroRootService extends RootService {
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
             BranchRequest params = new BranchRequest(i, readSet, writeSet);
-            boolean ok = Boolean.TRUE.equals(client.post().uri(url).body(params).retrieve().body(Boolean.class));
+            Boolean ok = client.post().uri(url).body(params).retrieve().body(Boolean.class);
+            Objects.requireNonNull(ok, "Micro benchmark %d-th branch response body unavailable".formatted(i));
             if (!ok) {
-                throw new BranchFailureException("%d-th branch failed".formatted(i) );
+                throw new BranchFailureException("%d-th branch failed".formatted(i));
             }
         }
     }

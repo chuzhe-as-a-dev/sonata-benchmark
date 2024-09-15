@@ -2,7 +2,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller.TpccRootController;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.epoxy.TpccEpoxyPgService;
-import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
+import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,7 +21,7 @@ public class TpccEpoxyPgController extends TpccEpoxyBranchController {
         try {
             ((TpccEpoxyPgService) service).doWork(request.distribution(), request.type());
             return true;
-        } catch (GlobalTransactionAbort e) {
+        } catch (GlobalTransactionRollbackException e) {
             return false;
         }
     }

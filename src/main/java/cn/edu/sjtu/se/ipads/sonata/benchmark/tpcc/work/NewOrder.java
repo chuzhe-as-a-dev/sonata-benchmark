@@ -1,23 +1,20 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Order;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
-import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
+import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
-import java.sql.*;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.sql.Timestamp;
+import java.util.*;
 import java.util.function.Function;
 
 @Slf4j
@@ -110,7 +107,7 @@ public class NewOrder extends Transaction {
 
 
     public void run(int warehouseId, int numWarehouses, int remoteItemChance,
-                    Function<RemoteWork, List<OrderLine>> remoter) {
+            Function<RemoteWork, Optional<List<OrderLine>>> remoter) {
         int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
         int customerId = Routines.getCustomerId();
 
@@ -180,11 +177,11 @@ public class NewOrder extends Transaction {
         for (var entry : remoteItems.entrySet()) {
             var remoteOrderLines = remoter.apply(
                     new RemoteWork(entry.getKey(), warehouseId, districtId, d_next_o_id, entry.getValue()));
-            if (remoteOrderLines == null) {
-                throw new GlobalTransactionAbort("New order abort due to remote order line failure");
+            if (remoteOrderLines.isEmpty()) {
+                throw new GlobalTransactionRollbackException("New order abort due to remote order line failure");
             }
 
-            orderLines.addAll(remoteOrderLines);
+            orderLines.addAll(remoteOrderLines.get());
         }
 
         jdbcTemplate.batchUpdate(insertOrderLine.formatted(warehouseId),
@@ -220,8 +217,7 @@ public class NewOrder extends Transaction {
     }
 
     private int getStockQuantityAndMakeOrderLine(int w_id, int d_id, int o_id, int ol_supply_w_id,
-                                                 ArrayList<OrderLine> orderLines, int ol_i_id, int ol_quantity,
-                                                 int ol_number) {
+            ArrayList<OrderLine> orderLines, int ol_i_id, int ol_quantity, int ol_number) {
         float i_price = getItemPrice(ol_supply_w_id, ol_i_id);
         float ol_amount = ol_quantity * i_price;
 

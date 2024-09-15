@@ -15,6 +15,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -125,7 +126,7 @@ public class TpccBenchmarkService extends BenchmarkService {
             long nowInMs = System.currentTimeMillis();
             while (nowInMs < endTimeInMs && !stop.get()) {
                 long t0 = System.nanoTime();
-                boolean ok;
+                Boolean ok;
 
                 try {
                     String url;
@@ -151,11 +152,12 @@ public class TpccBenchmarkService extends BenchmarkService {
                         default -> throw new IllegalStateException("Unexpected value: " + mode);
                     }
 
-                    ok = Boolean.TRUE.equals(aggregateClient.post()
+                    ok = aggregateClient.post()
                             .uri(url)
                             .body(new WorkRequest(distributions.get(workerId), nextTxn))
                             .retrieve()
-                            .body(Boolean.class));
+                            .body(Boolean.class);
+                    Objects.requireNonNull(ok, "TPC-C work unit response body unavailable");
                 } catch (Exception e) {
                     log.error("Worker stopped due to error: {}", e.getMessage());
                     stop.set(true);

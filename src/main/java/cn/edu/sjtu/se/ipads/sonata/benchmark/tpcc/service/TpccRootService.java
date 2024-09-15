@@ -4,7 +4,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.base.RootService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
-import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
+import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import cn.edu.sjtu.se.ipads.sonata.util.TimedRunner;
 import io.seata.spring.annotation.GlobalTransactional;
 import lombok.extern.slf4j.Slf4j;
@@ -13,6 +13,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Service
@@ -38,7 +39,7 @@ public class TpccRootService extends RootService {
         boolean ok = doWork(distribution, type, callTicket);
         if (!ok) {
             // In declarative transaction management, we use exceptions to abort transaction.
-            throw new GlobalTransactionAbort();
+            throw new GlobalTransactionRollbackException();
         }
     }
 
@@ -109,19 +110,15 @@ public class TpccRootService extends RootService {
         } else {
             ok = client.post().uri(url).body(distribution).retrieve().body(Boolean.class);
         }
+        Objects.requireNonNull(ok, "TPC-C %s call response body unavailable".formatted(url));
 
-        if (ok == null) {
-            throw new RuntimeException("Call to %s returned an empty body".formatted(url));
-        }
         return ok;
     }
 
     private boolean call(Distribution distribution, boolean callPg, String url) {
         RestClient client = callPg ? pgRestClient : mysqlRestClient;
         Boolean ok = client.post().uri(url).body(distribution).retrieve().body(Boolean.class);
-        if (ok == null) {
-            throw new RuntimeException("Call to %s returned an empty body".formatted(url));
-        }
+        Objects.requireNonNull(ok, "TPC-C %s call response body unavailable".formatted(url));
         return ok;
     }
 }

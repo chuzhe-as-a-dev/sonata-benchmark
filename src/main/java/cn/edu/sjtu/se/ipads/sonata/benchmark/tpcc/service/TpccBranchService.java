@@ -13,6 +13,8 @@ import org.springframework.web.client.RestClient;
 
 import javax.sql.DataSource;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 @Slf4j
 public class TpccBranchService extends OutboundService {
@@ -56,13 +58,17 @@ public class TpccBranchService extends OutboundService {
                 url += "-ticket";
             }
 
-            var typeRef = new ParameterizedTypeReference<List<OrderLine>>() {
+            var typeRef = new ParameterizedTypeReference<Optional<List<OrderLine>>>() {
             };
             if (ts != null) {
                 var body = new WithTicket<NewOrder.RemoteWork>(ts, work);
-                return client.post().uri(url).body(body).retrieve().body(typeRef);
+                var result = client.post().uri(url).body(body).retrieve().body(typeRef);
+                Objects.requireNonNull(result, "TPC-C new-order-remote response body unavailable");
+                return result;
             } else {
-                return client.post().uri(url).body(work).retrieve().body(typeRef);
+                var result = client.post().uri(url).body(work).retrieve().body(typeRef);
+                Objects.requireNonNull(result, "TPC-C new-order-remote response body unavailable");
+                return result;
             }
 
         });
@@ -90,11 +96,17 @@ public class TpccBranchService extends OutboundService {
                 url += "-ticket";
             }
 
+            var typeRef = new ParameterizedTypeReference<Optional<CustomerFinder.Customer>>() {
+            };
             if (ts != null) {
                 var body = new WithTicket<Payment.RemoteWork>(ts, work);
-                return client.post().uri(url).body(body).retrieve().body(CustomerFinder.Customer.class);
+                var result = client.post().uri(url).body(body).retrieve().body(typeRef);
+                Objects.requireNonNull(result, "TPC-C payment-remote response body unavailable");
+                return result;
             } else {
-                return client.post().uri(url).body(work).retrieve().body(CustomerFinder.Customer.class);
+                var result = client.post().uri(url).body(work).retrieve().body(typeRef);
+                Objects.requireNonNull(result, "TPC-C payment-remote response body unavailable");
+                return result;
             }
         });
     }

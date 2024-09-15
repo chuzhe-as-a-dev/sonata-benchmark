@@ -1,7 +1,9 @@
 package cn.edu.sjtu.se.ipads.sonata.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
-import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxyBranchFailureException;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxyValidationFailureException;
+import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -23,32 +25,25 @@ public class EpoxyDelegate extends OutboundService {
 
         PrimaryTxnContext context = epoxyTxnTemplate.begin(jdbcClient);
 
-        boolean shouldAbort = false;
-        while (epoxyTxnTemplate.hasNext()) {
-            var result = epoxyTxnTemplate.doNext();
+        try {
+            while (epoxyTxnTemplate.hasNext()) {
+                var result = epoxyTxnTemplate.doNext();
 
-            if (result.getRight() == null) {
-                throw new RuntimeException("Epoxy branch response body unavailable.");
+                context.addWrittenKeys(result.getLeft(), result.getRight().writtenKeys());
+                if (!result.getRight().success()) {
+                    throw new EpoxyBranchFailureException(context);
+                }
             }
 
-            context.addWrittenKeys(result.getLeft(), result.getRight().writtenKeys());
-            if (!result.getRight().success()) {
-                shouldAbort = true;
-                break;
+            if (!context.validateSecondaries(mysqlRestClient, pgRestClient)) {
+                throw new EpoxyValidationFailureException(context);
             }
-        }
 
-        if (!shouldAbort) {
-            var valid = context.validateSecondaries(mysqlRestClient, pgRestClient);
-            shouldAbort = !valid;
-        }
-
-        if (!shouldAbort) {
             return context;
+        } catch (EpoxyBranchFailureException | EpoxyValidationFailureException e) {
+            context.rollbackSecondaries(mysqlRestClient, pgRestClient);
+            throw new GlobalTransactionRollbackException(e);
         }
 
-        context.rollbackSecondaries(mysqlRestClient, pgRestClient);
-
-        throw new GlobalTransactionAbort();
     }
 }

@@ -26,6 +26,7 @@ import org.springframework.web.client.RestClient;
 import javax.sql.DataSource;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class TpccEpoxyPgService extends TpccEpoxyBranchService {
@@ -108,9 +109,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                                 .body(new WithTxnContext<>(context, primaryTxnContext.getTxc()))
                                 .retrieve()
                                 .body(typeRef);
-                        if (result == null) {
-                            throw new RuntimeException("Epoxy new-order-prologue returned empty body");
-                        }
+                        Objects.requireNonNull(result, "TPC-C epoxy new-order-prologue response body unavailable");
 
                         if (result.branchResult().success()) {
 
@@ -151,9 +150,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                                 .body(new WithTxnContext<>(work, primaryTxnContext.getTxc()))
                                 .retrieve()
                                 .body(typeRef);
-                        if (result == null) {
-                            throw new RuntimeException("Epoxy new-order-remote returned empty body");
-                        }
+                        Objects.requireNonNull(result, "TPC-C epoxy new-order-remote response body unavailable");
 
                         if (result.branchResult().success()) {
                             remoteOrderLines.addAll(result.wrapped());
@@ -179,10 +176,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                                         primaryTxnContext.getTxc()))
                                 .retrieve()
                                 .body(BranchResult.class);
-
-                        if (result == null) {
-                            throw new RuntimeException("Epoxy new-order-epilogue returned empty body");
-                        }
+                        Objects.requireNonNull(result, "TPC-C epoxy new-order-epilogue response body unavailable");
 
                         nextStage = Stage.DONE;
                         return Pair.of(callPg ? DbType.PG : DbType.MySQL, result);
