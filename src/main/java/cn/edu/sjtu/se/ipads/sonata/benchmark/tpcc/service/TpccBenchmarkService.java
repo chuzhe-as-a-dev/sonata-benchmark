@@ -151,8 +151,8 @@ public class TpccBenchmarkService extends BenchmarkService {
                         case EPOXY -> url = "/tpcc/epoxy/pg/unit-of-work";
                         default -> throw new IllegalStateException("Unexpected value: " + mode);
                     }
-
-                    ok = aggregateClient.post()
+                    var client = mode == Mode.EPOXY ? pgRestClient : aggregateClient;
+                    ok = client.post()
                             .uri(url)
                             .body(new WorkRequest(distributions.get(workerId), nextTxn))
                             .retrieve()
