@@ -21,10 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import javax.sql.DataSource;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService.makeWorkingSet;
@@ -75,11 +72,7 @@ public class MicroEpoxyPgService extends OutboundService {
             int existingSize = jdbcClient.sql("select count(distinct key) from micro.\"micro-epoxy-" + i + "\"")
                     .query(Integer.class)
                     .single();
-            if (existingSize > tableSize) {
-                jdbcClient.sql("delete from micro.\"micro-" + i + "\" where key > :table_size")
-                        .param("table_size", tableSize)
-                        .update();
-            } else {
+            if (existingSize < tableSize) {
                 List<EpoxyRow> rows = new ArrayList<>();
                 for (int rowId = existingSize; rowId < tableSize; rowId++) {
                     rows.add(new EpoxyRow(String.valueOf(rowId), 0, Long.MAX_VALUE, rowId, 0));
@@ -119,6 +112,8 @@ public class MicroEpoxyPgService extends OutboundService {
                                 primaryTxnContext.getTxc()))
                         .retrieve()
                         .body(BranchResult.class);
+                Objects.requireNonNull(branchResult,
+                        "Micro benchmark %d-th epoxy branch response body unavailable".formatted(currentBranch));
 
                 currentBranch++;
                 return Pair.of(callPg ? DbType.PG : DbType.MySQL, branchResult);

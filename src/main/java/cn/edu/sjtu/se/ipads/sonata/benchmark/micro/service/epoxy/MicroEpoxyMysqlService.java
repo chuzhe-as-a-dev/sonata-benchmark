@@ -54,11 +54,7 @@ public class MicroEpoxyMysqlService {
             int existingSize = jdbcClient.sql("select count(distinct `key`) from `micro-epoxy-" + i + "`")
                     .query(Integer.class)
                     .single();
-            if (existingSize > tableSize) {
-                jdbcClient.sql("delete from `micro-epoxy-" + i + "` where `key` >= :table_size")
-                        .param("table_size", tableSize)
-                        .update();
-            } else {
+            if (existingSize < tableSize) {
                 List<EpoxyRow> rows = new ArrayList<>();
                 for (int rowId = existingSize; rowId < tableSize; rowId++) {
                     rows.add(new EpoxyRow(String.valueOf(rowId), 0, Long.MAX_VALUE, rowId, 0));

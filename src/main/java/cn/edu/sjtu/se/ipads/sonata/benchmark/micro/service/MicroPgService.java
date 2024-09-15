@@ -38,11 +38,7 @@ public class MicroPgService {
             int existingSize = jdbcClient.sql("select count(*) from micro.\"micro-" + i + "\"")
                     .query(Integer.class)
                     .single();
-            if (existingSize > tableSize) {
-                jdbcClient.sql("delete from micro.\"micro-" + i + "\" where key > :table_size")
-                        .param("table_size", tableSize)
-                        .update();
-            } else {
+            if (existingSize < tableSize) {
                 List<Row> rows = new ArrayList<>();
                 for (int rowId = existingSize; rowId < tableSize; rowId++) {
                     rows.add(new Row(rowId, 0));
