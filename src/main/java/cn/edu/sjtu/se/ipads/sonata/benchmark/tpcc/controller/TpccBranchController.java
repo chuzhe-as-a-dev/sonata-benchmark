@@ -30,7 +30,7 @@ public class TpccBranchController extends MindfulController {
     }
 
     @PostMapping("/new-order-remote")
-    public List<OrderLine> newOrderRemote(@RequestBody NewOrder.RemoteWork work) {
+    public List<OrderLine> newOrderRemote(@RequestBody NewOrder.RemoteWork work) throws Exception {
         return invoke(() -> service.doNewOrderRemote(work, null));
     }
 
@@ -40,7 +40,7 @@ public class TpccBranchController extends MindfulController {
     }
 
     @PostMapping("/new-order-remote-ticket")
-    public List<OrderLine> newOrderRemoteTicket(@RequestBody TpccBranchService.WithTicket<NewOrder.RemoteWork> work) {
+    public List<OrderLine> newOrderRemoteTicket(@RequestBody TpccBranchService.WithTicket<NewOrder.RemoteWork> work) throws Exception {
         return invoke(() -> service.doNewOrderRemote(work.wrapped(), work.ticket()));
     }
 
@@ -50,7 +50,7 @@ public class TpccBranchController extends MindfulController {
     }
 
     @PostMapping("/payment-remote")
-    public CustomerFinder.Customer paymentRemote(@RequestBody Payment.RemoteWork work) {
+    public CustomerFinder.Customer paymentRemote(@RequestBody Payment.RemoteWork work) throws Exception {
         return invoke(() -> service.doPaymentRemote(work, null));
     }
 
@@ -61,7 +61,7 @@ public class TpccBranchController extends MindfulController {
 
     @PostMapping("/payment-remote-ticket")
     public CustomerFinder.Customer paymentRemoteTicket(
-            @RequestBody TpccBranchService.WithTicket<Payment.RemoteWork> work) {
+            @RequestBody TpccBranchService.WithTicket<Payment.RemoteWork> work) throws Exception {
         return invoke(() -> service.doPaymentRemote(work.wrapped(), work.ticket()));
     }
 

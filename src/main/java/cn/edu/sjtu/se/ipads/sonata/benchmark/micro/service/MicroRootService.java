@@ -1,14 +1,13 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.RootService;
-import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
+import cn.edu.sjtu.se.ipads.sonata.exception.BranchFailureException;
 import io.seata.spring.annotation.GlobalTransactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientResponseException;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -38,14 +37,10 @@ public class MicroRootService extends RootService {
 
     @GlobalTransactional(timeoutMills = 10000)
     public void doWorkTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
-        boolean ok = doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
-        if (!ok) {
-            // In declarative transaction management, we use exceptions to abort transaction.
-            throw new GlobalTransactionAbort();
-        }
+        doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
     }
 
-    public boolean doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
+    public void doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
 
         Set<Integer> usedKeys = new HashSet<>();
@@ -58,19 +53,12 @@ public class MicroRootService extends RootService {
             String url = callPg ? "/micro/pg/branch" : "/micro/mysql/branch";
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
-            try {
-                BranchRequest params = new BranchRequest(i, readSet, writeSet);
-                boolean ok = Boolean.TRUE.equals(client.post().uri(url).body(params).retrieve().body(Boolean.class));
-                if (!ok) {
-                    return false;
-                }
-            } catch (RestClientResponseException e) {
-                log.error("{}-th branch request ({}) failed in an unknown manner", i, callPg ? "PostgreSQL" : "MySQL");
-                throw e;
+            BranchRequest params = new BranchRequest(i, readSet, writeSet);
+            boolean ok = Boolean.TRUE.equals(client.post().uri(url).body(params).retrieve().body(Boolean.class));
+            if (!ok) {
+                throw new BranchFailureException("%d-th branch failed".formatted(i) );
             }
         }
-
-        return true;
     }
 
     public static List<Integer> makeWorkingSet(int opsPerBranch, int tableSize, Set<Integer> usedKeys) {

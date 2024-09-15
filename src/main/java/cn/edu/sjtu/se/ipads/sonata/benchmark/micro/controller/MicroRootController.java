@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.controller;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService;
-import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionAbort;
+import cn.edu.sjtu.se.ipads.sonata.exception.BranchFailureException;
 import io.seata.core.exception.TmTransactionException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,7 +31,7 @@ public class MicroRootController {
                                int tableSize) throws Throwable {
         try {
             workService.doWorkTxn(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
-        } catch (GlobalTransactionAbort e) {
+        } catch (BranchFailureException e) {
             return false;
         } catch (UndeclaredThrowableException e) {
             Throwable cause = e.getCause();
@@ -46,6 +46,11 @@ public class MicroRootController {
 
     @PostMapping("/unit-of-work")
     public boolean workUnit(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
-        return workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
+        try {
+            workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
+            return true;
+        } catch (BranchFailureException e) {
+            return false;
+        }
     }
 }

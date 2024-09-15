@@ -1,16 +1,15 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
-import cn.edu.sjtu.se.ipads.sonata.ticket.Routine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.*;
+import cn.edu.sjtu.se.ipads.sonata.ticket.Routine;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientResponseException;
 
 import javax.sql.DataSource;
 import java.util.List;
@@ -57,20 +56,15 @@ public class TpccBranchService extends OutboundService {
                 url += "-ticket";
             }
 
-            try {
-                var typeRef = new ParameterizedTypeReference<List<OrderLine>>() {
-                };
-                if (ts != null) {
-                    var body = new WithTicket<NewOrder.RemoteWork>(ts, work);
-                    return client.post().uri(url).body(body).retrieve().body(typeRef);
-                } else {
-                    return client.post().uri(url).body(work).retrieve().body(typeRef);
-                }
-            } catch (RestClientResponseException e) {
-                log.error("New order remote portion at a {} warehouse failed in an unknown manner",
-                        callPg ? "PostgreSQL" : "MySQL");
-                throw e;
+            var typeRef = new ParameterizedTypeReference<List<OrderLine>>() {
+            };
+            if (ts != null) {
+                var body = new WithTicket<NewOrder.RemoteWork>(ts, work);
+                return client.post().uri(url).body(body).retrieve().body(typeRef);
+            } else {
+                return client.post().uri(url).body(work).retrieve().body(typeRef);
             }
+
         });
     }
 
@@ -96,17 +90,11 @@ public class TpccBranchService extends OutboundService {
                 url += "-ticket";
             }
 
-            try {
-                if (ts != null) {
-                    var body = new WithTicket<Payment.RemoteWork>(ts, work);
-                    return client.post().uri(url).body(body).retrieve().body(CustomerFinder.Customer.class);
-                } else {
-                    return client.post().uri(url).body(work).retrieve().body(CustomerFinder.Customer.class);
-                }
-            } catch (RestClientResponseException e) {
-                log.error("Payment remote portion at a {} warehouse failed in an unknown manner",
-                        callPg ? "PostgreSQL" : "MySQL");
-                throw e;
+            if (ts != null) {
+                var body = new WithTicket<Payment.RemoteWork>(ts, work);
+                return client.post().uri(url).body(body).retrieve().body(CustomerFinder.Customer.class);
+            } else {
+                return client.post().uri(url).body(work).retrieve().body(CustomerFinder.Customer.class);
             }
         });
     }

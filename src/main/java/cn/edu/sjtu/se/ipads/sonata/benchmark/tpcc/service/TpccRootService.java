@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientResponseException;
 
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -62,9 +61,8 @@ public class TpccRootService extends RootService {
             case SL -> {
                 return doStockLevel(dist, pgHomeWarehouse);
             }
+            default -> throw new IllegalStateException("Unexpected value: " + type);
         }
-
-        throw new RuntimeException("Wrong txn type");
     }
 
     public boolean doNewOrder(Distribution distribution, boolean callPg, boolean callTicket) {
@@ -72,18 +70,7 @@ public class TpccRootService extends RootService {
         if (callTicket) {
             url += "-ticket";
         }
-        RestClient client = callPg ? pgRestClient : mysqlRestClient;
-
-        boolean ok;
-        try {
-            ok = call(distribution, callTicket, url, client);
-        } catch (RestClientResponseException e) {
-            log.error("New order transaction at a {} warehouse failed in an unknown manner",
-                    callPg ? "PostgreSQL" : "MySQL");
-            throw e;
-        }
-
-        return ok;
+        return call(distribution, callPg, callTicket, url);
     }
 
     public boolean doPayment(Distribution distribution, boolean callPg, boolean callTicket) {
@@ -91,80 +78,50 @@ public class TpccRootService extends RootService {
         if (callTicket) {
             url += "-ticket";
         }
-        RestClient client = callPg ? pgRestClient : mysqlRestClient;
-
-        boolean ok;
-        try {
-            ok = call(distribution, callTicket, url, client);
-        } catch (RestClientResponseException e) {
-            log.error("Payment transaction at a {} warehouse failed in an unknown manner",
-                    callPg ? "PostgreSQL" : "MySQL");
-            throw e;
-        }
-
-        return ok;
-    }
-
-    private boolean call(Distribution distribution, boolean callTicket, String url, RestClient client) {
-        boolean ok;
-        if (callTicket) {
-            long ts = counter.incrementAndGet();
-            ok = Boolean.TRUE.equals(client.post()
-                    .uri(url)
-                    .body(new TpccBranchService.WithTicket<>(ts, distribution))
-                    .retrieve()
-                    .body(Boolean.class));
-        } else {
-            ok = Boolean.TRUE.equals(client.post().uri(url).body(distribution).retrieve().body(Boolean.class));
-        }
-        return ok;
+        return call(distribution, callPg, callTicket, url);
     }
 
     public boolean doOrderStatus(Distribution distribution, boolean callPg) {
         String url = callPg ? "/tpcc/pg/order-status" : "/tpcc/mysql/order-status";
-        RestClient client = callPg ? pgRestClient : mysqlRestClient;
-
-        boolean ok;
-        try {
-            ok = Boolean.TRUE.equals(client.post().uri(url).body(distribution).retrieve().body(Boolean.class));
-        } catch (RestClientResponseException e) {
-            log.error("Order status transaction at a {} warehouse failed in an unknown manner",
-                    callPg ? "PostgreSQL" : "MySQL");
-            throw e;
-        }
-
-        return ok;
+        return call(distribution, callPg, url);
     }
 
     public boolean doDelivery(Distribution distribution, boolean callPg) {
         String url = callPg ? "/tpcc/pg/delivery" : "/tpcc/mysql/delivery";
-        RestClient client = callPg ? pgRestClient : mysqlRestClient;
-
-        boolean ok;
-        try {
-            ok = Boolean.TRUE.equals(client.post().uri(url).body(distribution).retrieve().body(Boolean.class));
-        } catch (RestClientResponseException e) {
-            log.error("Delivery transaction at a {} warehouse failed in an unknown manner",
-                    callPg ? "PostgreSQL" : "MySQL");
-            throw e;
-        }
-
-        return ok;
+        return call(distribution, callPg, url);
     }
 
     public boolean doStockLevel(Distribution distribution, boolean callPg) {
         String url = callPg ? "/tpcc/pg/stock-level" : "/tpcc/mysql/stock-level";
-        RestClient client = callPg ? pgRestClient : mysqlRestClient;
+        return call(distribution, callPg, url);
+    }
 
-        boolean ok;
-        try {
-            ok = Boolean.TRUE.equals(client.post().uri(url).body(distribution).retrieve().body(Boolean.class));
-        } catch (RestClientResponseException e) {
-            log.error("Stock level transaction at a {} warehouse failed in an unknown manner",
-                    callPg ? "PostgreSQL" : "MySQL");
-            throw e;
+    private boolean call(Distribution distribution, boolean callPg, boolean callTicket, String url) {
+        RestClient client = callPg ? pgRestClient : mysqlRestClient;
+        Boolean ok;
+        if (callTicket) {
+            long ts = counter.incrementAndGet();
+            ok = client.post()
+                    .uri(url)
+                    .body(new TpccBranchService.WithTicket<>(ts, distribution))
+                    .retrieve()
+                    .body(Boolean.class);
+        } else {
+            ok = client.post().uri(url).body(distribution).retrieve().body(Boolean.class);
         }
 
+        if (ok == null) {
+            throw new RuntimeException("Call to %s returned an empty body".formatted(url));
+        }
+        return ok;
+    }
+
+    private boolean call(Distribution distribution, boolean callPg, String url) {
+        RestClient client = callPg ? pgRestClient : mysqlRestClient;
+        Boolean ok = client.post().uri(url).body(distribution).retrieve().body(Boolean.class);
+        if (ok == null) {
+            throw new RuntimeException("Call to %s returned an empty body".formatted(url));
+        }
         return ok;
     }
 }
