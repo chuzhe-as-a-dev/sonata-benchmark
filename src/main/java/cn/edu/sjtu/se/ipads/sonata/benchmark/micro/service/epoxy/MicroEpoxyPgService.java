@@ -9,7 +9,6 @@ import cn.edu.sjtu.se.ipads.sonata.epoxy.PrimaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
 import org.apache.commons.lang3.tuple.Pair;
@@ -108,8 +107,8 @@ public class MicroEpoxyPgService extends OutboundService {
 
                 var branchResult = client.post()
                         .uri(url)
-                        .body(new WithTxnContext<>(new MicroRootService.BranchRequest(currentBranch, readSet, writeSet),
-                                primaryTxnContext.getTxc()))
+                        .body(primaryTxnContext.wrap(
+                                new MicroRootService.BranchRequest(currentBranch, readSet, writeSet)))
                         .retrieve()
                         .body(BranchResult.class);
                 Objects.requireNonNull(branchResult,

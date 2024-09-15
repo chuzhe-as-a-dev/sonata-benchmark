@@ -25,7 +25,7 @@ import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder.RemoteWor
 import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder.Item;
 
 @Slf4j
-public class NewOrder extends EpoxyTransaction {
+public class EpoxyNewOrder extends EpoxyTransaction {
 
     public static class Context {
         public final int warehouseId;
@@ -88,11 +88,11 @@ public class NewOrder extends EpoxyTransaction {
                and s_w_id = ?""".formatted(tables.stock());
 
 
-    public NewOrder(Tables tables, DataSource dataSource, DbType dbType) {
+    public EpoxyNewOrder(Tables tables, DataSource dataSource, DbType dbType) {
         super(tables, dataSource, dbType);
     }
 
-    public Context makeOne(int warehouseId, int numWarehouses, int remoteItemChance) {
+    public Context makeContext(int warehouseId, int numWarehouses, int remoteItemChance) {
         int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
         int customerId = Routines.getCustomerId();
 

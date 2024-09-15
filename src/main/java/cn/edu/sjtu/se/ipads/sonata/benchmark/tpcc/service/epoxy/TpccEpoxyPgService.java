@@ -7,13 +7,13 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder.RemoteWork;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyNewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyPayment;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyDelegate;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnTemplate;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.PrimaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
 import org.apache.commons.lang3.tuple.Pair;
@@ -60,9 +60,9 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             case NO -> {
                 return genNewOrder(dist);
             }
-//            case PAY -> {
-//                return genPayment(dist);
-//            }
+            case PAY -> {
+                return genPayment(dist);
+            }
 //            case OS -> {
 //                return genOrderStatus(dist);
 //            }
@@ -81,7 +81,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             enum Stage {PROLOGUE, REMOTE, EPILOGUE, DONE}
 
             // Prepare input at PG, even if the home warehouse is at MySQL
-            final NewOrder.Context context = newOrder.makeOne(dist.warehouseId(), dist.numWarehouses(),
+            final EpoxyNewOrder.Context context = newOrder.makeContext(dist.warehouseId(), dist.numWarehouses(),
                     dist.remoteItemChance());
             final List<OrderLine> remoteOrderLines = new ArrayList<>();
 
@@ -106,7 +106,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         };
                         var result = client.post()
                                 .uri(url)
-                                .body(new WithTxnContext<>(context, primaryTxnContext.getTxc()))
+                                .body(primaryTxnContext.wrap(context))
                                 .retrieve()
                                 .body(typeRef);
                         Objects.requireNonNull(result, "TPC-C epoxy new-order-prologue response body unavailable");
@@ -134,7 +134,6 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         }
 
                         return Pair.of(callPg ? DbType.PG : DbType.MySQL, result.branchResult());
-
                     }
                     case REMOTE -> {
                         var work = remoteWorks.get(nextRemoteWork);
@@ -145,11 +144,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
 
                         var typeRef = new ParameterizedTypeReference<WithBranchResult<List<OrderLine>>>() {
                         };
-                        var result = client.post()
-                                .uri(url)
-                                .body(new WithTxnContext<>(work, primaryTxnContext.getTxc()))
-                                .retrieve()
-                                .body(typeRef);
+                        var result = client.post().uri(url).body(primaryTxnContext.wrap(work)).retrieve().body(typeRef);
                         Objects.requireNonNull(result, "TPC-C epoxy new-order-remote response body unavailable");
 
                         if (result.branchResult().success()) {
@@ -163,7 +158,6 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         }
 
                         return Pair.of(callPg ? DbType.PG : DbType.MySQL, result.branchResult());
-
                     }
                     case EPILOGUE -> {
                         boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
@@ -172,57 +166,107 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
 
                         var result = client.post()
                                 .uri(url)
-                                .body(new WithTxnContext<>(new NewOrderEndRequest(context, remoteOrderLines),
-                                        primaryTxnContext.getTxc()))
+                                .body(primaryTxnContext.wrap(new NewOrderEndRequest(context, remoteOrderLines)))
                                 .retrieve()
                                 .body(BranchResult.class);
                         Objects.requireNonNull(result, "TPC-C epoxy new-order-epilogue response body unavailable");
 
                         nextStage = Stage.DONE;
                         return Pair.of(callPg ? DbType.PG : DbType.MySQL, result);
-
                     }
-
                     default -> throw new IllegalStateException("Unexpected value: " + nextStage);
                 }
             }
         };
     }
 
-//    public boolean genPayment(Distribution dist, boolean callPg) {
-//        String url = callPg ? "/tpcc/pg/payment" : "/tpcc/mysql/payment";
-//        if (callTicket) {
-//            url += "-ticket";
-//        }
-//        RestClient client = callPg ? pgRestClient : mysqlRestClient;
-//
-//        boolean ok;
-//        try {
-//            ok = call(distribution, callTicket, url, client);
-//        } catch (RestClientResponseException e) {
-//            log.error("Payment transaction at a {} warehouse failed in an unknown manner",
-//                    callPg ? "PostgreSQL" : "MySQL");
-//            throw e;
-//        }
-//
-//        return ok;
-//    }
-//
-//    private boolean call(Distribution dist, String url, RestClient client) {
-//        boolean ok;
-//        if (callTicket) {
-//            long ts = counter.incrementAndGet();
-//            ok = Boolean.TRUE.equals(client.post()
-//                    .uri(url)
-//                    .body(new TpccBranchService.WithTicket<>(ts, distribution))
-//                    .retrieve()
-//                    .body(Boolean.class));
-//        } else {
-//            ok = Boolean.TRUE.equals(client.post().uri(url).body(distribution).retrieve().body(Boolean.class));
-//        }
-//        return ok;
-//    }
-//
+    public EpoxyTxnTemplate genPayment(Distribution dist) {
+        return new EpoxyTxnTemplate() {
+            enum Stage {PROLOGUE, REMOTE, EPILOGUE, DONE}
+
+            EpoxyPayment.Context context = payment.makeContext(dist.warehouseId(), dist.numWarehouses());
+            Stage nextStage = Stage.PROLOGUE;
+
+            @Override
+            protected boolean hasNext() {
+                return nextStage != Stage.DONE;
+            }
+
+            @Override
+            protected Pair<DbType, BranchResult> doNext() {
+                switch (nextStage) {
+                    case PROLOGUE -> {
+                        boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
+                        String url = callPg ? "/tpcc/epoxy/pg/payment-prologue" : "/tpcc/epoxy/mysql/payment-prologue";
+                        RestClient client = callPg ? pgRestClient : mysqlRestClient;
+
+                        var typeRef = new ParameterizedTypeReference<WithBranchResult<EpoxyPayment.Context>>() {
+                        };
+                        var result = client.post()
+                                .uri(url)
+                                .body(primaryTxnContext.wrap(context))
+                                .retrieve()
+                                .body(typeRef);
+                        Objects.requireNonNull(result, "TPC-C epoxy payment-prologue response body unavailable");
+
+                        if (result.branchResult().success()) {
+                            context = result.wrapped();
+                            if (context.isLocalCustomer()) {
+                                // when local, handle customer & epilogue is included in the prologue call, so we are done
+                                nextStage = Stage.DONE;
+                            } else {
+                                nextStage = Stage.REMOTE;
+                            }
+                        } else {
+                            nextStage = Stage.DONE;
+                        }
+
+                        return Pair.of(callPg ? DbType.PG : DbType.MySQL, result.branchResult());
+                    }
+                    case REMOTE -> {
+                        int remoteWarehouseId = context.customerWarehouseId;
+                        boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
+                        String url = callPg ? "/tpcc/epoxy/pg/payment-remote" : "/tpcc/epoxy/mysql/payment-remote";
+                        RestClient client = callPg ? pgRestClient : mysqlRestClient;
+
+                        var typeRef = new ParameterizedTypeReference<WithBranchResult<EpoxyPayment.Context>>() {
+                        };
+                        var result = client.post()
+                                .uri(url)
+                                .body(primaryTxnContext.wrap(context))
+                                .retrieve()
+                                .body(typeRef);
+                        Objects.requireNonNull(result, "TPC-C epoxy payment-remote response body unavailable");
+
+                        if (result.branchResult().success()) {
+                            nextStage = Stage.EPILOGUE;
+                        } else {
+                            nextStage = Stage.DONE;
+                        }
+
+                        return Pair.of(callPg ? DbType.PG : DbType.MySQL, result.branchResult());
+                    }
+                    case EPILOGUE -> {
+                        boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
+                        String url = callPg ? "/tpcc/epoxy/pg/payment-epilogue" : "/tpcc/epoxy/mysql/payment-epilogue";
+                        RestClient client = callPg ? pgRestClient : mysqlRestClient;
+
+                        var result = client.post()
+                                .uri(url)
+                                .body(primaryTxnContext.wrap(context))
+                                .retrieve()
+                                .body(BranchResult.class);
+                        Objects.requireNonNull(result, "TPC-C epoxy payment-epilogue response body unavailable");
+
+                        nextStage = Stage.DONE;
+                        return Pair.of(callPg ? DbType.PG : DbType.MySQL, result);
+                    }
+                    default -> throw new IllegalStateException("Unexpected value: " + nextStage);
+                }
+            }
+        };
+    }
+
 //    public boolean genOrderStatus(Distribution dist, boolean callPg) {
 //        String url = callPg ? "/tpcc/pg/order-status" : "/tpcc/mysql/order-status";
 //        RestClient client = callPg ? pgRestClient : mysqlRestClient;

@@ -56,6 +56,10 @@ public class PrimaryTxnContext {
         ACTIVE_TRANSACTIONS_LOCK.readLock().unlock();
     }
 
+    public <T> WithTxnContext<T> wrap(T toWrap) {
+        return new WithTxnContext<>(toWrap, txc);
+    }
+
     public void addWrittenKeys(DbType dbType, Map<String, List<String>> writtenKeys) {
         // We don't merge maps, as it is derived from the assumption that there is only a single DB instance for each DB
         // type. In general, there can be many, and we need to send individual, different validate/commit/rollback
@@ -109,9 +113,9 @@ public class PrimaryTxnContext {
             var maps = secondaryWrittenKeys.get(dbType);
             for (var map : maps) {
                 if (dbType == DbType.PG) {
-                    valid &= pgValidator.apply(new WithTxnContext<>(map, txc));
+                    valid &= pgValidator.apply(wrap(map));
                 } else {
-                    valid &= mysqlValidator.apply(new WithTxnContext<>(map, txc));
+                    valid &= mysqlValidator.apply(wrap(map));
                 }
             }
         }
@@ -125,9 +129,9 @@ public class PrimaryTxnContext {
             var maps = secondaryWrittenKeys.get(dbType);
             for (var map : maps) {
                 if (dbType == DbType.PG) {
-                    pgCommitter.accept(new WithTxnContext<>(map, txc));
+                    pgCommitter.accept(wrap(map));
                 } else {
-                    mysqlCommitter.accept(new WithTxnContext<>(map, txc));
+                    mysqlCommitter.accept(wrap(map));
                 }
             }
         }
@@ -143,9 +147,9 @@ public class PrimaryTxnContext {
             var maps = secondaryWrittenKeys.get(dbType);
             for (var map : maps) {
                 if (dbType == DbType.PG) {
-                    pgAborter.accept(new WithTxnContext<>(map, txc));
+                    pgAborter.accept(wrap(map));
                 } else {
-                    mysqlAborter.accept(new WithTxnContext<>(map, txc));
+                    mysqlAborter.accept(wrap(map));
                 }
             }
         }
