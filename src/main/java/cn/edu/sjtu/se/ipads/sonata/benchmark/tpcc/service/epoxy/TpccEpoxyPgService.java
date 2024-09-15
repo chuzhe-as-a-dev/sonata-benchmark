@@ -6,8 +6,8 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.PgTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder.RemoteWork;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyDelegate;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnTemplate;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.PrimaryTxnContext;
@@ -28,11 +28,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Service
-public class TpccPgEpoxyService extends TpccEpoxyBranchService {
+public class TpccEpoxyPgService extends TpccEpoxyBranchService {
 
     private final EpoxyDelegate epoxyDelegate;
 
-    public TpccPgEpoxyService(PgEpoxyLoader loader, @Qualifier("pgDataSource") DataSource dataSource, PgTables tables,
+    public TpccEpoxyPgService(PgEpoxyLoader loader, @Qualifier("pgDataSource") DataSource dataSource, PgTables tables,
             EpoxyDelegate epoxyDelegate) {
         super(loader, dataSource, tables, DbType.PG);
         this.epoxyDelegate = epoxyDelegate;
@@ -98,7 +98,7 @@ public class TpccPgEpoxyService extends TpccEpoxyBranchService {
                 switch (nextStage) {
                     case PROLOGUE -> {
                         boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
-                        String url = callPg ? "/tpcc/pg/epoxy/new-order-prologue" : "/tpcc/mysql/epoxy/new-order-prologue";
+                        String url = callPg ? "/tpcc/epoxy/pg/new-order-prologue" : "/tpcc/epoxy/mysql/new-order-prologue";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         var typeRef = new ParameterizedTypeReference<WithBranchResult<Integer>>() {
@@ -141,7 +141,7 @@ public class TpccPgEpoxyService extends TpccEpoxyBranchService {
                         var work = remoteWorks.get(nextRemoteWork);
                         int remoteWarehouseId = work.supplierWarehouseId();
                         boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
-                        String url = callPg ? "/tpcc/pg/epoxy/new-order-remote" : "/tpcc/mysql/epoxy/new-order-remote";
+                        String url = callPg ? "/tpcc/epoxy/pg/new-order-remote" : "/tpcc/epoxy/mysql/new-order-remote";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         var typeRef = new ParameterizedTypeReference<WithBranchResult<List<OrderLine>>>() {
@@ -170,7 +170,7 @@ public class TpccPgEpoxyService extends TpccEpoxyBranchService {
                     }
                     case EPILOGUE -> {
                         boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
-                        String url = callPg ? "/tpcc/pg/epoxy/new-order-epilogue" : "/tpcc/mysql/epoxy/new-order-epilogue";
+                        String url = callPg ? "/tpcc/epoxy/pg/new-order-epilogue" : "/tpcc/epoxy/mysql/new-order-epilogue";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         var result = client.post()

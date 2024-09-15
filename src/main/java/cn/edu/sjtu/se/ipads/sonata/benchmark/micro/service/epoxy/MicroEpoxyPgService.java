@@ -1,12 +1,15 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.EpoxyRow;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.*;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyDelegate;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnTemplate;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.PrimaryTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.WriteLockUnavailableException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
 import org.apache.commons.lang3.tuple.Pair;
@@ -25,16 +28,17 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService.makeWorkingSet;
+import static cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext.repeatUntilSuccess;
 
 @Service
-public class MicroPgEpoxyService extends OutboundService {
+public class MicroEpoxyPgService extends OutboundService {
     private final JdbcClient jdbcClient;
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
     private final EpoxyDelegate epoxyDelegate;
 
     private int numTable;
 
-    public MicroPgEpoxyService(@Qualifier("pgDataSource") DataSource pgDataSource, EpoxyDelegate epoxyDelegate) {
+    public MicroEpoxyPgService(@Qualifier("pgDataSource") DataSource pgDataSource, EpoxyDelegate epoxyDelegate) {
         this.jdbcClient = JdbcClient.create(pgDataSource);
         this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(pgDataSource);
         this.epoxyDelegate = epoxyDelegate;
@@ -106,7 +110,7 @@ public class MicroPgEpoxyService extends OutboundService {
                 var writeSet = makeWorkingSet(writesPerBranch, tableSize, usedKeys);
 
                 boolean callPg = ThreadLocalRandom.current().nextInt(100) < pgPercentage;
-                String url = callPg ? "/micro/pg/epoxy/branch" : "/micro/mysql/epoxy/branch";
+                String url = callPg ? "/micro/epoxy/pg/branch" : "/micro/epoxy/mysql/branch";
                 RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                 var branchResult = client.post()
@@ -126,26 +130,27 @@ public class MicroPgEpoxyService extends OutboundService {
 
     public BranchResult doEpoxyBranch(int tableId, List<Integer> readSet, List<Integer> writeSet, TxnContext context) {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, context);
+        return secondaryTxnContext.doBranch(() -> {
+            // Do read first
+            for (int key : readSet) {
+                String sql = "select value from micro.\"micro-epoxy-" + tableId + "\" where key=?" +
+                             secondaryTxnContext.getFilterClause();
+                repeatUntilSuccess(() -> {
+                    jdbcClient.sql(sql)
+                            .param(key)
+                            .params(secondaryTxnContext.getFilterParams())
+                            .query(Integer.class)
+                            .single();
+                });
+            }
 
-        // Do read first
-        for (int key : readSet) {
-            String sql = "select value from micro.\"micro-epoxy-" + tableId + "\" where key=?" +
-                    secondaryTxnContext.getFilterClause();
-            jdbcClient.sql(sql).param(key).params(secondaryTxnContext.getFilterParams()).query(Integer.class).single();
-        }
-
-        // Do write then
-        try {
+            // Do write then
             for (int key : writeSet) {
                 // Epoxy cannot do an increment without reading first, so we just set the value to a random integer.
                 secondaryTxnContext.upsert(DbType.PG, "micro.\"micro-epoxy-" + tableId + "\"", String.valueOf(key), key,
                         ThreadLocalRandom.current().nextInt());
             }
-        } catch (WriteLockUnavailableException e) {
-            return new BranchResult(false, secondaryTxnContext.getWrittenKeys());
-        }
-
-        return new BranchResult(true, secondaryTxnContext.getWrittenKeys());
+        });
     }
 
     public void consistencyAudit() {

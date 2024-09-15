@@ -10,7 +10,10 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
@@ -26,7 +29,9 @@ public class MicroRootService extends RootService {
         params.add("tableSize", tableSize);
         params.add("tables", tables);
         mysqlRestClient.post().uri("/micro/mysql/init").body(params).retrieve().toBodilessEntity();
+        mysqlRestClient.post().uri("/micro/epoxy/mysql/init").body(params).retrieve().toBodilessEntity();
         pgRestClient.post().uri("/micro/pg/init").body(params).retrieve().toBodilessEntity();
+        pgRestClient.post().uri("/micro/epoxy/pg/init").body(params).retrieve().toBodilessEntity();
 
         log.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
     }
@@ -60,8 +65,7 @@ public class MicroRootService extends RootService {
                     return false;
                 }
             } catch (RestClientResponseException e) {
-                log.error("{}-th branch request ({}) failed in an unknown manner", i,
-                        callPg ? "PostgreSQL" : "MySQL");
+                log.error("{}-th branch request ({}) failed in an unknown manner", i, callPg ? "PostgreSQL" : "MySQL");
                 throw e;
             }
         }

@@ -76,7 +76,7 @@ public class MicroBenchmarkService extends BenchmarkService {
                                 .retrieve()
                                 .body(Boolean.class));
                         case EPOXY -> ok = Boolean.TRUE.equals(pgRestClient.post()
-                                .uri("/micro/pg/unit-of-work-epoxy")
+                                .uri("/micro/epoxy/pg/unit-of-work")
                                 .body(params)
                                 .retrieve()
                                 .body(Boolean.class));
@@ -107,7 +107,7 @@ public class MicroBenchmarkService extends BenchmarkService {
     @Override
     protected void postRun() {
         super.postRun();
-        mysqlRestClient.post().uri("/micro/mysql/epoxy/audit").retrieve().toBodilessEntity();
-        mysqlRestClient.post().uri("/micro/pg/epoxy/audit").retrieve().toBodilessEntity();
+        mysqlRestClient.post().uri("/micro/epoxy/mysql/audit").retrieve().toBodilessEntity();
+        mysqlRestClient.post().uri("/micro/epoxy/pg/audit").retrieve().toBodilessEntity();
     }
 }

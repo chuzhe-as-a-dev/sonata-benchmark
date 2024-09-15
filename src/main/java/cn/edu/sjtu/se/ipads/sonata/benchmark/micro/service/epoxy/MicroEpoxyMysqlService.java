@@ -1,10 +1,9 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.EpoxyRow;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.WriteLockUnavailableException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -18,14 +17,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
+import static cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext.repeatUntilSuccess;
+
 @Service
-public class MicroMysqlEpoxyService {
+public class MicroEpoxyMysqlService {
     private final JdbcClient jdbcClient;
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
     private int numTable;
 
-    public MicroMysqlEpoxyService(@Qualifier("mysqlDataSource") DataSource mysqlDataSource) {
+    public MicroEpoxyMysqlService(@Qualifier("mysqlDataSource") DataSource mysqlDataSource) {
         this.jdbcClient = JdbcClient.create(mysqlDataSource);
         this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(mysqlDataSource);
     }
@@ -74,26 +75,27 @@ public class MicroMysqlEpoxyService {
 
     public BranchResult doEpoxyBranch(int tableId, List<Integer> readSet, List<Integer> writeSet, TxnContext context) {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, context);
+        return secondaryTxnContext.doBranch(() -> {
+            // Do read first
+            for (int key : readSet) {
+                String sql = "select value from `micro-epoxy-" + tableId + "` where `key`=?" +
+                             secondaryTxnContext.getFilterClause();
+                repeatUntilSuccess(() -> {
+                    jdbcClient.sql(sql)
+                            .param(key)
+                            .params(secondaryTxnContext.getFilterParams())
+                            .query(Integer.class)
+                            .single();
+                });
+            }
 
-        // Do read first
-        for (int key : readSet) {
-            String sql = "select value from `micro-epoxy-" + tableId + "` where `key`=?" +
-                    secondaryTxnContext.getFilterClause();
-            jdbcClient.sql(sql).param(key).params(secondaryTxnContext.getFilterParams()).query(Integer.class).single();
-        }
-
-        // Do write then
-        try {
+            // Do write then
             for (int key : writeSet) {
                 // Epoxy cannot do an increment without reading first, so we just set the value to a random integer.
                 secondaryTxnContext.upsert(DbType.MySQL, "`micro-epoxy-" + tableId + "`", String.valueOf(key), key,
                         ThreadLocalRandom.current().nextInt());
             }
-        } catch (WriteLockUnavailableException e) {
-            return new BranchResult(false, secondaryTxnContext.getWrittenKeys());
-        }
-
-        return new BranchResult(true, secondaryTxnContext.getWrittenKeys());
+        });
     }
 
     public void consistencyAudit() {

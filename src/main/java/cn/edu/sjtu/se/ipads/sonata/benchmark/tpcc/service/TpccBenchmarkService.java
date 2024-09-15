@@ -19,9 +19,6 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static cn.edu.sjtu.se.ipads.sonata.benchmark.Mode.TICKET;
-import static cn.edu.sjtu.se.ipads.sonata.benchmark.Mode.TXN;
-
 @Service
 @Slf4j
 public class TpccBenchmarkService extends BenchmarkService {
@@ -36,7 +33,7 @@ public class TpccBenchmarkService extends BenchmarkService {
     }
 
     private Mix mix;
-    List<Distribution> distributions;
+    private List<Distribution> distributions;
 
     public void init(Duration warmUp, Duration measure, Duration coolDown, int concurrency, int pgPercentage, Mode mode,
             int warehouses, int remoteItemChance, boolean clearHistories, int newOrderPercentage, int paymentPercentage,
@@ -150,7 +147,7 @@ public class TpccBenchmarkService extends BenchmarkService {
                                 url = "/tpcc/unit-of-work";
                             }
                         }
-                        case EPOXY -> url = "/tpcc/pg/epoxy/unit-of-work";
+                        case EPOXY -> url = "/tpcc/epoxy/pg/unit-of-work";
                         default -> throw new IllegalStateException("Unexpected value: " + mode);
                     }
 

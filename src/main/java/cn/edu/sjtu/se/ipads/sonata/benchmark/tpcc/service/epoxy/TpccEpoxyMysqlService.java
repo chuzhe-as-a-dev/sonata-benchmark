@@ -11,11 +11,11 @@ import org.springframework.stereotype.Service;
 import javax.sql.DataSource;
 
 @Service
-public class TpccMysqlEpoxyService extends TpccEpoxyBranchService {
+public class TpccEpoxyMysqlService extends TpccEpoxyBranchService {
 
     private final JdbcClient jdbcClient;
 
-    public TpccMysqlEpoxyService(MysqlEpoxyLoader loader, @Qualifier("mysqlDataSource") DataSource dataSource,
+    public TpccEpoxyMysqlService(MysqlEpoxyLoader loader, @Qualifier("mysqlDataSource") DataSource dataSource,
             MysqlTables tables) {
         super(loader, dataSource, tables, DbType.MySQL);
         jdbcClient = JdbcClient.create(dataSource);
