@@ -10,13 +10,11 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyNewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyPayment;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyStockLevel;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyDelegate;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnCallback;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnTemplate;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.PrimaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
-import org.apache.commons.lang3.tuple.Pair;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -31,12 +29,12 @@ import java.util.Objects;
 @Service
 public class TpccEpoxyPgService extends TpccEpoxyBranchService {
 
-    private final EpoxyDelegate epoxyDelegate;
+    private final EpoxyTxnTemplate epoxyTxnTemplate;
 
     public TpccEpoxyPgService(PgEpoxyLoader loader, @Qualifier("pgDataSource") DataSource dataSource, PgTables tables,
-            EpoxyDelegate epoxyDelegate) {
+            EpoxyTxnTemplate epoxyTxnTemplate) {
         super(loader, dataSource, tables, DbType.PG);
-        this.epoxyDelegate = epoxyDelegate;
+        this.epoxyTxnTemplate = epoxyTxnTemplate;
         JdbcClient jdbcClient = JdbcClient.create(dataSource);
 
         // Aborting uncommitted prepared only here (not every time init is called), due to sharing helpers whose life
@@ -50,12 +48,11 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
     }
 
     public void doWork(Distribution dist, Transaction.TxnType type) {
-        EpoxyTxnTemplate template = genTemplate(dist, type);
-        PrimaryTxnContext context = epoxyDelegate.doPgTxnPart(template);
-        context.commitSecondaries(mysqlRestClient, pgRestClient);
+        EpoxyTxnCallback callback = genTemplate(dist, type);
+        epoxyTxnTemplate.execute(callback);
     }
 
-    public EpoxyTxnTemplate genTemplate(Distribution dist, Transaction.TxnType type) {
+    public EpoxyTxnCallback genTemplate(Distribution dist, Transaction.TxnType type) {
         switch (type) {
             case NO -> {
                 return genNewOrder(dist);
@@ -76,8 +73,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
         }
     }
 
-    public EpoxyTxnTemplate genNewOrder(Distribution dist) {
-        return new EpoxyTxnTemplate() {
+    public EpoxyTxnCallback genNewOrder(Distribution dist) {
+        return new EpoxyTxnCallback() {
             enum Stage {PROLOGUE, REMOTE, EPILOGUE, DONE}
 
             // Prepare input at PG, even if the home warehouse is at MySQL
@@ -95,7 +92,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected Pair<DbType, WithBranchResult.Result> doNext() {
+            protected WithBranchResult<DbType> doNext() {
                 switch (nextStage) {
                     case PROLOGUE -> {
                         boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
@@ -133,7 +130,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                             nextStage = Stage.DONE;
                         }
 
-                        return Pair.of(callPg ? DbType.PG : DbType.MySQL, result.result());
+                        return result.result().wrap(callPg ? DbType.PG : DbType.MySQL);
                     }
                     case REMOTE -> {
                         var work = remoteWorks.get(nextRemoteWork);
@@ -157,7 +154,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                             nextStage = Stage.DONE;
                         }
 
-                        return Pair.of(callPg ? DbType.PG : DbType.MySQL, result.result());
+                        return result.result().wrap(callPg ? DbType.PG : DbType.MySQL);
                     }
                     case EPILOGUE -> {
                         boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
@@ -172,7 +169,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         Objects.requireNonNull(result, "TPC-C epoxy new-order-epilogue response body unavailable");
 
                         nextStage = Stage.DONE;
-                        return Pair.of(callPg ? DbType.PG : DbType.MySQL, result.result());
+                        return result.result().wrap(callPg ? DbType.PG : DbType.MySQL);
                     }
                     default -> throw new IllegalStateException("Unexpected value: " + nextStage);
                 }
@@ -180,8 +177,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
         };
     }
 
-    public EpoxyTxnTemplate genPayment(Distribution dist) {
-        return new EpoxyTxnTemplate() {
+    public EpoxyTxnCallback genPayment(Distribution dist) {
+        return new EpoxyTxnCallback() {
             enum Stage {PROLOGUE, REMOTE, EPILOGUE, DONE}
 
             EpoxyPayment.Context context = payment.makeContext(dist.warehouseId(), dist.numWarehouses());
@@ -193,7 +190,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected Pair<DbType, WithBranchResult.Result> doNext() {
+            protected WithBranchResult<DbType> doNext() {
                 switch (nextStage) {
                     case PROLOGUE -> {
                         boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
@@ -221,7 +218,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                             nextStage = Stage.DONE;
                         }
 
-                        return Pair.of(callPg ? DbType.PG : DbType.MySQL, result.result());
+                        return result.result().wrap(callPg ? DbType.PG : DbType.MySQL);
                     }
                     case REMOTE -> {
                         int remoteWarehouseId = context.customerWarehouseId;
@@ -244,7 +241,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                             nextStage = Stage.DONE;
                         }
 
-                        return Pair.of(callPg ? DbType.PG : DbType.MySQL, result.result());
+                        return result.result().wrap(callPg ? DbType.PG : DbType.MySQL);
                     }
                     case EPILOGUE -> {
                         boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
@@ -259,7 +256,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         Objects.requireNonNull(result, "TPC-C epoxy payment-epilogue response body unavailable");
 
                         nextStage = Stage.DONE;
-                        return Pair.of(callPg ? DbType.PG : DbType.MySQL, result.result());
+                        return result.result().wrap(callPg ? DbType.PG : DbType.MySQL);
                     }
                     default -> throw new IllegalStateException("Unexpected value: " + nextStage);
                 }
@@ -267,8 +264,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
         };
     }
 
-    public EpoxyTxnTemplate genOrderStatus(Distribution dist) {
-        return new EpoxyTxnTemplate() {
+    public EpoxyTxnCallback genOrderStatus(Distribution dist) {
+        return new EpoxyTxnCallback() {
             enum Stage {RUN, DONE}
 
             Stage nextStage = Stage.RUN;
@@ -279,7 +276,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected Pair<DbType, WithBranchResult.Result> doNext() {
+            protected WithBranchResult<DbType> doNext() {
                 switch (nextStage) {
                     case RUN -> {
                         boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
@@ -294,7 +291,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         Objects.requireNonNull(result, "TPC-C epoxy order-status response body unavailable");
 
                         nextStage = Stage.DONE;
-                        return Pair.of(callPg ? DbType.PG : DbType.MySQL, result.result());
+                        return result.result().wrap(callPg ? DbType.PG : DbType.MySQL);
                     }
                     default -> throw new IllegalStateException("Unexpected value: " + nextStage);
                 }
@@ -302,8 +299,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
         };
     }
 
-    public EpoxyTxnTemplate genDelivery(Distribution dist) {
-        return new EpoxyTxnTemplate() {
+    public EpoxyTxnCallback genDelivery(Distribution dist) {
+        return new EpoxyTxnCallback() {
             enum Stage {RUN, DONE}
 
             Stage nextStage = Stage.RUN;
@@ -314,7 +311,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected Pair<DbType, WithBranchResult.Result> doNext() {
+            protected WithBranchResult<DbType> doNext() {
                 switch (nextStage) {
                     case RUN -> {
                         boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
@@ -329,7 +326,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         Objects.requireNonNull(result, "TPC-C epoxy delivery response body unavailable");
 
                         nextStage = Stage.DONE;
-                        return Pair.of(callPg ? DbType.PG : DbType.MySQL, result.result());
+                        return result.result().wrap(callPg ? DbType.PG : DbType.MySQL);
                     }
                     default -> throw new IllegalStateException("Unexpected value: " + nextStage);
                 }
@@ -337,8 +334,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
         };
     }
 
-    public EpoxyTxnTemplate genStockLevel(Distribution dist) {
-        return new EpoxyTxnTemplate() {
+    public EpoxyTxnCallback genStockLevel(Distribution dist) {
+        return new EpoxyTxnCallback() {
             enum Stage {RUN, DONE}
 
             Stage nextStage = Stage.RUN;
@@ -349,7 +346,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected Pair<DbType, WithBranchResult.Result> doNext() {
+            protected WithBranchResult<DbType> doNext() {
                 switch (nextStage) {
                     case RUN -> {
                         boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
@@ -366,7 +363,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         Objects.requireNonNull(result, "TPC-C epoxy stock-level response body unavailable");
 
                         nextStage = Stage.DONE;
-                        return Pair.of(callPg ? DbType.PG : DbType.MySQL, result.result());
+                        return result.result().wrap(callPg ? DbType.PG : DbType.MySQL);
                     }
                     default -> throw new IllegalStateException("Unexpected value: " + nextStage);
                 }

@@ -10,6 +10,9 @@ public record WithBranchResult<T>(T wrapped, Result result) {
     };
 
     public record Result(boolean success, Map<String, List<String>> writtenKeys) {
+        public <T> WithBranchResult<T> wrap(T toWrap) {
+            return new WithBranchResult<>(toWrap, this);
+        }
     }
 
 }

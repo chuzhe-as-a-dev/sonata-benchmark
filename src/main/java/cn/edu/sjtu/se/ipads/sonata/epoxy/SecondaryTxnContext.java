@@ -19,6 +19,8 @@ import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
+import static cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult.Result;
+
 @Slf4j
 public class SecondaryTxnContext {
     public static final String apiaryID = "__apiaryID__";
@@ -66,11 +68,9 @@ public class SecondaryTxnContext {
     public <T> WithBranchResult<T> doBranch(Callable<T> callable) throws Exception {
         try {
             var result = callable.call();
-            return new WithBranchResult<>(result, new WithBranchResult.Result(true, getWrittenKeys()));
+            return new Result(true, getWrittenKeys()).wrap(result);
         } catch (EpoxyWriteLockUnavailableException | EpoxySnapshotIsolationAnomalyException | UserAbortException e) {
-            return new WithBranchResult<>(null, new WithBranchResult.Result(false, getWrittenKeys()));
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+            return new Result(false, getWrittenKeys()).wrap(null);
         }
     }
 

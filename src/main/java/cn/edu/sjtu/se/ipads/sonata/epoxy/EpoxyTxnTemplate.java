@@ -1,19 +1,62 @@
 package cn.edu.sjtu.se.ipads.sonata.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
-import cn.edu.sjtu.se.ipads.sonata.util.DbType;
-import org.apache.commons.lang3.tuple.Pair;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxyBranchFailureException;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxyValidationFailureException;
+import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionCallbackWithoutResult;
+import org.springframework.transaction.support.TransactionTemplate;
 
-abstract public class EpoxyTxnTemplate {
-    protected PrimaryTxnContext primaryTxnContext;
+import javax.sql.DataSource;
 
-    public PrimaryTxnContext begin(JdbcClient jdbcClient) {
-        primaryTxnContext = new PrimaryTxnContext(jdbcClient);
-        return primaryTxnContext;
+@Component
+public class EpoxyTxnTemplate extends OutboundService {
+    private final JdbcClient jdbcClient;
+    private final TransactionTemplate transactionTemplate;
+
+    public EpoxyTxnTemplate(@Qualifier("pgDataSource") DataSource pgDataSource,
+            @Qualifier("pgTxManager") PlatformTransactionManager transactionManager) {
+        jdbcClient = JdbcClient.create(pgDataSource);
+        transactionTemplate = new TransactionTemplate(transactionManager);
+        transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        transactionTemplate.setTimeout(5);
     }
 
-    abstract protected boolean hasNext();
+    public void execute(EpoxyTxnCallback callback) {
+        transactionTemplate.execute(new TransactionCallbackWithoutResult() {
+            @Override
+            protected void doInTransactionWithoutResult(TransactionStatus status) {
+                PrimaryTxnContext context = callback.begin(jdbcClient);
 
-    abstract protected Pair<DbType, WithBranchResult.Result> doNext();
+                try {
+                    while (callback.hasNext()) {
+                        var result = callback.doNext();
+
+                        context.addWrittenKeys(result.wrapped(), result.result().writtenKeys());
+                        if (!result.result().success()) {
+                            throw new EpoxyBranchFailureException(context);
+                        }
+                    }
+
+                    if (!context.validateSecondaries(mysqlRestClient, pgRestClient)) {
+                        throw new EpoxyValidationFailureException(context);
+                    }
+                } catch (EpoxyBranchFailureException | EpoxyValidationFailureException e) {
+                    context.rollbackSecondaries(mysqlRestClient, pgRestClient);
+                    throw new GlobalTransactionRollbackException(e);
+                }
+
+                context.commitSecondaries(mysqlRestClient, pgRestClient);
+            }
+        });
+    }
+
 }
