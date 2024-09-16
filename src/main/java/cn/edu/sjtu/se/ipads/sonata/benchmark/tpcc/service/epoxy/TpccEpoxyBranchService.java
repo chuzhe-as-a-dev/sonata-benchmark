@@ -5,10 +5,8 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundExceptio
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyNewOrder;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyPayment;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.*;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.exception.UserAbortException;
@@ -30,15 +28,21 @@ public class TpccEpoxyBranchService extends OutboundService {
     private final JdbcClient jdbcClient;
     protected final EpoxyNewOrder newOrder;
     protected final EpoxyPayment payment;
+    private final EpoxyOrderStatus orderStatus;
+    private final EpoxyDelivery delivery;
+    private final EpoxyStockLevel stockLevel;
 
     public TpccEpoxyBranchService(Loader loader, DataSource dataSource, Tables tables, DbType dbType) {
         this.loader = loader;
         this.jdbcClient = JdbcClient.create(dataSource);
         this.newOrder = new EpoxyNewOrder(tables, dataSource, dbType);
         this.payment = new EpoxyPayment(tables, dataSource, dbType);
+        this.orderStatus = new EpoxyOrderStatus(tables, dataSource, dbType);
+        this.delivery = new EpoxyDelivery(tables, dataSource, dbType);
+        this.stockLevel = new EpoxyStockLevel(tables, dataSource, dbType);
     }
 
-    public void init(int whCount, boolean clearHistories, boolean clearTables) {
+    public void init(int whCount, boolean clearHistories, boolean clearTables) throws Exception {
         if (clearTables) {
             loader.clearTables(whCount);
         }
@@ -75,10 +79,12 @@ public class TpccEpoxyBranchService extends OutboundService {
         });
     }
 
-    public BranchResult newOrderEpilogue(WithTxnContext<NewOrderEndRequest> req) {
+    public WithBranchResult<Void> newOrderEpilogue(WithTxnContext<NewOrderEndRequest> req) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
-        return secondaryTxnContext.doBranch(
-                () -> newOrder.epilogue(secondaryTxnContext, req.wrapped().context(), req.wrapped().remoteOrderLines));
+        return secondaryTxnContext.doBranch(() -> {
+            newOrder.epilogue(secondaryTxnContext, req.wrapped().context(), req.wrapped().remoteOrderLines);
+            return null;
+        });
     }
 
     public WithBranchResult<EpoxyPayment.Context> paymentPrologue(
@@ -102,9 +108,36 @@ public class TpccEpoxyBranchService extends OutboundService {
         return secondaryTxnContext.doBranch(() -> payment.handleCustomer(secondaryTxnContext, req.wrapped()));
     }
 
-    public BranchResult paymentEpilogue(WithTxnContext<EpoxyPayment.Context> req) {
+    public WithBranchResult<Void> paymentEpilogue(WithTxnContext<EpoxyPayment.Context> req) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
-        return secondaryTxnContext.doBranch(() -> payment.epilogue(secondaryTxnContext, req.wrapped()));
+        return secondaryTxnContext.doBranch(() -> {
+            payment.epilogue(secondaryTxnContext, req.wrapped());
+            return null;
+        });
+    }
+
+    public WithBranchResult<Void> orderStatus(WithTxnContext<Integer> req) throws Exception {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
+        return secondaryTxnContext.doBranch(() -> {
+            orderStatus.run(secondaryTxnContext, req.wrapped());
+            return null;
+        });
+    }
+
+    public WithBranchResult<Void> delivery(WithTxnContext<Integer> req) throws Exception {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
+        return secondaryTxnContext.doBranch(() -> {
+            delivery.run(secondaryTxnContext, req.wrapped());
+            return null;
+        });
+    }
+
+    public WithBranchResult<Void> stockLevel(WithTxnContext<EpoxyStockLevel.Input> req) throws Exception {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
+        return secondaryTxnContext.doBranch(() -> {
+            stockLevel.run(secondaryTxnContext, req.wrapped());
+            return null;
+        });
     }
 
 }

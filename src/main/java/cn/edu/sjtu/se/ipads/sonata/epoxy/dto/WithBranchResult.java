@@ -1,4 +1,15 @@
 package cn.edu.sjtu.se.ipads.sonata.epoxy.dto;
 
-public record WithBranchResult<T>(T wrapped, BranchResult branchResult) {
+import org.springframework.core.ParameterizedTypeReference;
+
+import java.util.List;
+import java.util.Map;
+
+public record WithBranchResult<T>(T wrapped, Result result) {
+    public static final ParameterizedTypeReference<WithBranchResult<Void>> voidTypeRef = new ParameterizedTypeReference<>() {
+    };
+
+    public record Result(boolean success, Map<String, List<String>> writtenKeys) {
+    }
+
 }

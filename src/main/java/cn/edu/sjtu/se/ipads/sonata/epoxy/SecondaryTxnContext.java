@@ -1,8 +1,8 @@
 package cn.edu.sjtu.se.ipads.sonata.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxyWriteLockUnavailableException;
 import cn.edu.sjtu.se.ipads.sonata.exception.UserAbortException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
@@ -63,21 +63,14 @@ public class SecondaryTxnContext {
         }
     }
 
-    public BranchResult doBranch(Runnable runnable) {
-        try {
-            runnable.run();
-            return new BranchResult(true, getWrittenKeys());
-        } catch (EpoxyWriteLockUnavailableException | UserAbortException e) {
-            return new BranchResult(false, getWrittenKeys());
-        }
-    }
-
     public <T> WithBranchResult<T> doBranch(Callable<T> callable) throws Exception {
         try {
             var result = callable.call();
-            return new WithBranchResult<>(result, new BranchResult(true, getWrittenKeys()));
-        } catch (EpoxyWriteLockUnavailableException | UserAbortException e) {
-            return new WithBranchResult<>(null, new BranchResult(false, getWrittenKeys()));
+            return new WithBranchResult<>(result, new WithBranchResult.Result(true, getWrittenKeys()));
+        } catch (EpoxyWriteLockUnavailableException | EpoxySnapshotIsolationAnomalyException | UserAbortException e) {
+            return new WithBranchResult<>(null, new WithBranchResult.Result(false, getWrittenKeys()));
+        } catch (Exception e) {
+            throw new RuntimeException(e);
         }
     }
 
@@ -133,7 +126,7 @@ public class SecondaryTxnContext {
         return Arrays.stream(apiaryInput).toList();
     }
 
-    public void upsert(DbType dbType, String tableName, String id, Object... input) {
+    public int upsert(DbType dbType, String tableName, String id, Object... input) throws Exception {
 
         // Grab write lock for the upsert.
         // Remember which locks are grabbed because we do not want to re-grab the lock during local retries.
@@ -173,19 +166,55 @@ public class SecondaryTxnContext {
         String update = "update " + tableName + " set " + SecondaryTxnContext.endVersion + " = ? where " +
                         SecondaryTxnContext.apiaryID + " = ? and " + SecondaryTxnContext.beginVersion + " < ? and " +
                         SecondaryTxnContext.endVersion + " = ?";
-        repeatUntilSuccess(() -> {
-            int result = jdbcClient.sql(update)
-                    .param(txc.txID())
-                    .param(id)
-                    .param(txc.txID())
-                    .param(Long.MAX_VALUE)
-                    .update();
-            if (result > 1) {
-                throw new RuntimeException(
-                        "Visibility update to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
-            }
-        });
+        int result = repeatUntilSuccess(() -> jdbcClient.sql(update)
+                .param(txc.txID())
+                .param(id)
+                .param(txc.txID())
+                .param(Long.MAX_VALUE)
+                .update());
+        if (result > 1) {
+            throw new RuntimeException(
+                    "Visibility update to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
+        }
 
+        return result;
+    }
+
+    public int delete(DbType dbType, String tableName, String id) throws Exception {
+
+        // Grab write lock for the upsert.
+        // Remember which locks are grabbed because we do not want to re-grab the lock during local retries.
+        LOCK_MANAGER.putIfAbsent(dbType, new ConcurrentHashMap<>());
+        LOCK_MANAGER.get(dbType).putIfAbsent(tableName, new ConcurrentHashMap<>());
+        LOCK_MANAGER.get(dbType).get(tableName).putIfAbsent(id, new AtomicBoolean(false));
+        boolean available = LOCK_MANAGER.get(dbType).get(tableName).get(id).compareAndSet(false, true);
+        if (!available) {
+            throw new EpoxyWriteLockUnavailableException("MySQL tuple locked");
+        } else {
+            currentLockedKeys.putIfAbsent(tableName, new HashSet<>());
+            currentLockedKeys.get(tableName).add(id);
+        }
+
+        writtenKeys.putIfAbsent(tableName, new ArrayList<>());
+        writtenKeys.get(tableName).add(id);
+
+        // make writes visible
+        // UPDATE table SET __endVersion__ = ? WHERE __apiaryID__ = ? and __beginVersion__ < ? and __endVersion__ == infinity
+        String update = "update " + tableName + " set " + SecondaryTxnContext.endVersion + " = ? where " +
+                        SecondaryTxnContext.apiaryID + " = ? and " + SecondaryTxnContext.beginVersion + " < ? and " +
+                        SecondaryTxnContext.endVersion + " = ?";
+        int result = repeatUntilSuccess(() -> jdbcClient.sql(update)
+                .param(txc.txID())
+                .param(id)
+                .param(txc.txID())
+                .param(Long.MAX_VALUE)
+                .update());
+        if (result > 1) {
+            throw new RuntimeException(
+                    "Visibility update to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
+        }
+
+        return result;
     }
 
     public boolean validate(DbType dbType, Map<String, List<String>> writtenKeys) {

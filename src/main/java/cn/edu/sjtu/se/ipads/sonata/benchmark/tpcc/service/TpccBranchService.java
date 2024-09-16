@@ -39,7 +39,7 @@ public class TpccBranchService extends OutboundService {
         this.ticketRoutine = new Routine(dataSource);
     }
 
-    public void init(int whCount, boolean clearHistories) {
+    public void init(int whCount, boolean clearHistories) throws Exception {
         loader.init(whCount, clearHistories);
         ticketRoutine.reset();
     }

@@ -7,6 +7,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 
 import javax.sql.DataSource;
@@ -102,7 +103,7 @@ public class EpoxyPayment extends EpoxyTransaction {
         return context;
     }
 
-    public void epilogue(SecondaryTxnContext secondaryTxnContext, Context context) {
+    public void epilogue(SecondaryTxnContext secondaryTxnContext, Context context) throws Exception {
         int warehouseId = context.warehouseId;
         int districtId = context.districtId;
         float paymentAmount = context.paymentAmount;
@@ -152,7 +153,7 @@ public class EpoxyPayment extends EpoxyTransaction {
     }
 
     private Warehouse getWarehouse(SecondaryTxnContext secondaryTxnContext, int w_id) throws Exception {
-        var stmt = getWarehouse.formatted(w_id) + secondaryTxnContext.getFilterClause() + "for update";
+        var stmt = getWarehouse.formatted(w_id) + secondaryTxnContext.getFilterClause();
         return SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
                 .param(w_id)
                 .params(secondaryTxnContext.getFilterParams())
@@ -160,15 +161,20 @@ public class EpoxyPayment extends EpoxyTransaction {
                 .single());
     }
 
-    private void updateWarehouse(SecondaryTxnContext secondaryTxnContext, Warehouse warehouse, float paymentAmount) {
-        secondaryTxnContext.upsert(dbType, tables.warehouse() + "_epoxy_" + warehouse.w_id(),
+    private void updateWarehouse(SecondaryTxnContext secondaryTxnContext, Warehouse warehouse,
+            float paymentAmount) throws Exception {
+        int result = secondaryTxnContext.upsert(dbType, tables.warehouse() + "_epoxy_" + warehouse.w_id(),
                 String.valueOf(warehouse.w_id()), warehouse.w_id(), warehouse.w_ytd() + paymentAmount,
                 warehouse.w_tax(), warehouse.w_name(), warehouse.w_street_1(), warehouse.w_street_2(),
                 warehouse.w_city(), warehouse.w_state(), warehouse.w_zip());
+        if (result == 0) {
+            throw new EpoxySnapshotIsolationAnomalyException(
+                    "A concurrent transaction has updated the same warehouse row and has already committed");
+        }
     }
 
     private District getDistrict(SecondaryTxnContext secondaryTxnContext, int w_id, int districtId) throws Exception {
-        var stmt = getDistrict.formatted(w_id) + secondaryTxnContext.getFilterClause() + "for update";
+        var stmt = getDistrict.formatted(w_id) + secondaryTxnContext.getFilterClause();
         return SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
                 .param(w_id)
                 .param(districtId)
@@ -177,43 +183,53 @@ public class EpoxyPayment extends EpoxyTransaction {
                 .single());
     }
 
-    private void updateDistrict(SecondaryTxnContext secondaryTxnContext, District district, float paymentAmount) {
-        secondaryTxnContext.upsert(dbType, tables.district() + "_epoxy_" + district.d_w_id(),
+    private void updateDistrict(SecondaryTxnContext secondaryTxnContext, District district,
+            float paymentAmount) throws Exception {
+        int result = secondaryTxnContext.upsert(dbType, tables.district() + "_epoxy_" + district.d_w_id(),
                 district.d_w_id() + "|" + district.d_id(), district.d_w_id(), district.d_id(),
                 district.d_ytd() + paymentAmount, district.d_tax(), district.d_next_o_id(), district.d_name(),
                 district.d_street_1(), district.d_street_2(), district.d_city(), district.d_state(), district.d_zip());
+        if (result == 0) {
+            throw new EpoxySnapshotIsolationAnomalyException(
+                    "A concurrent transaction has updated the same district row and has already committed");
+        }
     }
 
     private void updateBalanceCData(SecondaryTxnContext secondaryTxnContext, int warehouseId, int districtId,
-            Customer customer, float paymentAmount) {
-        String c_data = customer.c_id() + " " + customer.c_d_id() + " " + customer.c_w_id() + " " + districtId + " " +
-                        warehouseId + " " + paymentAmount + " | " + customer.c_data();
+            Customer c, float paymentAmount) throws Exception {
+        String c_data = c.c_id() + " " + c.c_d_id() + " " + c.c_w_id() + " " + districtId + " " + warehouseId + " " +
+                        paymentAmount + " | " + c.c_data();
         if (c_data.length() > 500) {
             c_data = c_data.substring(0, 500);
         }
 
-        secondaryTxnContext.upsert(dbType, tables.customer() + "_epoxy_" + customer.c_w_id(),
-                customer.c_w_id() + "|" + customer.c_d_id() + "|" + customer.c_id(), customer.c_w_id(),
-                customer.c_d_id(), customer.c_id(), customer.c_discount(), customer.c_credit(), customer.c_last(),
-                customer.c_first(), customer.c_credit_lim(), customer.c_balance() - paymentAmount,
-                customer.c_ytd_payment() + paymentAmount, customer.c_payment_cnt() + 1, customer.c_delivery_cnt(),
-                customer.c_street_1(), customer.c_street_2(), customer.c_city(), customer.c_state(), customer.c_zip(),
-                customer.c_phone(), customer.c_since(), customer.c_middle(), c_data);
+        int result = secondaryTxnContext.upsert(dbType, tables.customer() + "_epoxy_" + c.c_w_id(),
+                c.c_w_id() + "|" + c.c_d_id() + "|" + c.c_id(), c.c_w_id(), c.c_d_id(), c.c_id(), c.c_discount(),
+                c.c_credit(), c.c_last(), c.c_first(), c.c_credit_lim(), c.c_balance() - paymentAmount,
+                c.c_ytd_payment() + paymentAmount, c.c_payment_cnt() + 1, c.c_delivery_cnt(), c.c_street_1(),
+                c.c_street_2(), c.c_city(), c.c_state(), c.c_zip(), c.c_phone(), c.c_since(), c.c_middle(), c_data);
+        if (result == 0) {
+            throw new EpoxySnapshotIsolationAnomalyException(
+                    "A concurrent transaction has updated the same customer row and has already committed");
+        }
     }
 
-    private void updateBalance(SecondaryTxnContext secondaryTxnContext, Customer customer, float paymentAmount) {
-        secondaryTxnContext.upsert(dbType, tables.customer() + "_epoxy_" + customer.c_w_id(),
-                customer.c_w_id() + "|" + customer.c_d_id() + "|" + customer.c_id(), customer.c_w_id(),
-                customer.c_d_id(), customer.c_id(), customer.c_discount(), customer.c_credit(), customer.c_last(),
-                customer.c_first(), customer.c_credit_lim(), customer.c_balance() - paymentAmount,
-                customer.c_ytd_payment() + paymentAmount, customer.c_payment_cnt() + 1, customer.c_delivery_cnt(),
-                customer.c_street_1(), customer.c_street_2(), customer.c_city(), customer.c_state(), customer.c_zip(),
-                customer.c_phone(), customer.c_since(), customer.c_middle(), customer.c_data());
+    private void updateBalance(SecondaryTxnContext secondaryTxnContext, Customer c,
+            float paymentAmount) throws Exception {
+        int result = secondaryTxnContext.upsert(dbType, tables.customer() + "_epoxy_" + c.c_w_id(),
+                c.c_w_id() + "|" + c.c_d_id() + "|" + c.c_id(), c.c_w_id(), c.c_d_id(), c.c_id(), c.c_discount(),
+                c.c_credit(), c.c_last(), c.c_first(), c.c_credit_lim(), c.c_balance() - paymentAmount,
+                c.c_ytd_payment() + paymentAmount, c.c_payment_cnt() + 1, c.c_delivery_cnt(), c.c_street_1(),
+                c.c_street_2(), c.c_city(), c.c_state(), c.c_zip(), c.c_phone(), c.c_since(), c.c_middle(), c.c_data());
+        if (result == 0) {
+            throw new EpoxySnapshotIsolationAnomalyException(
+                    "A concurrent transaction has updated the same customer row and has already committed");
+        }
     }
 
     private void insertHistory(SecondaryTxnContext secondaryTxnContext, int w_id, int districtId,
             int customerDistrictId, int customerWarehouseId, float paymentAmount, String w_name, String d_name,
-            int customerId) {
+            int customerId) throws Exception {
         var h_date = new Timestamp(System.currentTimeMillis());
         String h_data;
         if (w_name.length() > 10) {

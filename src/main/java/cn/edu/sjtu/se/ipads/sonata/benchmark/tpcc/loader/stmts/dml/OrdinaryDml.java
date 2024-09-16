@@ -39,6 +39,11 @@ public class OrdinaryDml implements Dml {
             values (:d_w_id, :d_id, :d_ytd, :d_tax, :d_next_o_id, :d_name, :d_street_1, :d_street_2, :d_city, :d_state, :d_zip)""";
 
     //language=GenericSQL
+    private final String resetDistrictOrderId = """
+            update %s_%d
+            set d_next_o_id=:d_next_o_id""";
+
+    //language=GenericSQL
     private final String insertCustomers = """
             insert into %s_%d (c_w_id, c_d_id, c_id, c_discount, c_credit, c_last, c_first, c_credit_lim, c_balance, c_ytd_payment, c_payment_cnt, c_delivery_cnt, c_street_1, c_street_2, c_city, c_state, c_zip, c_phone, c_middle, c_data)
             values (:c_w_id, :c_d_id, :c_id, :c_discount, :c_credit, :c_last, :c_first, :c_credit_lim, :c_balance, :c_ytd_payment, :c_payment_cnt, :c_delivery_cnt, :c_street_1, :c_street_2, :c_city, :c_state, :c_zip, :c_phone, :c_middle, :c_data)""";
@@ -148,6 +153,11 @@ public class OrdinaryDml implements Dml {
     @Override
     public String insertDistricts(int wId) {
         return insertDistricts.formatted(tables.district(), wId);
+    }
+
+    @Override
+    public String resetDistrictOrderId(int wId) {
+        return resetDistrictOrderId.formatted(tables.district(), wId);
     }
 
     @Override

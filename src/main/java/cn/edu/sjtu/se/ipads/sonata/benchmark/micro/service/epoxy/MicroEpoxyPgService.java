@@ -7,12 +7,13 @@ import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyDelegate;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnTemplate;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.PrimaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
 import org.apache.commons.lang3.tuple.Pair;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -97,7 +98,7 @@ public class MicroEpoxyPgService extends OutboundService {
             }
 
             @Override
-            protected Pair<DbType, BranchResult> doNext() {
+            protected Pair<DbType, WithBranchResult.Result> doNext() {
                 var readSet = makeWorkingSet(readsPerBranch, tableSize, usedKeys);
                 var writeSet = makeWorkingSet(writesPerBranch, tableSize, usedKeys);
 
@@ -105,24 +106,27 @@ public class MicroEpoxyPgService extends OutboundService {
                 String url = callPg ? "/micro/epoxy/pg/branch" : "/micro/epoxy/mysql/branch";
                 RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
+                var typeRef = new ParameterizedTypeReference<WithBranchResult<Void>>() {
+                };
                 var branchResult = client.post()
                         .uri(url)
                         .body(primaryTxnContext.wrap(
                                 new MicroRootService.BranchRequest(currentBranch, readSet, writeSet)))
                         .retrieve()
-                        .body(BranchResult.class);
+                        .body(typeRef);
                 Objects.requireNonNull(branchResult,
                         "Micro benchmark %d-th epoxy branch response body unavailable".formatted(currentBranch));
 
                 currentBranch++;
-                return Pair.of(callPg ? DbType.PG : DbType.MySQL, branchResult);
+                return Pair.of(callPg ? DbType.PG : DbType.MySQL, branchResult.result());
             }
         });
 
         context.commitSecondaries(mysqlRestClient, pgRestClient);
     }
 
-    public BranchResult doEpoxyBranch(int tableId, List<Integer> readSet, List<Integer> writeSet, TxnContext context) {
+    public WithBranchResult<Void> doEpoxyBranch(int tableId, List<Integer> readSet, List<Integer> writeSet,
+            TxnContext context) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, context);
         return secondaryTxnContext.doBranch(() -> {
             // Do read first
@@ -144,6 +148,7 @@ public class MicroEpoxyPgService extends OutboundService {
                 secondaryTxnContext.upsert(DbType.PG, "micro.\"micro-epoxy-" + tableId + "\"", String.valueOf(key), key,
                         ThreadLocalRandom.current().nextInt());
             }
+            return null;
         });
     }
 

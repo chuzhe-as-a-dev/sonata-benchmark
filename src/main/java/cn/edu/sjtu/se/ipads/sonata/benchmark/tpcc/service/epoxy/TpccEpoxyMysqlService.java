@@ -22,7 +22,7 @@ public class TpccEpoxyMysqlService extends TpccEpoxyBranchService {
     }
 
     @Override
-    public void init(int whCount, boolean clearHistories, boolean clearTables) {
+    public void init(int whCount, boolean clearHistories, boolean clearTables) throws Exception {
         super.init(whCount, clearHistories, clearTables);
 
         // Unlike PG, MySQL does not have helpers, and it needs to purge binary logs as soon as possible, so we call it

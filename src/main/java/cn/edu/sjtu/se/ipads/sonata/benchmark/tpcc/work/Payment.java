@@ -171,11 +171,14 @@ public class Payment extends Transaction {
     }
 
     private void updateDistrict(int w_id, int districtId, float paymentAmount) {
-        jdbcClient.sql(updateDistrict.formatted(w_id))
+        int result = jdbcClient.sql(updateDistrict.formatted(w_id))
                 .param("amount", BigDecimal.valueOf(paymentAmount))
                 .param("d_w_id", w_id)
                 .param("d_id", districtId)
                 .update();
+        if (result == 0) {
+            throw new RuntimeException("District w_id=" + w_id + " d_id=" + districtId + " not found!");
+        }
     }
 
     private String getDistrict(int w_id, int districtId) {

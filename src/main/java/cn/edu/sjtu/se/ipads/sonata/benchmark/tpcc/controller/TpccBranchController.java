@@ -21,7 +21,7 @@ public class TpccBranchController extends MindfulController {
     }
 
     @PostMapping("/init")
-    public void init(int warehouses, boolean clearHistories) {
+    public void init(int warehouses, boolean clearHistories) throws Exception {
         service.init(warehouses, clearHistories);
     }
 

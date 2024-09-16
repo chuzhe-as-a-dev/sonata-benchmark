@@ -2,8 +2,8 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.EpoxyRow;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -69,7 +69,8 @@ public class MicroEpoxyMysqlService {
         }
     }
 
-    public BranchResult doEpoxyBranch(int tableId, List<Integer> readSet, List<Integer> writeSet, TxnContext context) {
+    public WithBranchResult<Void> doEpoxyBranch(int tableId, List<Integer> readSet, List<Integer> writeSet,
+            TxnContext context) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, context);
         return secondaryTxnContext.doBranch(() -> {
             // Do read first
@@ -91,6 +92,7 @@ public class MicroEpoxyMysqlService {
                 secondaryTxnContext.upsert(DbType.MySQL, "`micro-epoxy-" + tableId + "`", String.valueOf(key), key,
                         ThreadLocalRandom.current().nextInt());
             }
+            return null;
         });
     }
 

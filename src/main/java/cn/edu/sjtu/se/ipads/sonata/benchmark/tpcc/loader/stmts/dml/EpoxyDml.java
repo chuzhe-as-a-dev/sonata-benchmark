@@ -39,6 +39,11 @@ public class EpoxyDml implements Dml {
             values (:__apiaryID__, :__beginVersion__, :__endVersion__, :d_w_id, :d_id, :d_ytd, :d_tax, :d_next_o_id, :d_name, :d_street_1, :d_street_2, :d_city, :d_state, :d_zip)""";
 
     //language=GenericSQL
+    private final String resetDistrictOrderId = """
+            update %s_epoxy_%d
+            set d_next_o_id=:d_next_o_id""";
+
+    //language=GenericSQL
     private final String insertCustomers = """
             insert into %s_epoxy_%d (__apiaryID__, __beginVersion__, __endVersion__, c_w_id, c_d_id, c_id, c_discount, c_credit, c_last, c_first, c_credit_lim, c_balance, c_ytd_payment, c_payment_cnt, c_delivery_cnt, c_street_1, c_street_2, c_city, c_state, c_zip, c_phone, c_middle, c_data)
             values (:__apiaryID__, :__beginVersion__, :__endVersion__, :c_w_id, :c_d_id, :c_id, :c_discount, :c_credit, :c_last, :c_first, :c_credit_lim, :c_balance, :c_ytd_payment, :c_payment_cnt, :c_delivery_cnt, :c_street_1, :c_street_2, :c_city, :c_state, :c_zip, :c_phone, :c_middle, :c_data)""";
@@ -83,7 +88,7 @@ public class EpoxyDml implements Dml {
 
     // language=GenericSQL
     private final String checkOrderLineItemCounts = """
-            with ol_sum as (select ol_w_id, ol_d_id, ol_o_id, count(*) as ol_cnt
+            with ol_sum as (select ol_w_id, ol_d_id, ol_o_id, count(distinct ol_number) as ol_cnt
                             from %s_epoxy_%d
                             group by ol_w_id, ol_d_id, ol_o_id)
             select count(*)=0
@@ -141,6 +146,10 @@ public class EpoxyDml implements Dml {
 
     public String insertDistricts(int wId) {
         return insertDistricts.formatted(tables.district(), wId);
+    }
+
+    public String resetDistrictOrderId(int wId) {
+        return resetDistrictOrderId.formatted(tables.district(), wId);
     }
 
     public String insertCustomers(int wId) {

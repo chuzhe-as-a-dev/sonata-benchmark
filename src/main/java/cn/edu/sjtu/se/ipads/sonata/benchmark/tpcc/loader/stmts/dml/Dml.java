@@ -15,6 +15,8 @@ public interface Dml {
 
     String insertDistricts(int wId);
 
+    String resetDistrictOrderId(int wId);
+
     String insertCustomers(int wId);
 
     String insertHistories(int wId);

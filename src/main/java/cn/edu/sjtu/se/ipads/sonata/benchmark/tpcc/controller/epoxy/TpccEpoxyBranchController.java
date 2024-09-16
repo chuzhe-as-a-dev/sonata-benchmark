@@ -4,7 +4,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.epoxy.TpccEpoxyBranchService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyNewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyPayment;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.BranchResult;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyStockLevel;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,7 +22,7 @@ public class TpccEpoxyBranchController {
 
     @PostMapping("/init")
     public void init(int warehouses, boolean clearHistories,
-            @RequestParam(name = "clearTables", defaultValue = "false") boolean clearTables) {
+            @RequestParam(name = "clearTables", defaultValue = "false") boolean clearTables) throws Exception {
         service.init(warehouses, clearHistories, clearTables);
     }
 
@@ -39,7 +39,8 @@ public class TpccEpoxyBranchController {
     }
 
     @PostMapping("/new-order-epilogue")
-    public BranchResult newOrderEpilogue(@RequestBody WithTxnContext<TpccEpoxyBranchService.NewOrderEndRequest> req) {
+    public WithBranchResult<Void> newOrderEpilogue(
+            @RequestBody WithTxnContext<TpccEpoxyBranchService.NewOrderEndRequest> req) throws Exception {
         return service.newOrderEpilogue(req);
     }
 
@@ -56,8 +57,23 @@ public class TpccEpoxyBranchController {
     }
 
     @PostMapping("/payment-epilogue")
-    public BranchResult paymentEpilogue(@RequestBody WithTxnContext<EpoxyPayment.Context> req) {
+    public WithBranchResult<Void> paymentEpilogue(@RequestBody WithTxnContext<EpoxyPayment.Context> req) throws Exception {
         return service.paymentEpilogue(req);
+    }
+
+    @PostMapping("/order-status")
+    public WithBranchResult<Void> orderStatus(@RequestBody WithTxnContext<Integer> req) throws Exception {
+        return service.orderStatus(req);
+    }
+
+    @PostMapping("/delivery")
+    public WithBranchResult<Void> delivery(@RequestBody WithTxnContext<Integer> req) throws Exception {
+        return service.delivery(req);
+    }
+
+    @PostMapping("/stock-level")
+    public WithBranchResult<Void> stockLevel(@RequestBody WithTxnContext<EpoxyStockLevel.Input> req) throws Exception {
+        return service.stockLevel(req);
     }
 
 }

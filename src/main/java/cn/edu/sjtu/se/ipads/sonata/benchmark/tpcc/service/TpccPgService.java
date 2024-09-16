@@ -30,7 +30,7 @@ public class TpccPgService extends TpccBranchService {
     }
 
     @Override
-    public void init(int whCount, boolean clearHistories) {
+    public void init(int whCount, boolean clearHistories) throws Exception {
         super.init(whCount, clearHistories);
     }
 
