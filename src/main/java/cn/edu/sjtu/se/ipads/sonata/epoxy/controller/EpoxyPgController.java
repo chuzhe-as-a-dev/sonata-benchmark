@@ -35,12 +35,12 @@ public class EpoxyPgController {
         primaryService.doEpoxyRollback(keysWithTxnContext.wrapped(), keysWithTxnContext.txnContext());
     }
 
-    @PostMapping("/enableGc")
+    @PostMapping("/enable-gc")
     public void epoxyEnableGc() {
         primaryService.enableGc();
     }
 
-    @PostMapping("/disableGc")
+    @PostMapping("/disable-gc")
     public void epoxyDisableGc() throws InterruptedException {
         primaryService.disableGc();
     }

@@ -42,7 +42,7 @@ public abstract class BenchmarkService extends OutboundService {
         this.mode = mode;
 
         if (mode == Mode.EPOXY) {
-            pgRestClient.post().uri("/epoxy/pg/enableGc").retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/epoxy/pg/enable-gc").retrieve().toBodilessEntity();
         }
     }
 
@@ -96,7 +96,7 @@ public abstract class BenchmarkService extends OutboundService {
 
     protected void postRun() {
         if (mode == Mode.EPOXY) {
-            pgRestClient.post().uri("/epoxy/pg/disableGc").retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/epoxy/pg/disable-gc").retrieve().toBodilessEntity();
         }
     }
 }
