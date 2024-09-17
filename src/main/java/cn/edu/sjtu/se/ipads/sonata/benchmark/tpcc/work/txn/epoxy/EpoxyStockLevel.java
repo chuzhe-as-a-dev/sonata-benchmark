@@ -1,15 +1,14 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 
 import javax.sql.DataSource;
 
 public class EpoxyStockLevel extends EpoxyTransaction {
-    public record Input(int warehouseId, int lowerDistrictId, int upperDistrictId) {
-    }
 
     // language=GenericSQL
     public String getDistOrderId = """
@@ -38,10 +37,10 @@ public class EpoxyStockLevel extends EpoxyTransaction {
         super(tables, dataSource, dbType);
     }
 
-    public void run(SecondaryTxnContext secondaryTxnContext, Input input) throws Exception {
-        int warehouseId = input.warehouseId;
-        int lowerDistrictId = input.lowerDistrictId;
-        int upperDistrictId = input.upperDistrictId;
+    public void run(SecondaryTxnContext secondaryTxnContext, Setup.Worker input) throws Exception {
+        int warehouseId = input.warehouseId();
+        int lowerDistrictId = input.lowerDistrictId();
+        int upperDistrictId = input.upperDistrictId();
 
         int threshold = Routines.randomNumber(10, 20);
         int d_id = Routines.randomNumber(lowerDistrictId, upperDistrictId);

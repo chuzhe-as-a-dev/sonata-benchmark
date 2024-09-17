@@ -1,12 +1,12 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.PgLoader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.PgTables;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.CustomerFinder;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Payment;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.CustomerFinder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -41,8 +41,8 @@ public class TpccPgService extends TpccBranchService {
      */
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doNewOrder(Distribution dist, Long ts) {
-        super.doNewOrder(dist, ts);
+    public void doNewOrder(Setup setup, Long ts) {
+        super.doNewOrder(setup, ts);
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
@@ -51,8 +51,8 @@ public class TpccPgService extends TpccBranchService {
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doPayment(Distribution dist, Long ts) {
-        super.doPayment(dist, ts);
+    public void doPayment(Setup setup, Long ts) {
+        super.doPayment(setup, ts);
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
@@ -61,17 +61,17 @@ public class TpccPgService extends TpccBranchService {
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doOrderStatus(Distribution dist) {
-        super.doOrderStatus(dist);
+    public void doOrderStatus(Setup setup) {
+        super.doOrderStatus(setup);
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doDelivery(Distribution dist) {
-        super.doDelivery(dist);
+    public void doDelivery(Setup setup) {
+        super.doDelivery(setup);
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doStockLevel(Distribution dist) {
-        super.doStockLevel(dist);
+    public void doStockLevel(Setup setup) {
+        super.doStockLevel(setup);
     }
 }

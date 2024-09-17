@@ -3,10 +3,10 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.MindfulController;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.TpccBranchService;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.CustomerFinder;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Payment;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.CustomerFinder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -26,8 +26,8 @@ public class TpccBranchController extends MindfulController {
     }
 
     @PostMapping("/new-order")
-    public boolean newOrder(@RequestBody Distribution dist) {
-        return invoke(() -> service.doNewOrder(dist, null));
+    public boolean newOrder(@RequestBody Setup setup) {
+        return invoke(() -> service.doNewOrder(setup, null));
     }
 
     @PostMapping("/new-order-remote")
@@ -36,7 +36,7 @@ public class TpccBranchController extends MindfulController {
     }
 
     @PostMapping("/new-order-ticket")
-    public boolean newOrderTicket(@RequestBody TpccBranchService.WithTicket<Distribution> dist) {
+    public boolean newOrderTicket(@RequestBody TpccBranchService.WithTicket<Setup> dist) {
         return invoke(() -> service.doNewOrder(dist.wrapped(), dist.ticket()));
     }
 
@@ -47,8 +47,8 @@ public class TpccBranchController extends MindfulController {
     }
 
     @PostMapping("/payment")
-    public boolean payment(@RequestBody Distribution dist) {
-        return invoke(() -> service.doPayment(dist, null));
+    public boolean payment(@RequestBody Setup setup) {
+        return invoke(() -> service.doPayment(setup, null));
     }
 
     @PostMapping("/payment-remote")
@@ -57,7 +57,7 @@ public class TpccBranchController extends MindfulController {
     }
 
     @PostMapping("/payment-ticket")
-    public boolean paymentTicket(@RequestBody TpccBranchService.WithTicket<Distribution> dist) {
+    public boolean paymentTicket(@RequestBody TpccBranchService.WithTicket<Setup> dist) {
         return invoke(() -> service.doPayment(dist.wrapped(), dist.ticket()));
     }
 
@@ -68,17 +68,17 @@ public class TpccBranchController extends MindfulController {
     }
 
     @PostMapping("/order-status")
-    public boolean orderStatus(@RequestBody Distribution dist) {
-        return invoke(() -> service.doOrderStatus(dist));
+    public boolean orderStatus(@RequestBody Setup setup) {
+        return invoke(() -> service.doOrderStatus(setup));
     }
 
     @PostMapping("/delivery")
-    public boolean delivery(@RequestBody Distribution dist) {
-        return invoke(() -> service.doDelivery(dist));
+    public boolean delivery(@RequestBody Setup setup) {
+        return invoke(() -> service.doDelivery(setup));
     }
 
     @PostMapping("/stock-level")
-    public boolean stockLevel(@RequestBody Distribution dist) {
-        return invoke(() -> service.doStockLevel(dist));
+    public boolean stockLevel(@RequestBody Setup setup) {
+        return invoke(() -> service.doStockLevel(setup));
     }
 }

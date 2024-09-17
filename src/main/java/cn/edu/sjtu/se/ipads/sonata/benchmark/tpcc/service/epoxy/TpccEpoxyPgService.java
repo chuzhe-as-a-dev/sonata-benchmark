@@ -4,12 +4,11 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.PgEpoxyLoader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.PgEpoxyTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder.RemoteWork;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyNewOrder;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyPayment;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyStockLevel;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder.RemoteWork;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Transaction;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.EpoxyNewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.EpoxyPayment;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnCallback;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnTemplate;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
@@ -47,39 +46,43 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
         super.init(whCount, clearHistories, clearTables);
     }
 
-    public void doWork(Distribution dist, Transaction.TxnType type) {
-        EpoxyTxnCallback callback = genTemplate(dist, type);
+    public void doWork(Setup setup, Transaction.TxnType type) {
+        EpoxyTxnCallback callback = genTemplate(setup, type);
         epoxyTxnTemplate.execute(callback);
     }
 
-    public EpoxyTxnCallback genTemplate(Distribution dist, Transaction.TxnType type) {
+    public EpoxyTxnCallback genTemplate(Setup setup, Transaction.TxnType type) {
         switch (type) {
             case NO -> {
-                return genNewOrder(dist);
+                return genNewOrder(setup);
             }
             case PAY -> {
-                return genPayment(dist);
+                return genPayment(setup);
             }
             case OS -> {
-                return genOrderStatus(dist);
+                return genOrderStatus(setup);
             }
             case DEL -> {
-                return genDelivery(dist);
+                return genDelivery(setup);
             }
             case SL -> {
-                return genStockLevel(dist);
+                return genStockLevel(setup);
             }
             default -> throw new IllegalStateException("Unexpected value: " + type);
         }
     }
 
-    public EpoxyTxnCallback genNewOrder(Distribution dist) {
+    public EpoxyTxnCallback genNewOrder(Setup setup) {
+        int warehouseId = setup.worker().warehouseId();
+        int numWarehouses = setup.workload().numWarehouses();
+        int pgPercentage = setup.workload().pgPercentage();
+        int remoteItemChance = setup.workload().remoteItemChance();
+
         return new EpoxyTxnCallback() {
             enum Stage {PROLOGUE, REMOTE, EPILOGUE, DONE}
 
             // Prepare input at PG, even if the home warehouse is at MySQL
-            final EpoxyNewOrder.Context context = newOrder.makeContext(dist.warehouseId(), dist.numWarehouses(),
-                    dist.remoteItemChance());
+            final EpoxyNewOrder.Context context = newOrder.makeContext(warehouseId, numWarehouses, remoteItemChance);
             final List<OrderLine> remoteOrderLines = new ArrayList<>();
 
             Stage nextStage = Stage.PROLOGUE;
@@ -95,7 +98,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             protected WithBranchResult<DbType> doNext() {
                 switch (nextStage) {
                     case PROLOGUE -> {
-                        boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
+                        boolean callPg = Routines.atPg(warehouseId, numWarehouses, pgPercentage);
                         String url = callPg ? "/tpcc/epoxy/pg/new-order-prologue" : "/tpcc/epoxy/mysql/new-order-prologue";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
@@ -135,7 +138,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                     case REMOTE -> {
                         var work = remoteWorks.get(nextRemoteWork);
                         int remoteWarehouseId = work.supplierWarehouseId();
-                        boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
+                        boolean callPg = Routines.atPg(remoteWarehouseId, numWarehouses, pgPercentage);
                         String url = callPg ? "/tpcc/epoxy/pg/new-order-remote" : "/tpcc/epoxy/mysql/new-order-remote";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
@@ -157,7 +160,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         return result.result().wrap(callPg ? DbType.PG : DbType.MySQL);
                     }
                     case EPILOGUE -> {
-                        boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
+                        boolean callPg = Routines.atPg(warehouseId, numWarehouses, pgPercentage);
                         String url = callPg ? "/tpcc/epoxy/pg/new-order-epilogue" : "/tpcc/epoxy/mysql/new-order-epilogue";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
@@ -177,11 +180,15 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
         };
     }
 
-    public EpoxyTxnCallback genPayment(Distribution dist) {
+    public EpoxyTxnCallback genPayment(Setup setup) {
+        int warehouseId = setup.worker().warehouseId();
+        int numWarehouses = setup.workload().numWarehouses();
+        int pgPercentage = setup.workload().pgPercentage();
+
         return new EpoxyTxnCallback() {
             enum Stage {PROLOGUE, REMOTE, EPILOGUE, DONE}
 
-            EpoxyPayment.Context context = payment.makeContext(dist.warehouseId(), dist.numWarehouses());
+            EpoxyPayment.Context context = payment.makeContext(warehouseId, numWarehouses);
             Stage nextStage = Stage.PROLOGUE;
 
             @Override
@@ -193,7 +200,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             protected WithBranchResult<DbType> doNext() {
                 switch (nextStage) {
                     case PROLOGUE -> {
-                        boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
+                        boolean callPg = Routines.atPg(warehouseId, numWarehouses, pgPercentage);
                         String url = callPg ? "/tpcc/epoxy/pg/payment-prologue" : "/tpcc/epoxy/mysql/payment-prologue";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
@@ -222,7 +229,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                     }
                     case REMOTE -> {
                         int remoteWarehouseId = context.customerWarehouseId;
-                        boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
+                        boolean callPg = Routines.atPg(remoteWarehouseId, numWarehouses, pgPercentage);
                         String url = callPg ? "/tpcc/epoxy/pg/payment-remote" : "/tpcc/epoxy/mysql/payment-remote";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
@@ -244,7 +251,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         return result.result().wrap(callPg ? DbType.PG : DbType.MySQL);
                     }
                     case EPILOGUE -> {
-                        boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
+                        boolean callPg = Routines.atPg(warehouseId, numWarehouses, pgPercentage);
                         String url = callPg ? "/tpcc/epoxy/pg/payment-epilogue" : "/tpcc/epoxy/mysql/payment-epilogue";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
@@ -264,7 +271,11 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
         };
     }
 
-    public EpoxyTxnCallback genOrderStatus(Distribution dist) {
+    public EpoxyTxnCallback genOrderStatus(Setup setup) {
+        int warehouseId = setup.worker().warehouseId();
+        int numWarehouses = setup.workload().numWarehouses();
+        int pgPercentage = setup.workload().pgPercentage();
+
         return new EpoxyTxnCallback() {
             enum Stage {RUN, DONE}
 
@@ -279,13 +290,13 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             protected WithBranchResult<DbType> doNext() {
                 switch (nextStage) {
                     case RUN -> {
-                        boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
+                        boolean callPg = Routines.atPg(warehouseId, numWarehouses, pgPercentage);
                         String url = callPg ? "/tpcc/epoxy/pg/order-status" : "/tpcc/epoxy/mysql/order-status";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         var result = client.post()
                                 .uri(url)
-                                .body(primaryTxnContext.wrap(dist.warehouseId()))
+                                .body(primaryTxnContext.wrap(warehouseId))
                                 .retrieve()
                                 .body(WithBranchResult.voidTypeRef);
                         Objects.requireNonNull(result, "TPC-C epoxy order-status response body unavailable");
@@ -299,7 +310,11 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
         };
     }
 
-    public EpoxyTxnCallback genDelivery(Distribution dist) {
+    public EpoxyTxnCallback genDelivery(Setup setup) {
+        int warehouseId = setup.worker().warehouseId();
+        int numWarehouses = setup.workload().numWarehouses();
+        int pgPercentage = setup.workload().pgPercentage();
+
         return new EpoxyTxnCallback() {
             enum Stage {RUN, DONE}
 
@@ -314,13 +329,13 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             protected WithBranchResult<DbType> doNext() {
                 switch (nextStage) {
                     case RUN -> {
-                        boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
+                        boolean callPg = Routines.atPg(warehouseId, numWarehouses, pgPercentage);
                         String url = callPg ? "/tpcc/epoxy/pg/delivery" : "/tpcc/epoxy/mysql/delivery";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         var result = client.post()
                                 .uri(url)
-                                .body(primaryTxnContext.wrap(dist.warehouseId()))
+                                .body(primaryTxnContext.wrap(warehouseId))
                                 .retrieve()
                                 .body(WithBranchResult.voidTypeRef);
                         Objects.requireNonNull(result, "TPC-C epoxy delivery response body unavailable");
@@ -334,7 +349,11 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
         };
     }
 
-    public EpoxyTxnCallback genStockLevel(Distribution dist) {
+    public EpoxyTxnCallback genStockLevel(Setup setup) {
+        int warehouseId = setup.worker().warehouseId();
+        int numWarehouses = setup.workload().numWarehouses();
+        int pgPercentage = setup.workload().pgPercentage();
+
         return new EpoxyTxnCallback() {
             enum Stage {RUN, DONE}
 
@@ -349,15 +368,13 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             protected WithBranchResult<DbType> doNext() {
                 switch (nextStage) {
                     case RUN -> {
-                        boolean callPg = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
+                        boolean callPg = Routines.atPg(warehouseId, numWarehouses, pgPercentage);
                         String url = callPg ? "/tpcc/epoxy/pg/stock-level" : "/tpcc/epoxy/mysql/stock-level";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         var result = client.post()
                                 .uri(url)
-                                .body(primaryTxnContext.wrap(
-                                        new EpoxyStockLevel.Input(dist.warehouseId(), dist.lowerDistrictId(),
-                                                dist.upperDistrictId())))
+                                .body(primaryTxnContext.wrap(setup.worker()))
                                 .retrieve()
                                 .body(WithBranchResult.voidTypeRef);
                         Objects.requireNonNull(result, "TPC-C epoxy stock-level response body unavailable");

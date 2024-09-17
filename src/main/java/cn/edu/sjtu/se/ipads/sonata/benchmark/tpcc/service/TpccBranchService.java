@@ -5,7 +5,8 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.*;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.*;
 import cn.edu.sjtu.se.ipads.sonata.ticket.Routine;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
@@ -44,14 +45,19 @@ public class TpccBranchService extends OutboundService {
         ticketRoutine.reset();
     }
 
-    public void doNewOrder(Distribution dist, Long ts) {
+    public void doNewOrder(Setup setup, Long ts) {
+        int warehouseId = setup.worker().warehouseId();
+        int numWarehouses = setup.workload().numWarehouses();
+        int pgPercentage = setup.workload().pgPercentage();
+        int remoteItemChance = setup.workload().remoteItemChance();
+
         if (ts != null) {
-            ticketRoutine.takeTicket(dist.warehouseId(), ts);
+            ticketRoutine.takeTicket(warehouseId, ts);
         }
 
-        newOrder.run(dist.warehouseId(), dist.numWarehouses(), dist.remoteItemChance(), (NewOrder.RemoteWork work) -> {
+        newOrder.run(warehouseId, numWarehouses, remoteItemChance, (NewOrder.RemoteWork work) -> {
             int remoteWarehouseId = work.supplierWarehouseId();
-            boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
+            boolean callPg = Routines.atPg(remoteWarehouseId, numWarehouses, pgPercentage);
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
             String url = callPg ? "/tpcc/pg/new-order-remote" : "/tpcc/mysql/new-order-remote";
             if (ts != null) {
@@ -82,14 +88,18 @@ public class TpccBranchService extends OutboundService {
         return newOrder.handleRemoteItems(work);
     }
 
-    public void doPayment(Distribution dist, Long ts) {
+    public void doPayment(Setup setup, Long ts) {
+        int warehouseId = setup.worker().warehouseId();
+        int numWarehouses = setup.workload().numWarehouses();
+        int pgPercentage = setup.workload().pgPercentage();
+
         if (ts != null) {
-            ticketRoutine.takeTicket(dist.warehouseId(), ts);
+            ticketRoutine.takeTicket(warehouseId, ts);
         }
 
-        payment.run(dist.warehouseId(), dist.numWarehouses(), work -> {
+        payment.run(warehouseId, numWarehouses, work -> {
             int remoteWarehouseId = work.customerWarehouseId();
-            boolean callPg = Routines.atPg(remoteWarehouseId, dist.numWarehouses(), dist.pgPercentage());
+            boolean callPg = Routines.atPg(remoteWarehouseId, numWarehouses, pgPercentage);
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
             String url = callPg ? "/tpcc/pg/payment-remote" : "/tpcc/mysql/payment-remote";
             if (ts != null) {
@@ -120,15 +130,19 @@ public class TpccBranchService extends OutboundService {
                 work.paymentWarehouseId(), work.paymentDistrictId());
     }
 
-    public void doOrderStatus(Distribution dist) {
-        orderStatus.run(dist.warehouseId());
+    public void doOrderStatus(Setup setup) {
+        orderStatus.run(setup.worker().warehouseId());
     }
 
-    public void doDelivery(Distribution dist) {
-        delivery.run(dist.warehouseId());
+    public void doDelivery(Setup setup) {
+        delivery.run(setup.worker().warehouseId());
     }
 
-    public void doStockLevel(Distribution dist) {
-        stockLevel.run(dist.warehouseId(), dist.lowerDistrictId(), dist.upperDistrictId());
+    public void doStockLevel(Setup setup) {
+        int warehouseId = setup.worker().warehouseId();
+        int lowerDistrictId = setup.worker().lowerDistrictId();
+        int upperDistrictId = setup.worker().upperDistrictId();
+
+        stockLevel.run(warehouseId, lowerDistrictId, upperDistrictId);
     }
 }

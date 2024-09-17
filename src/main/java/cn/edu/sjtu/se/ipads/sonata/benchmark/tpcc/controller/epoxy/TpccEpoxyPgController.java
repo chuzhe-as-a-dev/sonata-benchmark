@@ -19,7 +19,7 @@ public class TpccEpoxyPgController extends TpccEpoxyBranchController {
     @PostMapping("/unit-of-work")
     public boolean epoxyWorkUnit(@RequestBody TpccRootController.WorkRequest request) {
         try {
-            ((TpccEpoxyPgService) service).doWork(request.distribution(), request.type());
+            ((TpccEpoxyPgService) service).doWork(request.setup(), request.type());
             return true;
         } catch (GlobalTransactionRollbackException e) {
             return false;

@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Order;

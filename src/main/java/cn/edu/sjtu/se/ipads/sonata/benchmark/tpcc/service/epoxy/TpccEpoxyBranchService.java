@@ -5,7 +5,9 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundExceptio
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.*;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.*;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
@@ -68,7 +70,7 @@ public class TpccEpoxyBranchService extends OutboundService {
     }
 
     public WithBranchResult<List<OrderLine>> newOrderRemote(
-            WithTxnContext<cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder.RemoteWork> req) throws Exception {
+            WithTxnContext<NewOrder.RemoteWork> req) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
         return secondaryTxnContext.doBranch(() -> {
             try {
@@ -132,7 +134,7 @@ public class TpccEpoxyBranchService extends OutboundService {
         });
     }
 
-    public WithBranchResult<Void> stockLevel(WithTxnContext<EpoxyStockLevel.Input> req) throws Exception {
+    public WithBranchResult<Void> stockLevel(WithTxnContext<Setup.Worker> req) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
         return secondaryTxnContext.doBranch(() -> {
             stockLevel.run(secondaryTxnContext, req.wrapped());

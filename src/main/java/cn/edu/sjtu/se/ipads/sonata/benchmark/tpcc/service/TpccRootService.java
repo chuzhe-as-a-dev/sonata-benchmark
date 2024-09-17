@@ -2,8 +2,8 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.RootService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Transaction;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import cn.edu.sjtu.se.ipads.sonata.util.TimedRunner;
 import io.seata.spring.annotation.GlobalTransactional;
@@ -35,90 +35,52 @@ public class TpccRootService extends RootService {
     }
 
     @GlobalTransactional(timeoutMills = 10000)
-    public void doWorkTxn(Distribution distribution, Transaction.TxnType type, boolean callTicket) {
-        boolean ok = doWork(distribution, type, callTicket);
+    public void doWorkTxn(Setup setup, Transaction.TxnType type, boolean callTicket) {
+        boolean ok = doWork(setup, type, callTicket);
         if (!ok) {
             // In declarative transaction management, we use exceptions to abort transaction.
             throw new GlobalTransactionRollbackException();
         }
     }
 
-    public boolean doWork(Distribution dist, Transaction.TxnType type, boolean callTicket) {
-        boolean pgHomeWarehouse = Routines.atPg(dist.warehouseId(), dist.numWarehouses(), dist.pgPercentage());
+    public boolean doWork(Setup setup, Transaction.TxnType type, boolean callTicket) {
+        int warehouseId = setup.worker().warehouseId();
+        int numWarehouses = setup.workload().numWarehouses();
+        int pgPercentage = setup.workload().pgPercentage();
+
+        boolean callPg = Routines.atPg(warehouseId, numWarehouses, pgPercentage);
+        String url;
 
         switch (type) {
-            case NO -> {
-                return doNewOrder(dist, pgHomeWarehouse, callTicket);
-            }
-            case PAY -> {
-                return doPayment(dist, pgHomeWarehouse, callTicket);
-            }
-            case OS -> {
-                return doOrderStatus(dist, pgHomeWarehouse);
-            }
-            case DEL -> {
-                return doDelivery(dist, pgHomeWarehouse);
-            }
-            case SL -> {
-                return doStockLevel(dist, pgHomeWarehouse);
-            }
+            case NO -> url = callPg ? "/tpcc/pg/new-order" : "/tpcc/mysql/new-order";
+            case PAY -> url = callPg ? "/tpcc/pg/payment" : "/tpcc/mysql/payment";
+            case OS -> url = callPg ? "/tpcc/pg/order-status" : "/tpcc/mysql/order-status";
+            case DEL -> url = callPg ? "/tpcc/pg/delivery" : "/tpcc/mysql/delivery";
+            case SL -> url = callPg ? "/tpcc/pg/stock-level" : "/tpcc/mysql/stock-level";
             default -> throw new IllegalStateException("Unexpected value: " + type);
         }
-    }
 
-    public boolean doNewOrder(Distribution distribution, boolean callPg, boolean callTicket) {
-        String url = callPg ? "/tpcc/pg/new-order" : "/tpcc/mysql/new-order";
         if (callTicket) {
             url += "-ticket";
         }
-        return call(distribution, callPg, callTicket, url);
+        return call(setup, callPg, callTicket, url);
     }
 
-    public boolean doPayment(Distribution distribution, boolean callPg, boolean callTicket) {
-        String url = callPg ? "/tpcc/pg/payment" : "/tpcc/mysql/payment";
-        if (callTicket) {
-            url += "-ticket";
-        }
-        return call(distribution, callPg, callTicket, url);
-    }
-
-    public boolean doOrderStatus(Distribution distribution, boolean callPg) {
-        String url = callPg ? "/tpcc/pg/order-status" : "/tpcc/mysql/order-status";
-        return call(distribution, callPg, url);
-    }
-
-    public boolean doDelivery(Distribution distribution, boolean callPg) {
-        String url = callPg ? "/tpcc/pg/delivery" : "/tpcc/mysql/delivery";
-        return call(distribution, callPg, url);
-    }
-
-    public boolean doStockLevel(Distribution distribution, boolean callPg) {
-        String url = callPg ? "/tpcc/pg/stock-level" : "/tpcc/mysql/stock-level";
-        return call(distribution, callPg, url);
-    }
-
-    private boolean call(Distribution distribution, boolean callPg, boolean callTicket, String url) {
+    private boolean call(Setup setup, boolean callPg, boolean callTicket, String url) {
         RestClient client = callPg ? pgRestClient : mysqlRestClient;
         Boolean ok;
         if (callTicket) {
             long ts = counter.incrementAndGet();
             ok = client.post()
                     .uri(url)
-                    .body(new TpccBranchService.WithTicket<>(ts, distribution))
+                    .body(new TpccBranchService.WithTicket<>(ts, setup))
                     .retrieve()
                     .body(Boolean.class);
         } else {
-            ok = client.post().uri(url).body(distribution).retrieve().body(Boolean.class);
+            ok = client.post().uri(url).body(setup).retrieve().body(Boolean.class);
         }
         Objects.requireNonNull(ok, "TPC-C %s call response body unavailable".formatted(url));
 
-        return ok;
-    }
-
-    private boolean call(Distribution distribution, boolean callPg, String url) {
-        RestClient client = callPg ? pgRestClient : mysqlRestClient;
-        Boolean ok = client.post().uri(url).body(distribution).retrieve().body(Boolean.class);
-        Objects.requireNonNull(ok, "TPC-C %s call response body unavailable".formatted(url));
         return ok;
     }
 }

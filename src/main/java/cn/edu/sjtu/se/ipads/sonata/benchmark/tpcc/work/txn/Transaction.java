@@ -1,8 +1,6 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 

@@ -3,8 +3,8 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.BenchmarkService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Transaction;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Transaction;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
@@ -30,11 +30,11 @@ public class TpccBenchmarkService extends BenchmarkService {
         }
     }
 
-    public record WorkRequest(Distribution distribution, Transaction.TxnType type) {
+    public record WorkRequest(Setup setup, Transaction.TxnType type) {
     }
 
     private Mix mix;
-    private List<Distribution> distributions;
+    private List<Setup> setups;
 
     public void init(Duration warmUp, Duration measure, Duration coolDown, int concurrency, int pgPercentage, Mode mode,
             int warehouses, int remoteItemChance, boolean clearHistories, int newOrderPercentage, int paymentPercentage,
@@ -59,14 +59,14 @@ public class TpccBenchmarkService extends BenchmarkService {
         initParams.add("clearHistories", String.valueOf(clearHistories));
         aggregateClient.post().uri("/tpcc/init").body(initParams).retrieve().toBodilessEntity();
 
-        distributions = new ArrayList<>();
+        setups = new ArrayList<>();
+        var workloadSetup = new Setup.Workload(warehouses, pgPercentage, remoteItemChance);
         if (concurrency < warehouses) {
             // Only first <concurrency> warehouses are assigned, since TPC-C requires terminals binding to fixed
             // warehouses. Note that, other warehouses might still be accessed due to remote items or remote orders.
             for (int warehouseId = 1; warehouseId <= concurrency; warehouseId++) {
-                Distribution distribution = new Distribution(warehouseId, warehouses, 1, Constants.DIST_PER_WH,
-                        pgPercentage, remoteItemChance);
-                distributions.add(distribution);
+                Setup setup = new Setup(new Setup.Worker(warehouseId, 1, Constants.DIST_PER_WH), workloadSetup);
+                setups.add(setup);
             }
         } else {
             if (concurrency % warehouses != 0) {
@@ -99,9 +99,9 @@ public class TpccBenchmarkService extends BenchmarkService {
                             upperDistrictId = Constants.DIST_PER_WH;
                         }
 
-                        Distribution distribution = new Distribution(warehouseId, warehouses, lowerDistrictId,
-                                upperDistrictId, pgPercentage, remoteItemChance);
-                        distributions.add(distribution);
+                        Setup setup = new Setup(new Setup.Worker(warehouseId, lowerDistrictId, upperDistrictId),
+                                workloadSetup);
+                        setups.add(setup);
                     }
                 } else {
                     log.warn("Too many workers to assign unique districts for stock level transaction");
@@ -109,9 +109,8 @@ public class TpccBenchmarkService extends BenchmarkService {
                     for (int i = 0; i < numTerminals; i++) {
                         int districtId = (int) (i * districtsPerTerminal) + 1;
 
-                        Distribution distribution = new Distribution(warehouseId, warehouses, districtId, districtId,
-                                pgPercentage, remoteItemChance);
-                        distributions.add(distribution);
+                        Setup setup = new Setup(new Setup.Worker(warehouseId, districtId, districtId), workloadSetup);
+                        setups.add(setup);
                     }
                 }
             }
@@ -161,7 +160,7 @@ public class TpccBenchmarkService extends BenchmarkService {
                     var client = mode == Mode.EPOXY ? pgRestClient : aggregateClient;
                     ok = client.post()
                             .uri(url)
-                            .body(new WorkRequest(distributions.get(workerId), nextTxn))
+                            .body(new WorkRequest(setups.get(workerId), nextTxn))
                             .retrieve()
                             .body(Boolean.class);
                     Objects.requireNonNull(ok, "TPC-C work unit response body unavailable");

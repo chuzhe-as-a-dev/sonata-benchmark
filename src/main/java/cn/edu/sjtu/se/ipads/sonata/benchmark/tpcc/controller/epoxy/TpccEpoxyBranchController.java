@@ -2,9 +2,10 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.epoxy.TpccEpoxyBranchService;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyNewOrder;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyPayment;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy.EpoxyStockLevel;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.EpoxyNewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.EpoxyPayment;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,7 +35,7 @@ public class TpccEpoxyBranchController {
 
     @PostMapping("/new-order-remote")
     public WithBranchResult<List<OrderLine>> newOrderRemote(
-            @RequestBody WithTxnContext<cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder.RemoteWork> req) throws Exception {
+            @RequestBody WithTxnContext<NewOrder.RemoteWork> req) throws Exception {
         return service.newOrderRemote(req);
     }
 
@@ -57,7 +58,8 @@ public class TpccEpoxyBranchController {
     }
 
     @PostMapping("/payment-epilogue")
-    public WithBranchResult<Void> paymentEpilogue(@RequestBody WithTxnContext<EpoxyPayment.Context> req) throws Exception {
+    public WithBranchResult<Void> paymentEpilogue(
+            @RequestBody WithTxnContext<EpoxyPayment.Context> req) throws Exception {
         return service.paymentEpilogue(req);
     }
 
@@ -72,7 +74,7 @@ public class TpccEpoxyBranchController {
     }
 
     @PostMapping("/stock-level")
-    public WithBranchResult<Void> stockLevel(@RequestBody WithTxnContext<EpoxyStockLevel.Input> req) throws Exception {
+    public WithBranchResult<Void> stockLevel(@RequestBody WithTxnContext<Setup.Worker> req) throws Exception {
         return service.stockLevel(req);
     }
 

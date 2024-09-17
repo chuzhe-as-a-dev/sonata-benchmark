@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.District;
@@ -21,8 +21,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder.Item;
-import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder.RemoteWork;
+import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder.Item;
+import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder.RemoteWork;
 import static cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext.repeatUntilSuccess;
 
 @Slf4j
