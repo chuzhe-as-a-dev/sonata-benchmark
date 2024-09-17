@@ -16,7 +16,7 @@ public class PgEpoxyLoader extends Loader {
 
     @Override
     protected void preInit() {
-        jdbcClient.sql(PgDdl.SCHEMA_DDL).update();
+        jdbcClient.sql(PgEpoxyDdl.SCHEMA_DDL).update();
     }
 
 }
