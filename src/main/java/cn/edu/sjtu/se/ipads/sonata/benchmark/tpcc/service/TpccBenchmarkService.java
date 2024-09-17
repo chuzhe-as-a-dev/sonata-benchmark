@@ -89,23 +89,30 @@ public class TpccBenchmarkService extends BenchmarkService {
                 }
                 int numTerminals = upperTerminalIndex - lowerTerminalIndex;
 
-                if (numTerminals > Constants.DIST_PER_WH) {
-                    throw new IllegalArgumentException(
-                            "Too many workers to assign unique districts for stock level transaction");
-                }
+                double districtsPerTerminal = (double) Constants.DIST_PER_WH / numTerminals;
+                if (districtsPerTerminal >= 1) {
+                    for (int i = 0; i < numTerminals; i++) {
+                        // Note that indexes start with 0, so we add 1 to (only) begin index to get an inclusive ID range.
+                        int lowerDistrictId = (int) (i * districtsPerTerminal) + 1;
+                        int upperDistrictId = (int) ((i + 1) * districtsPerTerminal);
+                        if (i == numTerminals - 1) {
+                            upperDistrictId = Constants.DIST_PER_WH;
+                        }
 
-                int districtsPerTerminal = Constants.DIST_PER_WH / numTerminals;
-                for (int i = 0; i < numTerminals; i++) {
-                    // Note that indexes start with 0, so we add 1 to (only) begin index to get an inclusive ID range.
-                    int districtIndexBegin = i * districtsPerTerminal;
-                    int districtIndexEnd = districtIndexBegin + districtsPerTerminal;
-                    if (i == numTerminals - 1) {
-                        districtIndexEnd = Constants.DIST_PER_WH;
+                        Distribution distribution = new Distribution(warehouseId, warehouses, lowerDistrictId,
+                                upperDistrictId, pgPercentage, remoteItemChance);
+                        distributions.add(distribution);
                     }
+                } else {
+                    log.warn("Too many workers to assign unique districts for stock level transaction");
 
-                    Distribution distribution = new Distribution(warehouseId, warehouses, districtIndexBegin + 1,
-                            districtIndexEnd, pgPercentage, remoteItemChance);
-                    distributions.add(distribution);
+                    for (int i = 0; i < numTerminals; i++) {
+                        int districtId = (int) (i * districtsPerTerminal) + 1;
+
+                        Distribution distribution = new Distribution(warehouseId, warehouses, districtId, districtId,
+                                pgPercentage, remoteItemChance);
+                        distributions.add(distribution);
+                    }
                 }
             }
         }
