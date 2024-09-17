@@ -163,7 +163,8 @@ public class MysqlDdl implements Ddl {
                 ol_quantity    int           NOT NULL,
                 ol_dist_info   char(24)      NOT NULL,
                 FOREIGN KEY (ol_w_id, ol_d_id, ol_o_id) REFERENCES tpcc_order_%d (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
-                PRIMARY KEY (ol_w_id, ol_d_id, ol_o_id, ol_number)
+                PRIMARY KEY (ol_w_id, ol_d_id, ol_o_id, ol_number),
+                KEY (ol_o_id)
             )""";
 
     @Override

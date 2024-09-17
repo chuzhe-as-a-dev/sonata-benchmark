@@ -186,63 +186,74 @@ public class PgEpoxyDdl implements Ddl {
             )""";
 
     //language=PostgreSQL
-    static final public String CUST_IDX_DDL = "CREATE INDEX IF NOT EXISTS idx_customer_name ON tpcc.customer_epoxy_%d (c_w_id, c_d_id, c_last, c_first)";
+    static final public String CUST_IDX_DDL = "CREATE INDEX IF NOT EXISTS customer_epoxy_%d_c_w_id_c_d_id_c_last_c_first_index ON tpcc.customer_epoxy_%d (c_w_id, c_d_id, c_last, c_first)";
 
     @Override
     public List<String> warehouse(int wId) {
-        return withEpoxyIndexes(WH_DDL.formatted(wId), "tpcc.warehouse_epoxy_%d".formatted(wId));
+        return withEpoxyIndexes(WH_DDL.formatted(wId), "tpcc", "warehouse_epoxy_%d".formatted(wId));
     }
 
     @Override
     public List<String> item(int wId) {
-        return withEpoxyIndexes(ITEM_DDL.formatted(wId), "tpcc.item_epoxy_%d".formatted(wId));
+        return withEpoxyIndexes(ITEM_DDL.formatted(wId), "tpcc", "item_epoxy_%d".formatted(wId));
     }
 
     @Override
     public List<String> stock(int wId) {
-        return withEpoxyIndexes(ST_DDL.formatted(wId, wId, wId), "tpcc.stock_epoxy_%d".formatted(wId));
+        return withEpoxyIndexes(ST_DDL.formatted(wId), "tpcc", "stock_epoxy_%d".formatted(wId));
     }
 
     @Override
     public List<String> district(int wId) {
-        return withEpoxyIndexes(DIST_DDL.formatted(wId, wId), "tpcc.district_epoxy_%d".formatted(wId));
+        return withEpoxyIndexes(DIST_DDL.formatted(wId), "tpcc", "district_epoxy_%d".formatted(wId));
     }
 
     @Override
     public List<String> customer(int wId) {
         var stmts = new java.util.ArrayList<>(
-                withEpoxyIndexes(CUST_DDL.formatted(wId, wId), "tpcc.customer_epoxy_%d".formatted(wId)));
-        stmts.add(CUST_IDX_DDL.formatted(wId));
+                withEpoxyIndexes(CUST_DDL.formatted(wId), "tpcc", "customer_epoxy_%d".formatted(wId)));
+        stmts.add(CUST_IDX_DDL.formatted(wId, wId));
         return stmts;
     }
 
     @Override
     public List<String> history(int wId) {
-        return withEpoxyIndexes(HIST_DDL.formatted(wId, wId), "tpcc.history_epoxy_%d".formatted(wId));
+        return withEpoxyIndexes(HIST_DDL.formatted(wId), "tpcc", "history_epoxy_%d".formatted(wId));
     }
 
     @Override
     public List<String> order(int wId) {
         var stmts = new java.util.ArrayList<>(
-                withEpoxyIndexes(ORD_DDL.formatted(wId, wId), "tpcc.order_epoxy_%d".formatted(wId)));
+                withEpoxyIndexes(ORD_DDL.formatted(wId), "tpcc", "order_epoxy_%d".formatted(wId)));
+        // This is a former unique index. Since Epoxy does not allow unique indexes, we turn it into a regular index, so
+        // that write behavior is comparable to baselines.
         stmts.add(
-                "create index if not exists wdco on tpcc.order_epoxy_%d (o_w_id, o_d_id, o_c_id, o_id)".formatted(wId));
+                "create index if not exists order_epoxy_%d_o_w_id_o_d_id_o_c_id_o_id_index on tpcc.order_epoxy_%d (o_w_id, o_d_id, o_c_id, o_id)".formatted(
+                        wId, wId));
         return stmts;
     }
 
     @Override
     public List<String> newOrder(int wId) {
-        return withEpoxyIndexes(NO_DDL.formatted(wId, wId), "tpcc.new_order_epoxy_%d".formatted(wId));
+        return withEpoxyIndexes(NO_DDL.formatted(wId), "tpcc", "new_order_epoxy_%d".formatted(wId));
     }
 
     @Override
     public List<String> orderLine(int wId) {
-        return withEpoxyIndexes(OL_DDL.formatted(wId, wId), "tpcc.order_line_epoxy_%d".formatted(wId));
+        var stmts = new java.util.ArrayList<>(
+                withEpoxyIndexes(OL_DDL.formatted(wId), "tpcc", "order_line_epoxy_%d".formatted(wId)));
+        stmts.add(
+                "create index if not exists order_line_epoxy_%d_ol_o_id_index on tpcc.order_line_epoxy_%d (ol_o_id)".formatted(
+                        wId, wId));
+        return stmts;
     }
 
-    private List<String> withEpoxyIndexes(String tableDdl, String table) {
-        return List.of(tableDdl, "create index if not exists apiaryID on %s (__apiaryID__)".formatted(table),
-                "create index if not exists beginVersion on %s (__beginVersion__)".formatted(table),
-                "create index if not exists endVersion on %s (__endVersion__)".formatted(table));
+    private List<String> withEpoxyIndexes(String tableDdl, String schema, String table) {
+        return List.of(tableDdl,
+                "create index if not exists %s_apiaryID_index on %s.%s (__apiaryID__)".formatted(table, schema, table),
+                "create index if not exists %s_beginVersion_index on %s.%s (__beginVersion__)".formatted(table, schema,
+                        table),
+                "create index if not exists %s_endVersion_index on %s.%s (__endVersion__)".formatted(table, schema,
+                        table));
     }
 }

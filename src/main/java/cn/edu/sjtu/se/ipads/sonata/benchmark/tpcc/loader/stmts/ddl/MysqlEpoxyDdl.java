@@ -204,6 +204,7 @@ public class MysqlEpoxyDdl implements Ddl {
                 ol_quantity    int           NOT NULL,
                 ol_dist_info   char(24)      NOT NULL,
                 PRIMARY KEY (ol_w_id, ol_d_id, ol_o_id, ol_number, __beginVersion__),
+                KEY (ol_o_id),
                 key (__apiaryID__),
                 key (__beginVersion__),
                 key (__endVersion__)

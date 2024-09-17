@@ -169,7 +169,7 @@ public class PgDdl implements Ddl {
             )""";
 
     //language=PostgreSQL
-    static final public String CUST_IDX_DDL = "CREATE INDEX IF NOT EXISTS idx_customer_name ON tpcc.customer_%d (c_w_id, c_d_id, c_last, c_first)";
+    static final public String CUST_IDX_DDL = "CREATE INDEX IF NOT EXISTS customer_%d_c_w_id_c_d_id_c_last_c_first_index ON tpcc.customer_%d (c_w_id, c_d_id, c_last, c_first)";
 
     @Override
     public List<String> warehouse(int wId) {
@@ -193,7 +193,7 @@ public class PgDdl implements Ddl {
 
     @Override
     public List<String> customer(int wId) {
-        return List.of(CUST_DDL.formatted(wId, wId), CUST_IDX_DDL.formatted(wId));
+        return List.of(CUST_DDL.formatted(wId, wId), CUST_IDX_DDL.formatted(wId, wId));
     }
 
     @Override
@@ -213,7 +213,9 @@ public class PgDdl implements Ddl {
 
     @Override
     public List<String> orderLine(int wId) {
-        return Collections.singletonList(OL_DDL.formatted(wId, wId));
+        return List.of(OL_DDL.formatted(wId, wId),
+                "create index if not exists order_line_%d_ol_o_id_index on tpcc.order_line_%d (ol_o_id)".formatted(wId,
+                        wId));
     }
 
 }
