@@ -11,7 +11,7 @@ public class EpoxyDml implements Dml {
     // language=GenericSQL
     private final String countTable = """
             select count(*)
-              from (select distinct %s from %s_epoxy_%d) as deduped""";
+              from (select count(*) from %s_epoxy_%d group by %s) as deduped""";
 
     //language=GenericSQL
     private final String insertWarehouseOneItems = """
@@ -125,7 +125,7 @@ public class EpoxyDml implements Dml {
     }
 
     public String countTable(String tablePrefix, int wId, String pk) {
-        return countTable.formatted(pk, tablePrefix, wId);
+        return countTable.formatted(tablePrefix, wId, pk);
     }
 
     public String insertWarehouseOneItems() {
