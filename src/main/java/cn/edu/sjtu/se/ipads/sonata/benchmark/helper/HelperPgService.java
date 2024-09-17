@@ -19,11 +19,11 @@ public class HelperPgService {
     private final int dummyTableSize;
 
 
-    public HelperPgService(@Qualifier("pgSeataDataSource") DataSource pgDataSource, CcProperties ccProperties) {
+    public HelperPgService(@Qualifier("pgSeataDataSource") DataSource pgDataSource, SonataProperties properties) {
         this.jdbcClient = JdbcClient.create(pgDataSource);
         this.jdbcTemplate = new JdbcTemplate(pgDataSource);
-        this.dummyTableName = ccProperties.getPgDummyTable();
-        this.dummyTableSize = ccProperties.getDummyTableSize();
+        this.dummyTableName = properties.getSonataPgDummyTable();
+        this.dummyTableSize = properties.getSonataDummyTableSize();
     }
 
     public void populateDummyTable() {

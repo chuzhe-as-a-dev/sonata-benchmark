@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.helper.CcProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.helper.SonataProperties;
 import com.zaxxer.hikari.HikariDataSource;
 import io.seata.rm.datasource.xa.ConnectionProxyXA;
 import io.seata.rm.datasource.xa.DataSourceProxyXA;
@@ -24,7 +24,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 
 @Configuration
-@EnableConfigurationProperties({CcProperties.class, BenchmarkProperties.class})
+@EnableConfigurationProperties({SonataProperties.class, BenchmarkProperties.class})
 @EnableTransactionManagement
 public class Config {
 

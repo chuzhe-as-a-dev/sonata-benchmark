@@ -18,11 +18,12 @@ public class HelperMysqlService {
     private final String dummyTableName;
     private final int dummyTableSize;
 
-    public HelperMysqlService(@Qualifier("mysqlSeataDataSource") DataSource mysqlDataSource, CcProperties ccProperties) {
+    public HelperMysqlService(@Qualifier("mysqlSeataDataSource") DataSource mysqlDataSource,
+            SonataProperties properties) {
         this.jdbcClient = JdbcClient.create(mysqlDataSource);
         this.jdbcTemplate = new JdbcTemplate(mysqlDataSource);
-        this.dummyTableName = ccProperties.getMysqlDummyTable();
-        this.dummyTableSize = ccProperties.getDummyTableSize();
+        this.dummyTableName = properties.getSonataMysqlDummyTable();
+        this.dummyTableSize = properties.getSonataDummyTableSize();
     }
 
     public void populateDummyTable() {
