@@ -13,7 +13,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 import javax.sql.DataSource;
 import java.util.ArrayList;
-import java.util.concurrent.Callable;
 import java.util.concurrent.ThreadLocalRandom;
 
 public abstract class Loader {
@@ -79,7 +78,7 @@ public abstract class Loader {
     protected void preInit() {
     }
 
-    final protected void initItems(int whCount) throws Exception {
+    final protected void initItems(int whCount) {
         // The item details are not exactly the same across databases. They have the same IDs though, so txn
         // behavior-wise it's not distinguishable, so we are not "fixing" it.
 
@@ -90,29 +89,25 @@ public abstract class Loader {
                 items.add(Item.makeOne(i_id));
             }
             jdbcTemplate.batchUpdate(dml.insertWarehouseOneItems(), SqlParameterSourceUtils.createBatch(items));
-            return null;
         });
 
         for (wId = 2; wId <= whCount; wId++) {
             int finalWId = wId;
-            loadForWarehouse(tables.item(), wId, "i_id", Constants.ITEM_COUNT, () -> {
-                jdbcClient.sql(dml.insertOtherWarehouseItems(finalWId)).update();
-                return null;
-            });
+            loadForWarehouse(tables.item(), wId, "i_id", Constants.ITEM_COUNT,
+                    () -> jdbcClient.sql(dml.insertOtherWarehouseItems(finalWId)).update());
         }
     }
 
-    final protected void initWarehouses(int whCount) throws Exception {
+    final protected void initWarehouses(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
             int finalWId = wId;
-            loadForWarehouse(tables.warehouse(), wId, "w_id", 1, () -> {
-                jdbcClient.sql(dml.insertWarehouses(finalWId)).paramSource(Warehouse.makeOne(finalWId)).update();
-                return null;
-            });
+            loadForWarehouse(tables.warehouse(), wId, "w_id", 1, () -> jdbcClient.sql(dml.insertWarehouses(finalWId))
+                    .paramSource(Warehouse.makeOne(finalWId))
+                    .update());
         }
     }
 
-    final protected void initStocks(int whCount) throws Exception {
+    final protected void initStocks(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
             int finalWId = wId;
             loadForWarehouse(tables.stock(), wId, "s_w_id, s_i_id", Constants.ITEM_COUNT, () -> {
@@ -121,12 +116,11 @@ public abstract class Loader {
                     stocks.add(Stock.makeOne(s_i_id, finalWId));
                 }
                 jdbcTemplate.batchUpdate(dml.insertStocks(finalWId), SqlParameterSourceUtils.createBatch(stocks));
-                return null;
             });
         }
     }
 
-    final protected void initDistricts(int whCount, boolean clearHistories) throws Exception {
+    final protected void initDistricts(int whCount, boolean clearHistories) {
         for (int wId = 1; wId <= whCount; wId++) {
             int finalWId = wId;
             loadForWarehouse(tables.district(), wId, "d_w_id, d_id", Constants.DIST_PER_WH, () -> {
@@ -135,7 +129,6 @@ public abstract class Loader {
                     districts.add(District.makeOne(d_id, finalWId));
                 }
                 jdbcTemplate.batchUpdate(dml.insertDistricts(finalWId), SqlParameterSourceUtils.createBatch(districts));
-                return null;
             });
 
             if (clearHistories) {
@@ -146,7 +139,7 @@ public abstract class Loader {
         }
     }
 
-    final protected void initCustomers(int whCount) throws Exception {
+    final protected void initCustomers(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
             int finalWId = wId;
             loadForWarehouse(tables.customer(), wId, "c_w_id, c_d_id, c_id",
@@ -159,12 +152,11 @@ public abstract class Loader {
                         }
                         jdbcTemplate.batchUpdate(dml.insertCustomers(finalWId),
                                 SqlParameterSourceUtils.createBatch(customers));
-                        return null;
                     });
         }
     }
 
-    final protected void initHistories(int whCount) throws Exception {
+    final protected void initHistories(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
             // for each customer, keep only 1 earliest history entry
             jdbcClient.sql(dml.deleteExcessiveHistories(wId)).param("home_w_id", wId).update();
@@ -180,12 +172,11 @@ public abstract class Loader {
                         }
                         jdbcTemplate.batchUpdate(dml.insertHistories(finalWId),
                                 SqlParameterSourceUtils.createBatch(histories));
-                        return null;
                     });
         }
     }
 
-    final protected void initOrders(int whCount, boolean clearHistories) throws Exception {
+    final protected void initOrders(int whCount, boolean clearHistories) {
         for (int wId = 1; wId <= whCount; wId++) {
             // Remove orders added during benchmarking
             if (clearHistories) {
@@ -224,12 +215,11 @@ public abstract class Loader {
 
                         jdbcTemplate.batchUpdate(dml.insertOrders(finalWId),
                                 SqlParameterSourceUtils.createBatch(orders));
-                        return null;
                     });
         }
     }
 
-    final protected void initNewOrders(int whCount, boolean clearHistories) throws Exception {
+    final protected void initNewOrders(int whCount, boolean clearHistories) {
         for (int wId = 1; wId <= whCount; wId++) {
             // Remove orders added during benchmarking
             if (clearHistories) {
@@ -253,12 +243,11 @@ public abstract class Loader {
                         }
                         jdbcTemplate.batchUpdate(dml.insertNewOrders(finalWId),
                                 SqlParameterSourceUtils.createBatch(newOrders));
-                        return null;
                     });
         }
     }
 
-    final protected void initOrderLines(int whCount, boolean clearHistories) throws Exception {
+    final protected void initOrderLines(int whCount, boolean clearHistories) {
         for (int wId = 1; wId <= whCount; wId++) {
             if (clearHistories) {
                 jdbcClient.sql(dml.deleteBenchmarkTimeOrderLines(wId))
@@ -289,7 +278,6 @@ public abstract class Loader {
                             jdbcTemplate.batchUpdate(dml.insertOrderLines(finalWId),
                                     SqlParameterSourceUtils.createBatch(orderLines));
                         }
-                        return null;
                     });
 
             boolean consistent = jdbcClient.sql(dml.checkOrderLineItemCounts(wId)).query(Boolean.class).single();
@@ -300,17 +288,15 @@ public abstract class Loader {
         }
     }
 
-    private void loadForWarehouse(String tablePrefix, int wId, String pk, int ultimateSize,
-            Callable<Void> loader) throws Exception {
+    private void loadForWarehouse(String tablePrefix, int wId, String pk, int ultimateSize, Runnable loader) {
         loadForWarehouse(tablePrefix, wId, pk, ultimateSize, true, true, loader);
     }
 
     private void loadForWarehouse(String tablePrefix, int wId, String pk, int ultimateSize,
-            boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit,
-            Callable<Void> loader) throws Exception {
+            boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit, Runnable loader) {
         int existingSize = jdbcClient.sql(dml.countTable(tablePrefix, wId, pk)).query(Integer.class).single();
         if (existingSize == 0) {
-            loader.call();
+            loader.run();
         } else if (nullOrUltimateSizeBeforeInit && existingSize != ultimateSize) {
             throw new RuntimeException("Unexpected number of %s (wh=%d) rows before init".formatted(tablePrefix, wId));
         }
@@ -321,11 +307,10 @@ public abstract class Loader {
     }
 
     private void loadForWarehouse(String tablePrefix, int wId, String pk, int ultimateSizeLow, int ultimateSizeHigh,
-            boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit,
-            Callable<Void> loader) throws Exception {
+            boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit, Runnable loader) {
         int existingSize = jdbcClient.sql(dml.countTable(tablePrefix, wId, pk)).query(Integer.class).single();
         if (existingSize == 0) {
-            loader.call();
+            loader.run();
         } else if (nullOrUltimateSizeBeforeInit &&
                    (existingSize < ultimateSizeLow || existingSize > ultimateSizeHigh)) {
             throw new RuntimeException("Unexpected number of %s_%d rows before init".formatted(tablePrefix, wId));
