@@ -9,29 +9,31 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import javax.sql.DataSource;
 
 public class EpoxyCustomerFinder {
+    private final Tables tables;
     private final JdbcClient jdbcClient;
 
     public final String getCustomerByName;
     public final String getCustomerById;
 
     public EpoxyCustomerFinder(Tables tables, DataSource dataSource) {
+        this.tables = tables;
         this.jdbcClient = JdbcClient.create(dataSource);
 
         // language=GenericSQL
         getCustomerByName = """
                 select *
-                  from %s_epoxy_%%d
+                  from %s
                  where c_w_id = ?
                    and c_d_id = ?
-                   and c_last = ?""".formatted(tables.customer());
+                   and c_last = ?""";
 
         // language=GenericSQL
         getCustomerById = """
                 select *
-                  from %s_epoxy_%%d
+                  from %s
                  where c_w_id = ?
                    and c_d_id = ?
-                   and c_id = ?""".formatted(tables.customer());
+                   and c_id = ?""";
     }
 
     public Customer getCustomer(SecondaryTxnContext secondaryTxnContext, int customerDistrictId,
@@ -54,7 +56,8 @@ public class EpoxyCustomerFinder {
 
     private Customer getCustomerByName(SecondaryTxnContext secondaryTxnContext, int c_w_id, int c_d_id,
             String customerLastName) throws Exception {
-        var stmt = getCustomerByName.formatted(c_w_id) + secondaryTxnContext.getFilterClause() + "order by c_first";
+        var stmt = getCustomerByName.formatted(tables.customer(c_w_id)) + secondaryTxnContext.getFilterClause() +
+                   "order by c_first";
         var customers = SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
                 .param(c_w_id)
                 .param(c_d_id)
@@ -77,7 +80,7 @@ public class EpoxyCustomerFinder {
 
     private Customer getCustomerById(SecondaryTxnContext secondaryTxnContext, int c_w_id, int c_d_id,
             int c_id) throws Exception {
-        var stmt = getCustomerById.formatted(c_w_id) + secondaryTxnContext.getFilterClause();
+        var stmt = getCustomerById.formatted(tables.customer(c_w_id)) + secondaryTxnContext.getFilterClause();
         return SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
                 .param(c_w_id)
                 .param(c_d_id)

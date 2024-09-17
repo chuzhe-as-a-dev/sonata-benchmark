@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.ddl;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.MysqlEpoxyTables;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
@@ -10,7 +11,7 @@ import java.util.List;
 public class MysqlEpoxyDdl implements Ddl {
     //language=MySQL
     static final public String WH_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_warehouse_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     varchar(256) not null,
                 __beginVersion__ bigint,
                 __endVersion__   bigint,
@@ -31,7 +32,7 @@ public class MysqlEpoxyDdl implements Ddl {
 
     //language=MySQL
     static final public String ITEM_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_item_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     varchar(256) not null,
                 __beginVersion__ bigint,
                 __endVersion__   bigint,
@@ -48,7 +49,7 @@ public class MysqlEpoxyDdl implements Ddl {
 
     //language=MySQL
     static final public String ST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_stock_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     varchar(256) not null,
                 __beginVersion__ bigint,
                 __endVersion__   bigint,
@@ -77,7 +78,7 @@ public class MysqlEpoxyDdl implements Ddl {
 
     //language=MySQL
     static final public String DIST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_district_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     varchar(256) not null,
                 __beginVersion__ bigint,
                 __endVersion__   bigint,
@@ -100,7 +101,7 @@ public class MysqlEpoxyDdl implements Ddl {
 
     //language=MySQL
     static final public String CUST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_customer_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     varchar(256) not null,
                 __beginVersion__ bigint,
                 __endVersion__   bigint,
@@ -134,7 +135,7 @@ public class MysqlEpoxyDdl implements Ddl {
 
     //language=MySQL
     static final public String HIST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_history_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     varchar(256) not null,
                 __beginVersion__ bigint,
                 __endVersion__   bigint,
@@ -153,7 +154,7 @@ public class MysqlEpoxyDdl implements Ddl {
 
     //language=MySQL
     static final public String ORD_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_order_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     varchar(256) not null,
                 __beginVersion__ bigint,
                 __endVersion__   bigint,
@@ -174,7 +175,7 @@ public class MysqlEpoxyDdl implements Ddl {
 
     //language=MySQL
     static final public String NO_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_new_order_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     varchar(256) not null,
                 __beginVersion__ bigint,
                 __endVersion__   bigint,
@@ -189,7 +190,7 @@ public class MysqlEpoxyDdl implements Ddl {
 
     //language=MySQL
     static final public String OL_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_order_line_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     varchar(256) not null,
                 __beginVersion__ bigint,
                 __endVersion__   bigint,
@@ -210,49 +211,55 @@ public class MysqlEpoxyDdl implements Ddl {
                 key (__endVersion__)
             )""";
 
+    private final MysqlEpoxyTables tables;
+
+    public MysqlEpoxyDdl(MysqlEpoxyTables tables) {
+        this.tables = tables;
+    }
+
     @Override
     public List<String> warehouse(int wId) {
-        return Collections.singletonList(WH_DDL.formatted(wId));
+        return Collections.singletonList(WH_DDL.formatted(tables.warehouse(wId)));
     }
 
     @Override
     public List<String> item(int wId) {
-        return Collections.singletonList(ITEM_DDL.formatted(wId));
+        return Collections.singletonList(ITEM_DDL.formatted(tables.item(wId)));
     }
 
     @Override
     public List<String> stock(int wId) {
-        return Collections.singletonList(ST_DDL.formatted(wId, wId, wId));
+        return Collections.singletonList(ST_DDL.formatted(tables.stock(wId)));
     }
 
     @Override
     public List<String> district(int wId) {
-        return Collections.singletonList(DIST_DDL.formatted(wId, wId));
+        return Collections.singletonList(DIST_DDL.formatted(tables.district(wId)));
     }
 
     @Override
     public List<String> customer(int wId) {
-        return Collections.singletonList(CUST_DDL.formatted(wId, wId));
+        return Collections.singletonList(CUST_DDL.formatted(tables.customer(wId)));
     }
 
     @Override
     public List<String> history(int wId) {
-        return Collections.singletonList(HIST_DDL.formatted(wId, wId));
+        return Collections.singletonList(HIST_DDL.formatted(tables.history(wId)));
     }
 
     @Override
     public List<String> order(int wId) {
-        return Collections.singletonList(ORD_DDL.formatted(wId, wId));
+        return Collections.singletonList(ORD_DDL.formatted(tables.order(wId)));
     }
 
     @Override
     public List<String> newOrder(int wId) {
-        return Collections.singletonList(NO_DDL.formatted(wId, wId));
+        return Collections.singletonList(NO_DDL.formatted(tables.newOrder(wId)));
     }
 
     @Override
     public List<String> orderLine(int wId) {
-        return Collections.singletonList(OL_DDL.formatted(wId, wId));
+        return Collections.singletonList(OL_DDL.formatted(tables.orderLine(wId)));
     }
 
 }

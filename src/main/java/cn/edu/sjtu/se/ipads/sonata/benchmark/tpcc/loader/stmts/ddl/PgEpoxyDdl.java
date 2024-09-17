@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.ddl;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.PgEpoxyTables;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -9,11 +10,11 @@ import java.util.List;
 @Component
 public class PgEpoxyDdl implements Ddl {
     //language=PostgreSQL
-    static final public String SCHEMA_DDL = "create schema if not exists tpcc";
+    static final public String SCHEMA_DDL = "create schema if not exists %s";
 
     //language=PostgreSQL
     static final public String WH_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.warehouse_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     text not null,
                 __beginVersion__ bigint not null,
                 __endVersion__   bigint not null,
@@ -31,7 +32,7 @@ public class PgEpoxyDdl implements Ddl {
 
     //language=PostgreSQL
     static final public String ITEM_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.item_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     text not null,
                 __beginVersion__ bigint not null,
                 __endVersion__   bigint not null,
@@ -45,7 +46,7 @@ public class PgEpoxyDdl implements Ddl {
 
     //language=PostgreSQL
     static final public String ST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.stock_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     text not null,
                 __beginVersion__ bigint not null,
                 __endVersion__   bigint not null,
@@ -71,7 +72,7 @@ public class PgEpoxyDdl implements Ddl {
 
     //language=PostgreSQL
     static final public String DIST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.district_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     text not null,
                 __beginVersion__ bigint not null,
                 __endVersion__   bigint not null,
@@ -91,7 +92,7 @@ public class PgEpoxyDdl implements Ddl {
 
     //language=PostgreSQL
     static final public String CUST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.customer_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     text not null,
                 __beginVersion__ bigint not null,
                 __endVersion__   bigint not null,
@@ -123,7 +124,7 @@ public class PgEpoxyDdl implements Ddl {
     // the warehouse. So we dropped the reference to customer table.
     //language=PostgreSQL
     static final public String HIST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.history_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     text not null,
                 __beginVersion__ bigint not null,
                 __endVersion__   bigint not null,
@@ -139,7 +140,7 @@ public class PgEpoxyDdl implements Ddl {
 
     //language=PostgreSQL
     static final public String ORD_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.order_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     text not null,
                 __beginVersion__ bigint not null,
                 __endVersion__   bigint not null,
@@ -156,7 +157,7 @@ public class PgEpoxyDdl implements Ddl {
 
     //language=PostgreSQL
     static final public String NO_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.new_order_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     text not null,
                 __beginVersion__ bigint not null,
                 __endVersion__   bigint not null,
@@ -168,7 +169,7 @@ public class PgEpoxyDdl implements Ddl {
 
     //language=PostgreSQL
     static final public String OL_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.order_line_epoxy_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 __apiaryID__     text not null,
                 __beginVersion__ bigint not null,
                 __endVersion__   bigint not null,
@@ -185,75 +186,92 @@ public class PgEpoxyDdl implements Ddl {
                 PRIMARY KEY (ol_w_id, ol_d_id, ol_o_id, ol_number, __beginVersion__)
             )""";
 
-    //language=PostgreSQL
-    static final public String CUST_IDX_DDL = "CREATE INDEX IF NOT EXISTS customer_epoxy_%d_c_w_id_c_d_id_c_last_c_first_index ON tpcc.customer_epoxy_%d (c_w_id, c_d_id, c_last, c_first)";
+    private final PgEpoxyTables tables;
+
+    public PgEpoxyDdl(PgEpoxyTables tables) {
+        this.tables = tables;
+    }
+
+    public String schema() {
+        return SCHEMA_DDL.formatted(tables.schema());
+    }
 
     @Override
     public List<String> warehouse(int wId) {
-        return withEpoxyIndexes(WH_DDL.formatted(wId), "tpcc", "warehouse_epoxy_%d".formatted(wId));
+        return withEpoxyIndexes(WH_DDL.formatted(tables.warehouse(wId)), tables.schema(),
+                tables.warehouseStripped(wId));
     }
 
     @Override
     public List<String> item(int wId) {
-        return withEpoxyIndexes(ITEM_DDL.formatted(wId), "tpcc", "item_epoxy_%d".formatted(wId));
+        return withEpoxyIndexes(ITEM_DDL.formatted(tables.item(wId)), tables.schema(), tables.itemStripped(wId));
     }
 
     @Override
     public List<String> stock(int wId) {
-        return withEpoxyIndexes(ST_DDL.formatted(wId), "tpcc", "stock_epoxy_%d".formatted(wId));
+        return withEpoxyIndexes(ST_DDL.formatted(tables.stock(wId)), tables.schema(), tables.stockStripped(wId));
     }
 
     @Override
     public List<String> district(int wId) {
-        return withEpoxyIndexes(DIST_DDL.formatted(wId), "tpcc", "district_epoxy_%d".formatted(wId));
+        return withEpoxyIndexes(DIST_DDL.formatted(tables.district(wId)), tables.schema(),
+                tables.districtStripped(wId));
     }
 
     @Override
     public List<String> customer(int wId) {
         var stmts = new java.util.ArrayList<>(
-                withEpoxyIndexes(CUST_DDL.formatted(wId), "tpcc", "customer_epoxy_%d".formatted(wId)));
-        stmts.add(CUST_IDX_DDL.formatted(wId, wId));
+                withEpoxyIndexes(CUST_DDL.formatted(tables.customer(wId)), tables.schema(),
+                        tables.customerStripped(wId)));
+        stmts.add(
+                //language=PostgreSQL
+                "CREATE INDEX IF NOT EXISTS %s_c_w_id_c_d_id_c_last_c_first_index ON %s (c_w_id, c_d_id, c_last, c_first)".formatted(
+                        tables.customerStripped(wId), tables.customer(wId)));
         return stmts;
     }
 
     @Override
     public List<String> history(int wId) {
-        return withEpoxyIndexes(HIST_DDL.formatted(wId), "tpcc", "history_epoxy_%d".formatted(wId));
+        return withEpoxyIndexes(HIST_DDL.formatted(tables.history(wId)), tables.schema(), tables.historyStripped(wId));
     }
 
     @Override
     public List<String> order(int wId) {
         var stmts = new java.util.ArrayList<>(
-                withEpoxyIndexes(ORD_DDL.formatted(wId), "tpcc", "order_epoxy_%d".formatted(wId)));
+                withEpoxyIndexes(ORD_DDL.formatted(tables.order(wId)), tables.schema(), tables.orderStripped(wId)));
         // This is a former unique index. Since Epoxy does not allow unique indexes, we turn it into a regular index, so
         // that write behavior is comparable to baselines.
         stmts.add(
-                "create index if not exists order_epoxy_%d_o_w_id_o_d_id_o_c_id_o_id_index on tpcc.order_epoxy_%d (o_w_id, o_d_id, o_c_id, o_id)".formatted(
-                        wId, wId));
+                //language=PostgreSQL
+                "create index if not exists %s_o_w_id_o_d_id_o_c_id_o_id_index on %s (o_w_id, o_d_id, o_c_id, o_id)".formatted(
+                        tables.orderStripped(wId), tables.order(wId)));
         return stmts;
     }
 
     @Override
     public List<String> newOrder(int wId) {
-        return withEpoxyIndexes(NO_DDL.formatted(wId), "tpcc", "new_order_epoxy_%d".formatted(wId));
+        return withEpoxyIndexes(NO_DDL.formatted(tables.newOrder(wId)), tables.schema(), tables.newOrderStripped(wId));
     }
 
     @Override
     public List<String> orderLine(int wId) {
-        var stmts = new java.util.ArrayList<>(
-                withEpoxyIndexes(OL_DDL.formatted(wId), "tpcc", "order_line_epoxy_%d".formatted(wId)));
+        var stmts = new java.util.ArrayList<>(withEpoxyIndexes(OL_DDL.formatted(tables.orderLine(wId)), tables.schema(),
+                tables.orderLineStripped(wId)));
         stmts.add(
-                "create index if not exists order_line_epoxy_%d_ol_o_id_index on tpcc.order_line_epoxy_%d (ol_o_id)".formatted(
-                        wId, wId));
+                //language=PostgreSQL
+                "create index if not exists %s_ol_o_id_index on %s (ol_o_id)".formatted(tables.orderLineStripped(wId),
+                        tables.orderLine(wId)));
         return stmts;
     }
 
-    private List<String> withEpoxyIndexes(String tableDdl, String schema, String table) {
+    private List<String> withEpoxyIndexes(String tableDdl, String schema, String strippedTableName) {
+        //language=PostgreSQL
         return List.of(tableDdl,
-                "create index if not exists %s_apiaryID_index on %s.%s (__apiaryID__)".formatted(table, schema, table),
-                "create index if not exists %s_beginVersion_index on %s.%s (__beginVersion__)".formatted(table, schema,
-                        table),
-                "create index if not exists %s_endVersion_index on %s.%s (__endVersion__)".formatted(table, schema,
-                        table));
+                "create index if not exists %s_apiaryID_index on %s.%s (__apiaryID__)".formatted(strippedTableName,
+                        schema, strippedTableName),
+                "create index if not exists %s_beginVersion_index on %s.%s (__beginVersion__)".formatted(
+                        strippedTableName, schema, strippedTableName),
+                "create index if not exists %s_endVersion_index on %s.%s (__endVersion__)".formatted(strippedTableName,
+                        schema, strippedTableName));
     }
 }

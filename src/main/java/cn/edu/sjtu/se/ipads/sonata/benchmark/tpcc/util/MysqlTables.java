@@ -15,47 +15,47 @@ public class MysqlTables implements Tables {
     static private final String ORDER_LINE = "tpcc_order_line";
 
     @Override
-    public String item() {
-        return ITEM;
+    public String item(int wId) {
+        return ITEM + "_" + wId;
     }
 
     @Override
-    public String warehouse() {
-        return WAREHOUSE;
+    public String warehouse(int wId) {
+        return WAREHOUSE + "_" + wId;
     }
 
     @Override
-    public String stock() {
-        return STOCK;
+    public String stock(int wId) {
+        return STOCK + "_" + wId;
     }
 
     @Override
-    public String district() {
-        return DISTRICT;
+    public String district(int wId) {
+        return DISTRICT + "_" + wId;
     }
 
     @Override
-    public String customer() {
-        return CUSTOMER;
+    public String customer(int wId) {
+        return CUSTOMER + "_" + wId;
     }
 
     @Override
-    public String history() {
-        return HISTORY;
+    public String history(int wId) {
+        return HISTORY + "_" + wId;
     }
 
     @Override
-    public String order() {
-        return ORDER;
+    public String order(int wId) {
+        return ORDER + "_" + wId;
     }
 
     @Override
-    public String newOrder() {
-        return NEW_ORDER;
+    public String newOrder(int wId) {
+        return NEW_ORDER + "_" + wId;
     }
 
     @Override
-    public String orderLine() {
-        return ORDER_LINE;
+    public String orderLine(int wId) {
+        return ORDER_LINE + "_" + wId;
     }
 }

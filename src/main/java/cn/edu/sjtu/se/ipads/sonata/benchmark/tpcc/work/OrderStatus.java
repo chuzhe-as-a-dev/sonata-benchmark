@@ -10,19 +10,19 @@ public class OrderStatus extends Transaction {
     // language=GenericSQL
     public String getNewestOrder = """
             select o_id, o_carrier_id, o_entry_d
-              from %s_%%d
+              from %s
              where o_w_id = :o_w_id
                and o_d_id = :o_d_id
                and o_c_id = :o_c_id
-             order by o_id desc limit 1""".formatted(tables.order());
+             order by o_id desc limit 1""";
 
     // language=GenericSQL
     public String getOrderLines = """
             select ol_i_id, ol_supply_w_id, ol_quantity, ol_amount, ol_delivery_d
-              from %s_%%d
+              from %s
              where ol_o_id = :ol_o_id
                and ol_d_id = :ol_d_id
-               and ol_w_id = :ol_w_id""".formatted(tables.orderLine());
+               and ol_w_id = :ol_w_id""";
 
     private final CustomerFinder customerFinder;
 
@@ -39,7 +39,7 @@ public class OrderStatus extends Transaction {
     }
 
     private int getOrderDetails(int w_id, int d_id, int c_id) {
-        var row = jdbcClient.sql(getNewestOrder.formatted(w_id))
+        var row = jdbcClient.sql(getNewestOrder.formatted(tables.order(w_id)))
                 .param("o_w_id", w_id)
                 .param("o_d_id", d_id)
                 .param("o_c_id", c_id)
@@ -49,7 +49,7 @@ public class OrderStatus extends Transaction {
     }
 
     private void getOrderLines(int w_id, int d_id, int o_id) {
-        jdbcClient.sql(getOrderLines.formatted(w_id))
+        jdbcClient.sql(getOrderLines.formatted(tables.orderLine(w_id)))
                 .param("ol_o_id", o_id)
                 .param("ol_d_id", d_id)
                 .param("ol_w_id", w_id)

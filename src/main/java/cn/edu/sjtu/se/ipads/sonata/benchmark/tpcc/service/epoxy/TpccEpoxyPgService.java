@@ -2,7 +2,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.PgEpoxyLoader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.PgTables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.PgEpoxyTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Distribution;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.NewOrder.RemoteWork;
@@ -31,8 +31,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
 
     private final EpoxyTxnTemplate epoxyTxnTemplate;
 
-    public TpccEpoxyPgService(PgEpoxyLoader loader, @Qualifier("pgDataSource") DataSource dataSource, PgTables tables,
-            EpoxyTxnTemplate epoxyTxnTemplate) {
+    public TpccEpoxyPgService(PgEpoxyLoader loader, @Qualifier("pgDataSource") DataSource dataSource,
+            PgEpoxyTables tables, EpoxyTxnTemplate epoxyTxnTemplate) {
         super(loader, dataSource, tables, DbType.PG);
         this.epoxyTxnTemplate = epoxyTxnTemplate;
         JdbcClient jdbcClient = JdbcClient.create(dataSource);

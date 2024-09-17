@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.ddl;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.PgTables;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
@@ -12,7 +13,7 @@ public class PgDdl implements Ddl {
 
     //language=PostgreSQL
     static final public String WH_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.warehouse_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 w_id       int            NOT NULL,
                 w_ytd      decimal(12, 2) NOT NULL,
                 w_tax      decimal(4, 4)  NOT NULL,
@@ -27,7 +28,7 @@ public class PgDdl implements Ddl {
 
     //language=PostgreSQL
     static final public String ITEM_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.item_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 i_id    int           NOT NULL,
                 i_name  varchar(24)   NOT NULL,
                 i_price decimal(5, 2) NOT NULL,
@@ -38,7 +39,7 @@ public class PgDdl implements Ddl {
 
     //language=PostgreSQL
     static final public String ST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.stock_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 s_w_id       int           NOT NULL,
                 s_i_id       int           NOT NULL,
                 s_quantity   int           NOT NULL,
@@ -56,14 +57,14 @@ public class PgDdl implements Ddl {
                 s_dist_08    char(24)      NOT NULL,
                 s_dist_09    char(24)      NOT NULL,
                 s_dist_10    char(24)      NOT NULL,
-                FOREIGN KEY (s_w_id) REFERENCES tpcc.warehouse_%d (w_id) ON DELETE CASCADE,
-                FOREIGN KEY (s_i_id) REFERENCES tpcc.item_%d (i_id) ON DELETE CASCADE,
+                FOREIGN KEY (s_w_id) REFERENCES %s (w_id) ON DELETE CASCADE,
+                FOREIGN KEY (s_i_id) REFERENCES %s (i_id) ON DELETE CASCADE,
                 PRIMARY KEY (s_w_id, s_i_id)
             )""";
 
     //language=PostgreSQL
     static final public String DIST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.district_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 d_w_id      int            NOT NULL,
                 d_id        int            NOT NULL,
                 d_ytd       decimal(12, 2) NOT NULL,
@@ -75,13 +76,13 @@ public class PgDdl implements Ddl {
                 d_city      varchar(20)    NOT NULL,
                 d_state     char(2)        NOT NULL,
                 d_zip       char(9)        NOT NULL,
-                FOREIGN KEY (d_w_id) REFERENCES tpcc.warehouse_%d (w_id) ON DELETE CASCADE,
+                FOREIGN KEY (d_w_id) REFERENCES %s (w_id) ON DELETE CASCADE,
                 PRIMARY KEY (d_w_id, d_id)
             )""";
 
     //language=PostgreSQL
     static final public String CUST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.customer_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 c_w_id         int            NOT NULL,
                 c_d_id         int            NOT NULL,
                 c_id           int            NOT NULL,
@@ -103,7 +104,7 @@ public class PgDdl implements Ddl {
                 c_since        timestamp      NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 c_middle       char(2)        NOT NULL,
                 c_data         varchar(500)   NOT NULL,
-                FOREIGN KEY (c_w_id, c_d_id) REFERENCES tpcc.district_%d (d_w_id, d_id) ON DELETE CASCADE,
+                FOREIGN KEY (c_w_id, c_d_id) REFERENCES %s (d_w_id, d_id) ON DELETE CASCADE,
                 PRIMARY KEY (c_w_id, c_d_id, c_id)
             )""";
 
@@ -111,7 +112,7 @@ public class PgDdl implements Ddl {
     // the warehouse. So we dropped the reference to customer table.
     //language=PostgreSQL
     static final public String HIST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.history_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 h_c_id   int           NOT NULL,
                 h_c_d_id int           NOT NULL,
                 h_c_w_id int           NOT NULL,
@@ -120,12 +121,12 @@ public class PgDdl implements Ddl {
                 h_date   timestamp     NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 h_amount decimal(6, 2) NOT NULL,
                 h_data   varchar(24)   NOT NULL,
-                FOREIGN KEY (h_w_id, h_d_id) REFERENCES tpcc.district_%d (d_w_id, d_id) ON DELETE CASCADE
+                FOREIGN KEY (h_w_id, h_d_id) REFERENCES %s (d_w_id, d_id) ON DELETE CASCADE
             )""";
 
     //language=PostgreSQL
     static final public String ORD_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.order_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 o_w_id       int       NOT NULL,
                 o_d_id       int       NOT NULL,
                 o_id         int       NOT NULL,
@@ -135,17 +136,17 @@ public class PgDdl implements Ddl {
                 o_all_local  int       NOT NULL,
                 o_entry_d    timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (o_w_id, o_d_id, o_id),
-                FOREIGN KEY (o_w_id, o_d_id, o_c_id) REFERENCES tpcc.customer_%d (c_w_id, c_d_id, c_id) ON DELETE CASCADE,
+                FOREIGN KEY (o_w_id, o_d_id, o_c_id) REFERENCES %s (c_w_id, c_d_id, c_id) ON DELETE CASCADE,
                 UNIQUE (o_w_id, o_d_id, o_c_id, o_id)
             )""";
 
     //language=PostgreSQL
     static final public String NO_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.new_order_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 no_w_id int NOT NULL,
                 no_d_id int NOT NULL,
                 no_o_id int NOT NULL,
-                FOREIGN KEY (no_w_id, no_d_id, no_o_id) REFERENCES tpcc.order_%d (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
+                FOREIGN KEY (no_w_id, no_d_id, no_o_id) REFERENCES %s (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
                 PRIMARY KEY (no_w_id, no_d_id, no_o_id)
             )""";
 
@@ -153,7 +154,7 @@ public class PgDdl implements Ddl {
     // causes cross-warehouse references
     //language=PostgreSQL
     static final public String OL_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc.order_line_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 ol_w_id        int           NOT NULL,
                 ol_d_id        int           NOT NULL,
                 ol_o_id        int           NOT NULL,
@@ -164,58 +165,64 @@ public class PgDdl implements Ddl {
                 ol_supply_w_id int           NOT NULL,
                 ol_quantity    decimal(6,2)  NOT NULL,
                 ol_dist_info   char(24)      NOT NULL,
-                FOREIGN KEY (ol_w_id, ol_d_id, ol_o_id) REFERENCES tpcc.order_%d (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
+                FOREIGN KEY (ol_w_id, ol_d_id, ol_o_id) REFERENCES %s (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
                 PRIMARY KEY (ol_w_id, ol_d_id, ol_o_id, ol_number)
             )""";
 
-    //language=PostgreSQL
-    static final public String CUST_IDX_DDL = "CREATE INDEX IF NOT EXISTS customer_%d_c_w_id_c_d_id_c_last_c_first_index ON tpcc.customer_%d (c_w_id, c_d_id, c_last, c_first)";
+    private final PgTables tables;
+
+    public PgDdl(PgTables tables) {
+        this.tables = tables;
+    }
 
     @Override
     public List<String> warehouse(int wId) {
-        return Collections.singletonList(WH_DDL.formatted(wId));
+        return Collections.singletonList(WH_DDL.formatted(tables.warehouse(wId)));
     }
 
     @Override
     public List<String> item(int wId) {
-        return Collections.singletonList(ITEM_DDL.formatted(wId));
+        return Collections.singletonList(ITEM_DDL.formatted(tables.item(wId)));
     }
 
     @Override
     public List<String> stock(int wId) {
-        return Collections.singletonList(ST_DDL.formatted(wId, wId, wId));
+        return Collections.singletonList(ST_DDL.formatted(tables.stock(wId), tables.warehouse(wId), tables.item(wId)));
     }
 
     @Override
     public List<String> district(int wId) {
-        return Collections.singletonList(DIST_DDL.formatted(wId, wId));
+        return Collections.singletonList(DIST_DDL.formatted(tables.district(wId), tables.warehouse(wId)));
     }
 
     @Override
     public List<String> customer(int wId) {
-        return List.of(CUST_DDL.formatted(wId, wId), CUST_IDX_DDL.formatted(wId, wId));
+        return List.of(CUST_DDL.formatted(tables.customer(wId), tables.district(wId)),
+                //language=PostgreSQL
+                "CREATE INDEX IF NOT EXISTS %s_c_w_id_c_d_id_c_last_c_first_index ON %s (c_w_id, c_d_id, c_last, c_first)".formatted(
+                        tables.customerStripped(wId), tables.customer(wId)));
     }
 
     @Override
     public List<String> history(int wId) {
-        return Collections.singletonList(HIST_DDL.formatted(wId, wId));
+        return Collections.singletonList(HIST_DDL.formatted(tables.history(wId), tables.district(wId)));
     }
 
     @Override
     public List<String> order(int wId) {
-        return Collections.singletonList(ORD_DDL.formatted(wId, wId));
+        return Collections.singletonList(ORD_DDL.formatted(tables.order(wId), tables.customer(wId)));
     }
 
     @Override
     public List<String> newOrder(int wId) {
-        return Collections.singletonList(NO_DDL.formatted(wId, wId));
+        return Collections.singletonList(NO_DDL.formatted(tables.newOrder(wId), tables.order(wId)));
     }
 
     @Override
     public List<String> orderLine(int wId) {
-        return List.of(OL_DDL.formatted(wId, wId),
-                "create index if not exists order_line_%d_ol_o_id_index on tpcc.order_line_%d (ol_o_id)".formatted(wId,
-                        wId));
+        return List.of(OL_DDL.formatted(tables.orderLine(wId), tables.order(wId)),
+                "create index if not exists %s_ol_o_id_index on %s (ol_o_id)".formatted(tables.orderLineStripped(wId),
+                        tables.orderLine(wId)));
     }
 
 }

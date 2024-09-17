@@ -7,12 +7,14 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import javax.sql.DataSource;
 
 public class CustomerFinder {
+    private final Tables tables;
     private final JdbcClient jdbcClient;
 
     public final String getCustomerByName;
     public final String getCustomerById;
 
     public CustomerFinder(Tables tables, DataSource dataSource) {
+        this.tables = tables;
         this.jdbcClient = JdbcClient.create(dataSource);
 
         // language=GenericSQL
@@ -20,21 +22,21 @@ public class CustomerFinder {
                 select c_first, c_middle, c_id, c_street_1, c_street_2, c_city,
                        c_state, c_zip, c_phone, c_credit, c_credit_lim, c_discount,
                        c_balance, c_ytd_payment, c_payment_cnt, c_since
-                  from %s_%%d
+                  from %s
                  where c_w_id = :c_w_id
                    and c_d_id = :c_d_id
                    and c_last = :c_last
-                 order by c_first""".formatted(tables.customer());
+                 order by c_first""";
 
         // language=GenericSQL
         getCustomerById = """
                 select c_first, c_middle, c_last, c_street_1, c_street_2,
                        c_city, c_state, c_zip, c_phone, c_credit, c_credit_lim,
                        c_discount, c_balance, c_ytd_payment, c_payment_cnt, c_since
-                  from %s_%%d
+                  from %s
                  where c_w_id = :c_w_id
                    and c_d_id = :c_d_id
-                   and c_id = :c_id""".formatted(tables.customer());
+                   and c_id = :c_id""";
     }
 
     public Customer getCustomer(int customerDistrictId, int customerWarehouseId) {
@@ -55,7 +57,7 @@ public class CustomerFinder {
     }
 
     private Customer getCustomerByName(int c_w_id, int c_d_id, String customerLastName) {
-        var customers = jdbcClient.sql(getCustomerByName.formatted(c_w_id))
+        var customers = jdbcClient.sql(getCustomerByName.formatted(tables.customer(c_w_id)))
                 .param("c_w_id", c_w_id)
                 .param("c_d_id", c_d_id)
                 .param("c_last", customerLastName)
@@ -76,7 +78,7 @@ public class CustomerFinder {
 
     // attention duplicated code across trans... ok for now to maintain separate prepared statements
     private Customer getCustomerById(int c_w_id, int c_d_id, int c_id) {
-        var customer = jdbcClient.sql(getCustomerById.formatted(c_w_id))
+        var customer = jdbcClient.sql(getCustomerById.formatted(tables.customer(c_w_id)))
                 .param("c_w_id", c_w_id)
                 .param("c_d_id", c_d_id)
                 .param("c_id", c_id)

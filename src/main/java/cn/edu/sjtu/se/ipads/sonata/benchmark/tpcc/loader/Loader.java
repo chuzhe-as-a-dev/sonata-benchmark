@@ -3,8 +3,6 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.*;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.ddl.Ddl;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.Dml;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.EpoxyDml;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.OrdinaryDml;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -22,25 +20,25 @@ public abstract class Loader {
     protected final Ddl ddl;
     private final Dml dml;
 
-    public Loader(DataSource DataSource, Tables tables, Ddl ddl, boolean epoxy) {
+    public Loader(DataSource DataSource, Tables tables, Ddl ddl, Dml dml) {
         this.jdbcClient = JdbcClient.create(DataSource);
         this.jdbcTemplate = new NamedParameterJdbcTemplate(DataSource);
         this.ddl = ddl;
         this.tables = tables;
-        this.dml = epoxy ? new EpoxyDml(tables) : new OrdinaryDml(this.tables);
+        this.dml = dml;
     }
 
     final public void clearTables(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
-            jdbcClient.sql(dml.clearTable(tables.warehouse(), wId)).update();
-            jdbcClient.sql(dml.clearTable(tables.item(), wId)).update();
-            jdbcClient.sql(dml.clearTable(tables.stock(), wId)).update();
-            jdbcClient.sql(dml.clearTable(tables.district(), wId)).update();
-            jdbcClient.sql(dml.clearTable(tables.customer(), wId)).update();
-            jdbcClient.sql(dml.clearTable(tables.history(), wId)).update();
-            jdbcClient.sql(dml.clearTable(tables.order(), wId)).update();
-            jdbcClient.sql(dml.clearTable(tables.newOrder(), wId)).update();
-            jdbcClient.sql(dml.clearTable(tables.orderLine(), wId)).update();
+            jdbcClient.sql(dml.clearTable(tables.warehouse(wId))).update();
+            jdbcClient.sql(dml.clearTable(tables.item(wId))).update();
+            jdbcClient.sql(dml.clearTable(tables.stock(wId))).update();
+            jdbcClient.sql(dml.clearTable(tables.district(wId))).update();
+            jdbcClient.sql(dml.clearTable(tables.customer(wId))).update();
+            jdbcClient.sql(dml.clearTable(tables.history(wId))).update();
+            jdbcClient.sql(dml.clearTable(tables.order(wId))).update();
+            jdbcClient.sql(dml.clearTable(tables.newOrder(wId))).update();
+            jdbcClient.sql(dml.clearTable(tables.orderLine(wId))).update();
         }
     }
 
@@ -83,7 +81,7 @@ public abstract class Loader {
         // behavior-wise it's not distinguishable, so we are not "fixing" it.
 
         int wId = 1;
-        loadForWarehouse(tables.item(), wId, "i_id", Constants.ITEM_COUNT, () -> {
+        loadForWarehouse(tables.item(wId), "i_id", Constants.ITEM_COUNT, () -> {
             var items = new ArrayList<Item>();
             for (int i_id = 1; i_id <= Constants.ITEM_COUNT; i_id++) {
                 items.add(Item.makeOne(i_id));
@@ -93,7 +91,7 @@ public abstract class Loader {
 
         for (wId = 2; wId <= whCount; wId++) {
             int finalWId = wId;
-            loadForWarehouse(tables.item(), wId, "i_id", Constants.ITEM_COUNT,
+            loadForWarehouse(tables.item(wId), "i_id", Constants.ITEM_COUNT,
                     () -> jdbcClient.sql(dml.insertOtherWarehouseItems(finalWId)).update());
         }
     }
@@ -101,7 +99,7 @@ public abstract class Loader {
     final protected void initWarehouses(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
             int finalWId = wId;
-            loadForWarehouse(tables.warehouse(), wId, "w_id", 1, () -> jdbcClient.sql(dml.insertWarehouses(finalWId))
+            loadForWarehouse(tables.warehouse(wId), "w_id", 1, () -> jdbcClient.sql(dml.insertWarehouses(finalWId))
                     .paramSource(Warehouse.makeOne(finalWId))
                     .update());
         }
@@ -110,7 +108,7 @@ public abstract class Loader {
     final protected void initStocks(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
             int finalWId = wId;
-            loadForWarehouse(tables.stock(), wId, "s_w_id, s_i_id", Constants.ITEM_COUNT, () -> {
+            loadForWarehouse(tables.stock(wId), "s_w_id, s_i_id", Constants.ITEM_COUNT, () -> {
                 var stocks = new ArrayList<Stock>(); // 100k inserts per batch
                 for (int s_i_id = 1; s_i_id <= Constants.ITEM_COUNT; s_i_id++) {
                     stocks.add(Stock.makeOne(s_i_id, finalWId));
@@ -123,7 +121,7 @@ public abstract class Loader {
     final protected void initDistricts(int whCount, boolean clearHistories) {
         for (int wId = 1; wId <= whCount; wId++) {
             int finalWId = wId;
-            loadForWarehouse(tables.district(), wId, "d_w_id, d_id", Constants.DIST_PER_WH, () -> {
+            loadForWarehouse(tables.district(wId), "d_w_id, d_id", Constants.DIST_PER_WH, () -> {
                 var districts = new ArrayList<District>();
                 for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
                     districts.add(District.makeOne(d_id, finalWId));
@@ -142,7 +140,7 @@ public abstract class Loader {
     final protected void initCustomers(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
             int finalWId = wId;
-            loadForWarehouse(tables.customer(), wId, "c_w_id, c_d_id, c_id",
+            loadForWarehouse(tables.customer(wId), "c_w_id, c_d_id, c_id",
                     Constants.DIST_PER_WH * Constants.CUST_PER_DIST, () -> {
                         var customers = new ArrayList<Customer>(); // 30k inserts per batch
                         for (int c_d_id = 1; c_d_id <= Constants.DIST_PER_WH; c_d_id++) {
@@ -162,7 +160,7 @@ public abstract class Loader {
             jdbcClient.sql(dml.deleteExcessiveHistories(wId)).param("home_w_id", wId).update();
 
             int finalWId = wId;
-            loadForWarehouse(tables.history(), wId, "h_c_id, h_c_d_id, h_c_w_id, h_date",
+            loadForWarehouse(tables.history(wId), "h_c_id, h_c_d_id, h_c_w_id, h_date",
                     Constants.DIST_PER_WH * Constants.CUST_PER_DIST, () -> {
                         var histories = new ArrayList<History>(); // 30k inserts per batch
                         for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
@@ -186,8 +184,8 @@ public abstract class Loader {
             }
 
             int finalWId = wId;
-            loadForWarehouse(tables.order(), wId, "o_w_id, o_d_id, o_id",
-                    Constants.DIST_PER_WH * Constants.CUST_PER_DIST, clearHistories, clearHistories, () -> {
+            loadForWarehouse(tables.order(wId), "o_w_id, o_d_id, o_id", Constants.DIST_PER_WH * Constants.CUST_PER_DIST,
+                    clearHistories, clearHistories, () -> {
                         var orders = new ArrayList<Order>();  // 30k inserts per batch
 
                         for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
@@ -227,7 +225,7 @@ public abstract class Loader {
             }
 
             int finalWId = wId;
-            loadForWarehouse(tables.newOrder(), wId, "no_w_id, no_d_id, no_o_id",
+            loadForWarehouse(tables.newOrder(wId), "no_w_id, no_d_id, no_o_id",
                     Constants.DIST_PER_WH * (Constants.CUST_PER_DIST - Constants.FIRST_UNPROCESSED_O_ID + 1),
                     clearHistories, clearHistories, () -> {
                         var newOrders = new ArrayList<NewOrder>();  // 9k inserts per batch
@@ -256,7 +254,7 @@ public abstract class Loader {
             }
 
             int finalWId = wId;
-            loadForWarehouse(tables.orderLine(), wId, "ol_w_id, ol_d_id, ol_o_id, ol_number",
+            loadForWarehouse(tables.orderLine(wId), "ol_w_id, ol_d_id, ol_o_id, ol_number",
                     Constants.DIST_PER_WH * Constants.CUST_PER_DIST * 5,
                     Constants.DIST_PER_WH * Constants.CUST_PER_DIST * 15, clearHistories, clearHistories, () -> {
                         for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
@@ -288,52 +286,50 @@ public abstract class Loader {
         }
     }
 
-    private void loadForWarehouse(String tablePrefix, int wId, String pk, int ultimateSize, Runnable loader) {
-        loadForWarehouse(tablePrefix, wId, pk, ultimateSize, true, true, loader);
+    private void loadForWarehouse(String table, String pk, int ultimateSize, Runnable loader) {
+        loadForWarehouse(table, pk, ultimateSize, true, true, loader);
     }
 
-    private void loadForWarehouse(String tablePrefix, int wId, String pk, int ultimateSize,
-            boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit, Runnable loader) {
-        int existingSize = jdbcClient.sql(dml.countTable(tablePrefix, wId, pk)).query(Integer.class).single();
+    private void loadForWarehouse(String table, String pk, int ultimateSize, boolean nullOrUltimateSizeBeforeInit,
+            boolean ultimateSizeAfterInit, Runnable loader) {
+        int existingSize = jdbcClient.sql(dml.countTable(table, pk)).query(Integer.class).single();
         if (existingSize == 0) {
             loader.run();
         } else if (nullOrUltimateSizeBeforeInit && existingSize != ultimateSize) {
-            throw new RuntimeException("Unexpected number of %s (wh=%d) rows before init".formatted(tablePrefix, wId));
+            throw new RuntimeException("Unexpected number of %s rows before init".formatted(table));
         }
 
         if (ultimateSizeAfterInit) {
-            checkTableRowCount(tablePrefix, wId, pk, ultimateSize);
+            checkTableRowCount(table, pk, ultimateSize);
         }
     }
 
-    private void loadForWarehouse(String tablePrefix, int wId, String pk, int ultimateSizeLow, int ultimateSizeHigh,
+    private void loadForWarehouse(String table, String pk, int ultimateSizeLow, int ultimateSizeHigh,
             boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit, Runnable loader) {
-        int existingSize = jdbcClient.sql(dml.countTable(tablePrefix, wId, pk)).query(Integer.class).single();
+        int existingSize = jdbcClient.sql(dml.countTable(table, pk)).query(Integer.class).single();
         if (existingSize == 0) {
             loader.run();
         } else if (nullOrUltimateSizeBeforeInit &&
                    (existingSize < ultimateSizeLow || existingSize > ultimateSizeHigh)) {
-            throw new RuntimeException("Unexpected number of %s_%d rows before init".formatted(tablePrefix, wId));
+            throw new RuntimeException("Unexpected number of %s rows before init".formatted(table));
         }
 
         if (ultimateSizeAfterInit) {
-            checkTableRowCount(tablePrefix, wId, pk, ultimateSizeLow, ultimateSizeHigh);
+            checkTableRowCount(table, pk, ultimateSizeLow, ultimateSizeHigh);
         }
     }
 
-    private void checkTableRowCount(String tablePrefix, int wId, String pk, int expected) {
-        int size = jdbcClient.sql(dml.countTable(tablePrefix, wId, pk)).query(Integer.class).single();
+    private void checkTableRowCount(String table, String pk, int expected) {
+        int size = jdbcClient.sql(dml.countTable(table, pk)).query(Integer.class).single();
         if (size != expected) {
-            throw new RuntimeException(
-                    "Incorrect number of final rows in %s (wh=%d) table.".formatted(tablePrefix, wId));
+            throw new RuntimeException("Incorrect number of final rows in %s table.".formatted(table));
         }
     }
 
-    private void checkTableRowCount(String tablePrefix, int wId, String pk, int expectedLow, int expectedHigh) {
-        int size = jdbcClient.sql(dml.countTable(tablePrefix, wId, pk)).query(Integer.class).single();
+    private void checkTableRowCount(String table, String pk, int expectedLow, int expectedHigh) {
+        int size = jdbcClient.sql(dml.countTable(table, pk)).query(Integer.class).single();
         if (size < expectedLow || size > expectedHigh) {
-            throw new RuntimeException(
-                    "Incorrect number of final rows in %s (wh=%d) table.".formatted(tablePrefix, wId));
+            throw new RuntimeException("Incorrect number of final rows in %s table.".formatted(table));
         }
     }
 }

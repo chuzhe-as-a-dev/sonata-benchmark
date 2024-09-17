@@ -57,36 +57,36 @@ public class EpoxyNewOrder extends EpoxyTransaction {
     //language=GenericSQL
     public final String getCustomer = """
             select c_discount, c_last, c_credit
-              from %s_epoxy_%%d
+              from %s
              where c_w_id = ?
                and c_d_id = ?
-               and c_id = ?""".formatted(tables.customer());
+               and c_id = ?""";
 
     //language=GenericSQL
     public final String getWarehouse = """
             select w_tax
-              from %s_epoxy_%%d
-             where w_id = ?""".formatted(tables.warehouse());
+              from %s
+             where w_id = ?""";
 
     //language=GenericSQL
     public final String getDistrict = """
             select *
-              from %s_epoxy_%%d
+              from %s
              where d_w_id = ?
-               and d_id = ?""".formatted(tables.district());
+               and d_id = ?""";
 
     //language=GenericSQL
     public final String getItem = """
             select i_price, i_name , i_data
-              from %s_epoxy_%%d
-             where i_id = ?""".formatted(tables.item());
+              from %s
+             where i_id = ?""";
 
     //language=GenericSQL
     public final String getStock = """
             select *
-              from %s_epoxy_%%d
+              from %s
              where s_i_id = ?
-               and s_w_id = ?""".formatted(tables.stock());
+               and s_w_id = ?""";
 
 
     public EpoxyNewOrder(Tables tables, DataSource dataSource, DbType dbType) {
@@ -168,7 +168,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
             // this may occasionally error and that's ok!
             Stock newStock = getStockQuantityAndMakeOrderLine(secondaryTxnContext, warehouseId, districtId, d_next_o_id,
                     warehouseId, orderLines, ol_i_id, ol_quantity, ol_number);
-            int result = secondaryTxnContext.upsert(dbType, tables.stock() + "_epoxy_" + newStock.s_w_id(),
+            int result = secondaryTxnContext.upsert(dbType, tables.stock(newStock.s_w_id()),
                     newStock.s_w_id() + "|" + newStock.s_i_id(), newStock.s_w_id(), newStock.s_i_id(),
                     newStock.s_quantity(), newStock.s_ytd(), newStock.s_order_cnt(), newStock.s_remote_cnt(),
                     newStock.s_data(), newStock.s_dist_01(), newStock.s_dist_02(), newStock.s_dist_03(),
@@ -190,7 +190,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
 
         orderLines.addAll(remoteOrderLines);
         for (OrderLine orderLine : orderLines) {
-            int result = secondaryTxnContext.upsert(dbType, tables.orderLine() + "_epoxy_" + warehouseId,
+            int result = secondaryTxnContext.upsert(dbType, tables.orderLine(warehouseId),
                     orderLine.ol_w_id() + "|" + orderLine.ol_d_id() + "|" + orderLine.ol_o_id() + "|" +
                     orderLine.ol_number(), orderLine.ol_w_id(), orderLine.ol_d_id(), orderLine.ol_o_id(),
                     orderLine.ol_number(), orderLine.ol_i_id(), orderLine.ol_delivery_d(), orderLine.ol_amount(),
@@ -222,7 +222,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
             // this may occasionally error and that's ok!
             Stock newStock = getStockQuantityAndMakeOrderLine(secondaryTxnContext, w_id, d_id, o_id, ol_supply_w_id,
                     orderLines, ol_i_id, ol_quantity, ol_number);
-            int result = secondaryTxnContext.upsert(dbType, tables.stock() + "_epoxy_" + newStock.s_w_id(),
+            int result = secondaryTxnContext.upsert(dbType, tables.stock(newStock.s_w_id()),
                     newStock.s_w_id() + "|" + newStock.s_i_id(), newStock.s_w_id(), newStock.s_i_id(),
                     newStock.s_quantity(), newStock.s_ytd(), newStock.s_order_cnt(), newStock.s_remote_cnt(),
                     newStock.s_data(), newStock.s_dist_01(), newStock.s_dist_02(), newStock.s_dist_03(),
@@ -278,7 +278,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
     }
 
     private Stock getStock(SecondaryTxnContext secondaryTxnContext, int ol_supply_w_id, int ol_i_id) throws Exception {
-        var stmt = getStock.formatted(ol_supply_w_id) + secondaryTxnContext.getFilterClause();
+        var stmt = getStock.formatted(tables.stock(ol_supply_w_id)) + secondaryTxnContext.getFilterClause();
         return repeatUntilSuccess(() -> jdbcClient.sql(stmt)
                 .param(ol_i_id)
                 .param(ol_supply_w_id)
@@ -290,7 +290,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
     private float getItemPrice(SecondaryTxnContext secondaryTxnContext, int read_from_w_id,
             int ol_i_id) throws Exception {
         try {
-            var stmt = getItem.formatted(read_from_w_id) + secondaryTxnContext.getFilterClause();
+            var stmt = getItem.formatted(tables.item(read_from_w_id)) + secondaryTxnContext.getFilterClause();
             var row = repeatUntilSuccess(() -> jdbcClient.sql(stmt)
                     .param(ol_i_id)
                     .params(secondaryTxnContext.getFilterParams())
@@ -304,8 +304,8 @@ public class EpoxyNewOrder extends EpoxyTransaction {
 
     private void insertNewOrder(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id,
             int o_id) throws Exception {
-        int result = secondaryTxnContext.upsert(dbType, tables.newOrder() + "_epoxy_" + w_id,
-                w_id + "|" + d_id + "|" + o_id, w_id, d_id, o_id);
+        int result = secondaryTxnContext.upsert(dbType, tables.newOrder(w_id), w_id + "|" + d_id + "|" + o_id, w_id,
+                d_id, o_id);
         if (result == 1) {
             throw new RuntimeException(
                     "New order row already exists: w_id=%d, d_id=%d, o_id=%d".formatted(w_id, d_id, o_id));
@@ -314,9 +314,8 @@ public class EpoxyNewOrder extends EpoxyTransaction {
 
     private void insertOrder(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id, int c_id, int o_ol_cnt,
             int o_all_local, int o_id) throws Exception {
-        int result = secondaryTxnContext.upsert(dbType, tables.order() + "_epoxy_" + w_id,
-                w_id + "|" + d_id + "|" + o_id, w_id, d_id, o_id, c_id, null, o_ol_cnt, o_all_local,
-                new Timestamp(System.currentTimeMillis()));
+        int result = secondaryTxnContext.upsert(dbType, tables.order(w_id), w_id + "|" + d_id + "|" + o_id, w_id, d_id,
+                o_id, c_id, null, o_ol_cnt, o_all_local, new Timestamp(System.currentTimeMillis()));
         if (result == 1) {
             throw new EpoxySnapshotIsolationAnomalyException(
                     "A concurrent transaction has inserted the same order row and has already committed");
@@ -327,9 +326,9 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         int w_id = old.d_w_id();
         int d_id = old.d_id();
 
-        int result = secondaryTxnContext.upsert(dbType, tables.district() + "_epoxy_" + w_id, w_id + "|" + d_id,
-                old.d_w_id(), old.d_id(), old.d_ytd(), old.d_tax(), old.d_next_o_id() + 1, old.d_name(),
-                old.d_street_1(), old.d_street_2(), old.d_city(), old.d_state(), old.d_zip());
+        int result = secondaryTxnContext.upsert(dbType, tables.district(w_id), w_id + "|" + d_id, old.d_w_id(),
+                old.d_id(), old.d_ytd(), old.d_tax(), old.d_next_o_id() + 1, old.d_name(), old.d_street_1(),
+                old.d_street_2(), old.d_city(), old.d_state(), old.d_zip());
         if (result == 0) {
             throw new EpoxySnapshotIsolationAnomalyException(
                     "A concurrent transaction has updated the same district row and has already committed");
@@ -337,7 +336,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
     }
 
     private District getDistrict(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id) throws Exception {
-        var stmt = getDistrict.formatted(w_id) + secondaryTxnContext.getFilterClause();
+        var stmt = getDistrict.formatted(tables.district(w_id)) + secondaryTxnContext.getFilterClause();
         return repeatUntilSuccess(() -> jdbcClient.sql(stmt)
                 .param(w_id)
                 .param(d_id)
@@ -347,14 +346,14 @@ public class EpoxyNewOrder extends EpoxyTransaction {
     }
 
     private void getWarehouse(SecondaryTxnContext secondaryTxnContext, int w_id) {
-        String stmt = getWarehouse.formatted(w_id) + secondaryTxnContext.getFilterClause();
+        String stmt = getWarehouse.formatted(tables.warehouse(w_id)) + secondaryTxnContext.getFilterClause();
         repeatUntilSuccess(() -> {
             jdbcClient.sql(stmt).param(w_id).params(secondaryTxnContext.getFilterParams()).query().singleValue();
         });
     }
 
     private void getCustomer(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id, int c_id) {
-        String stmt = getCustomer.formatted(w_id) + secondaryTxnContext.getFilterClause();
+        String stmt = getCustomer.formatted(tables.customer(w_id)) + secondaryTxnContext.getFilterClause();
         repeatUntilSuccess(() -> {
             jdbcClient.sql(stmt)
                     .param(w_id)

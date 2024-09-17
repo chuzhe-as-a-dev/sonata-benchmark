@@ -13,18 +13,18 @@ public class EpoxyOrderStatus extends EpoxyTransaction {
     // language=GenericSQL
     public String getNewestOrder = """
             select o_id, o_carrier_id, o_entry_d
-              from %s_epoxy_%%d
+              from %s
              where o_w_id = ?
                and o_d_id = ?
-               and o_c_id = ?""".formatted(tables.order());
+               and o_c_id = ?""";
 
     // language=GenericSQL
     public String getOrderLines = """
             select ol_i_id, ol_supply_w_id, ol_quantity, ol_amount, ol_delivery_d
-              from %s_epoxy_%%d
+              from %s
              where ol_o_id = ?
                and ol_d_id = ?
-               and ol_w_id = ?""".formatted(tables.orderLine());
+               and ol_w_id = ?""";
 
     private final EpoxyCustomerFinder customerFinder;
 
@@ -43,7 +43,8 @@ public class EpoxyOrderStatus extends EpoxyTransaction {
     private int getOrderDetails(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id,
             int c_id) throws Exception {
         var stmt =
-                getNewestOrder.formatted(w_id) + secondaryTxnContext.getFilterClause() + "order by o_id desc limit 1";
+                getNewestOrder.formatted(tables.order(w_id)) + secondaryTxnContext.getFilterClause() +
+                "order by o_id desc limit 1";
         return (int) SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
                 .param(w_id)
                 .param(d_id)
@@ -55,7 +56,7 @@ public class EpoxyOrderStatus extends EpoxyTransaction {
     }
 
     private void getOrderLines(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id, int o_id) {
-        var stmt = getOrderLines.formatted(w_id) + secondaryTxnContext.getFilterClause();
+        var stmt = getOrderLines.formatted(tables.orderLine(w_id)) + secondaryTxnContext.getFilterClause();
         SecondaryTxnContext.repeatUntilSuccess(() -> {
             jdbcClient.sql(stmt)
                     .param(o_id)

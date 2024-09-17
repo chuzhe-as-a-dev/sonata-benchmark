@@ -14,25 +14,25 @@ public class EpoxyStockLevel extends EpoxyTransaction {
     // language=GenericSQL
     public String getDistOrderId = """
             select d_next_o_id
-              from %s_epoxy_%%d
+              from %s
              where d_w_id = ?
-               and d_id = ?""".formatted(tables.district());
+               and d_id = ?""";
 
     // language=GenericSQL
     public String getOrderLines = """
             select distinct ol_i_id
-              from %s_epoxy_%%d
+              from %s
              where ol_w_id = ?
                and ol_d_id = ?
                and ol_o_id < ?
-               and ol_o_id >= ?""".formatted(tables.orderLine());
+               and ol_o_id >= ?""";
 
     // language=GenericSQL
     public String getStockCount = """
             select count(*) as stock_count
-              from %s_epoxy_%%d
+              from %s
              where s_w_id = ?
-               and s_quantity < ?""".formatted(tables.stock());
+               and s_quantity < ?""";
 
     public EpoxyStockLevel(Tables tables, DataSource dataSource, DbType dbType) {
         super(tables, dataSource, dbType);
@@ -51,7 +51,7 @@ public class EpoxyStockLevel extends EpoxyTransaction {
     }
 
     private int getOrderId(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id) throws Exception {
-        var stmt = getDistOrderId.formatted(w_id) + secondaryTxnContext.getFilterClause();
+        var stmt = getDistOrderId.formatted(tables.district(w_id)) + secondaryTxnContext.getFilterClause();
         return SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
                 .param(w_id)
                 .param(d_id)
@@ -62,7 +62,7 @@ public class EpoxyStockLevel extends EpoxyTransaction {
 
     private void getStockCount(SecondaryTxnContext secondaryTxnContext, int w_id, int threshold, int d_id,
             int o_id) throws Exception {
-        var stmt_1 = getOrderLines.formatted(w_id) + secondaryTxnContext.getFilterClause();
+        var stmt_1 = getOrderLines.formatted(tables.orderLine(w_id)) + secondaryTxnContext.getFilterClause();
         var itemIds = SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt_1)
                 .param(w_id)
                 .param(d_id)
@@ -75,8 +75,10 @@ public class EpoxyStockLevel extends EpoxyTransaction {
             throw new RuntimeException("Stock level gets no item ID");
         }
 
-        var stmt_2 = getStockCount.formatted(w_id) + " and s_i_id in (" + "?,".repeat(itemIds.size() - 1) + "?) " +
-                     secondaryTxnContext.getFilterClause();
+        var stmt_2 =
+                getStockCount.formatted(tables.stock(w_id)) + " and s_i_id in (" + "?,".repeat(itemIds.size() - 1) +
+                "?) " +
+                secondaryTxnContext.getFilterClause();
         SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt_2)
                 .param(w_id)
                 .param(threshold)

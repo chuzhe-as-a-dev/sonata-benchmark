@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.ddl;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.MysqlTables;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
@@ -9,7 +10,7 @@ import java.util.List;
 public class MysqlDdl implements Ddl {
     //language=MySQL
     static final public String WH_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_warehouse_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 w_id       int            NOT NULL,
                 w_ytd      decimal(12, 2) NOT NULL,
                 w_tax      decimal(4, 4)  NOT NULL,
@@ -24,7 +25,7 @@ public class MysqlDdl implements Ddl {
 
     //language=MySQL
     static final public String ITEM_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_item_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 i_id    int           NOT NULL,
                 i_name  varchar(24)   NOT NULL,
                 i_price decimal(5, 2) NOT NULL,
@@ -35,7 +36,7 @@ public class MysqlDdl implements Ddl {
 
     //language=MySQL
     static final public String ST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_stock_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 s_w_id       int           NOT NULL,
                 s_i_id       int           NOT NULL,
                 s_quantity   int           NOT NULL,
@@ -53,14 +54,14 @@ public class MysqlDdl implements Ddl {
                 s_dist_08    char(24)      NOT NULL,
                 s_dist_09    char(24)      NOT NULL,
                 s_dist_10    char(24)      NOT NULL,
-                FOREIGN KEY (s_w_id) REFERENCES tpcc_warehouse_%d (w_id) ON DELETE CASCADE,
-                FOREIGN KEY (s_i_id) REFERENCES tpcc_item_%d (i_id) ON DELETE CASCADE,
+                FOREIGN KEY (s_w_id) REFERENCES %s (w_id) ON DELETE CASCADE,
+                FOREIGN KEY (s_i_id) REFERENCES %s (i_id) ON DELETE CASCADE,
                 PRIMARY KEY (s_w_id, s_i_id)
             )""";
 
     //language=MySQL
     static final public String DIST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_district_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 d_w_id      int            NOT NULL,
                 d_id        int            NOT NULL,
                 d_ytd       decimal(12, 2) NOT NULL,
@@ -72,13 +73,13 @@ public class MysqlDdl implements Ddl {
                 d_city      varchar(20)    NOT NULL,
                 d_state     char(2)        NOT NULL,
                 d_zip       char(9)        NOT NULL,
-                FOREIGN KEY (d_w_id) REFERENCES tpcc_warehouse_%d (w_id) ON DELETE CASCADE,
+                FOREIGN KEY (d_w_id) REFERENCES %s (w_id) ON DELETE CASCADE,
                 PRIMARY KEY (d_w_id, d_id)
             )""";
 
     //language=MySQL
     static final public String CUST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_customer_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 c_w_id         int            NOT NULL,
                 c_d_id         int            NOT NULL,
                 c_id           int            NOT NULL,
@@ -100,7 +101,7 @@ public class MysqlDdl implements Ddl {
                 c_since        timestamp      NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 c_middle       char(2)        NOT NULL,
                 c_data         varchar(500)   NOT NULL,
-                FOREIGN KEY (c_w_id, c_d_id) REFERENCES tpcc_district_%d (d_w_id, d_id) ON DELETE CASCADE,
+                FOREIGN KEY (c_w_id, c_d_id) REFERENCES %s (d_w_id, d_id) ON DELETE CASCADE,
                 PRIMARY KEY (c_w_id, c_d_id, c_id),
                 KEY (c_w_id, c_d_id, c_last, c_first)
             )""";
@@ -109,7 +110,7 @@ public class MysqlDdl implements Ddl {
     // the warehouse. So we dropped the reference to customer table.
     //language=MySQL
     static final public String HIST_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_history_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 h_c_id   int           NOT NULL,
                 h_c_d_id int           NOT NULL,
                 h_c_w_id int           NOT NULL,
@@ -118,12 +119,12 @@ public class MysqlDdl implements Ddl {
                 h_date   timestamp     NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 h_amount decimal(6, 2) NOT NULL,
                 h_data   varchar(24)   NOT NULL,
-                FOREIGN KEY (h_w_id, h_d_id) REFERENCES tpcc_district_%d (d_w_id, d_id) ON DELETE CASCADE
+                FOREIGN KEY (h_w_id, h_d_id) REFERENCES %s (d_w_id, d_id) ON DELETE CASCADE
             )""";
 
     //language=MySQL
     static final public String ORD_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_order_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 o_w_id       int       NOT NULL,
                 o_d_id       int       NOT NULL,
                 o_id         int       NOT NULL,
@@ -133,17 +134,17 @@ public class MysqlDdl implements Ddl {
                 o_all_local  int       NOT NULL,
                 o_entry_d    timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (o_w_id, o_d_id, o_id),
-                FOREIGN KEY (o_w_id, o_d_id, o_c_id) REFERENCES tpcc_customer_%d (c_w_id, c_d_id, c_id) ON DELETE CASCADE,
+                FOREIGN KEY (o_w_id, o_d_id, o_c_id) REFERENCES %s (c_w_id, c_d_id, c_id) ON DELETE CASCADE,
                 UNIQUE (o_w_id, o_d_id, o_c_id, o_id)
             )""";
 
     //language=MySQL
     static final public String NO_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_new_order_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 no_w_id int NOT NULL,
                 no_d_id int NOT NULL,
                 no_o_id int NOT NULL,
-                FOREIGN KEY (no_w_id, no_d_id, no_o_id) REFERENCES tpcc_order_%d (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
+                FOREIGN KEY (no_w_id, no_d_id, no_o_id) REFERENCES %s (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
                 PRIMARY KEY (no_w_id, no_d_id, no_o_id)
             )""";
 
@@ -151,7 +152,7 @@ public class MysqlDdl implements Ddl {
     // causes cross-warehouse references
     //language=MySQL
     static final public String OL_DDL = """
-            CREATE TABLE IF NOT EXISTS tpcc_order_line_%d (
+            CREATE TABLE IF NOT EXISTS %s (
                 ol_w_id        int           NOT NULL,
                 ol_d_id        int           NOT NULL,
                 ol_o_id        int           NOT NULL,
@@ -162,54 +163,59 @@ public class MysqlDdl implements Ddl {
                 ol_supply_w_id int           NOT NULL,
                 ol_quantity    int           NOT NULL,
                 ol_dist_info   char(24)      NOT NULL,
-                FOREIGN KEY (ol_w_id, ol_d_id, ol_o_id) REFERENCES tpcc_order_%d (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
+                FOREIGN KEY (ol_w_id, ol_d_id, ol_o_id) REFERENCES %s (o_w_id, o_d_id, o_id) ON DELETE CASCADE,
                 PRIMARY KEY (ol_w_id, ol_d_id, ol_o_id, ol_number),
                 KEY (ol_o_id)
             )""";
+    private final MysqlTables tables;
+
+    public MysqlDdl(MysqlTables tables) {
+        this.tables = tables;
+    }
 
     @Override
     public List<String> warehouse(int wId) {
-        return Collections.singletonList(WH_DDL.formatted(wId));
+        return Collections.singletonList(WH_DDL.formatted(tables.warehouse(wId)));
     }
 
     @Override
     public List<String> item(int wId) {
-        return Collections.singletonList(ITEM_DDL.formatted(wId));
+        return Collections.singletonList(ITEM_DDL.formatted(tables.item(wId)));
     }
 
     @Override
     public List<String> stock(int wId) {
-        return Collections.singletonList(ST_DDL.formatted(wId, wId, wId));
+        return Collections.singletonList(ST_DDL.formatted(tables.stock(wId), tables.warehouse(wId), tables.item(wId)));
     }
 
     @Override
     public List<String> district(int wId) {
-        return Collections.singletonList(DIST_DDL.formatted(wId, wId));
+        return Collections.singletonList(DIST_DDL.formatted(tables.district(wId), tables.warehouse(wId)));
     }
 
     @Override
     public List<String> customer(int wId) {
-        return Collections.singletonList(CUST_DDL.formatted(wId, wId));
+        return Collections.singletonList(CUST_DDL.formatted(tables.customer(wId), tables.district(wId)));
     }
 
     @Override
     public List<String> history(int wId) {
-        return Collections.singletonList(HIST_DDL.formatted(wId, wId));
+        return Collections.singletonList(HIST_DDL.formatted(tables.history(wId), tables.district(wId)));
     }
 
     @Override
     public List<String> order(int wId) {
-        return Collections.singletonList(ORD_DDL.formatted(wId, wId));
+        return Collections.singletonList(ORD_DDL.formatted(tables.order(wId), tables.customer(wId)));
     }
 
     @Override
     public List<String> newOrder(int wId) {
-        return Collections.singletonList(NO_DDL.formatted(wId, wId));
+        return Collections.singletonList(NO_DDL.formatted(tables.newOrder(wId), tables.order(wId)));
     }
 
     @Override
     public List<String> orderLine(int wId) {
-        return Collections.singletonList(OL_DDL.formatted(wId, wId));
+        return Collections.singletonList(OL_DDL.formatted(tables.orderLine(wId), tables.order(wId)));
     }
 
 }

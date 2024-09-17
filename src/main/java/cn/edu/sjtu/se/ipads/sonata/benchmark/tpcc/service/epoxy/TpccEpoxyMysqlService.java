@@ -1,6 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.MysqlEpoxyLoader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.MysqlEpoxyTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.MysqlTables;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
@@ -16,7 +17,7 @@ public class TpccEpoxyMysqlService extends TpccEpoxyBranchService {
     private final JdbcClient jdbcClient;
 
     public TpccEpoxyMysqlService(MysqlEpoxyLoader loader, @Qualifier("mysqlDataSource") DataSource dataSource,
-            MysqlTables tables) {
+            MysqlEpoxyTables tables) {
         super(loader, dataSource, tables, DbType.MySQL);
         jdbcClient = JdbcClient.create(dataSource);
     }

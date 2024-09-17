@@ -45,15 +45,15 @@ public class EpoxyPayment extends EpoxyTransaction {
     // language=GenericSQL
     public String getWarehouse = """
             select *
-              from %s_epoxy_%%d
-             where w_id = ?""".formatted(tables.warehouse());
+              from %s
+             where w_id = ?""";
 
     // language=GenericSQL
     public String getDistrict = """
             select *
-              from %s_epoxy_%%d
+              from %s
              where d_w_id = ?
-               and d_id = ?""".formatted(tables.district());
+               and d_id = ?""";
 
     private final EpoxyCustomerFinder customerFinder;
 
@@ -153,7 +153,7 @@ public class EpoxyPayment extends EpoxyTransaction {
     }
 
     private Warehouse getWarehouse(SecondaryTxnContext secondaryTxnContext, int w_id) throws Exception {
-        var stmt = getWarehouse.formatted(w_id) + secondaryTxnContext.getFilterClause();
+        var stmt = getWarehouse.formatted(tables.warehouse(w_id)) + secondaryTxnContext.getFilterClause();
         return SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
                 .param(w_id)
                 .params(secondaryTxnContext.getFilterParams())
@@ -163,7 +163,7 @@ public class EpoxyPayment extends EpoxyTransaction {
 
     private void updateWarehouse(SecondaryTxnContext secondaryTxnContext, Warehouse warehouse,
             float paymentAmount) throws Exception {
-        int result = secondaryTxnContext.upsert(dbType, tables.warehouse() + "_epoxy_" + warehouse.w_id(),
+        int result = secondaryTxnContext.upsert(dbType, tables.warehouse(warehouse.w_id()),
                 String.valueOf(warehouse.w_id()), warehouse.w_id(), warehouse.w_ytd() + paymentAmount,
                 warehouse.w_tax(), warehouse.w_name(), warehouse.w_street_1(), warehouse.w_street_2(),
                 warehouse.w_city(), warehouse.w_state(), warehouse.w_zip());
@@ -174,7 +174,7 @@ public class EpoxyPayment extends EpoxyTransaction {
     }
 
     private District getDistrict(SecondaryTxnContext secondaryTxnContext, int w_id, int districtId) throws Exception {
-        var stmt = getDistrict.formatted(w_id) + secondaryTxnContext.getFilterClause();
+        var stmt = getDistrict.formatted(tables.district(w_id)) + secondaryTxnContext.getFilterClause();
         return SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
                 .param(w_id)
                 .param(districtId)
@@ -185,7 +185,7 @@ public class EpoxyPayment extends EpoxyTransaction {
 
     private void updateDistrict(SecondaryTxnContext secondaryTxnContext, District district,
             float paymentAmount) throws Exception {
-        int result = secondaryTxnContext.upsert(dbType, tables.district() + "_epoxy_" + district.d_w_id(),
+        int result = secondaryTxnContext.upsert(dbType, tables.district(district.d_w_id()),
                 district.d_w_id() + "|" + district.d_id(), district.d_w_id(), district.d_id(),
                 district.d_ytd() + paymentAmount, district.d_tax(), district.d_next_o_id(), district.d_name(),
                 district.d_street_1(), district.d_street_2(), district.d_city(), district.d_state(), district.d_zip());
@@ -203,7 +203,7 @@ public class EpoxyPayment extends EpoxyTransaction {
             c_data = c_data.substring(0, 500);
         }
 
-        int result = secondaryTxnContext.upsert(dbType, tables.customer() + "_epoxy_" + c.c_w_id(),
+        int result = secondaryTxnContext.upsert(dbType, tables.customer(c.c_w_id()),
                 c.c_w_id() + "|" + c.c_d_id() + "|" + c.c_id(), c.c_w_id(), c.c_d_id(), c.c_id(), c.c_discount(),
                 c.c_credit(), c.c_last(), c.c_first(), c.c_credit_lim(), c.c_balance() - paymentAmount,
                 c.c_ytd_payment() + paymentAmount, c.c_payment_cnt() + 1, c.c_delivery_cnt(), c.c_street_1(),
@@ -216,7 +216,7 @@ public class EpoxyPayment extends EpoxyTransaction {
 
     private void updateBalance(SecondaryTxnContext secondaryTxnContext, Customer c,
             float paymentAmount) throws Exception {
-        int result = secondaryTxnContext.upsert(dbType, tables.customer() + "_epoxy_" + c.c_w_id(),
+        int result = secondaryTxnContext.upsert(dbType, tables.customer(c.c_w_id()),
                 c.c_w_id() + "|" + c.c_d_id() + "|" + c.c_id(), c.c_w_id(), c.c_d_id(), c.c_id(), c.c_discount(),
                 c.c_credit(), c.c_last(), c.c_first(), c.c_credit_lim(), c.c_balance() - paymentAmount,
                 c.c_ytd_payment() + paymentAmount, c.c_payment_cnt() + 1, c.c_delivery_cnt(), c.c_street_1(),
@@ -240,7 +240,7 @@ public class EpoxyPayment extends EpoxyTransaction {
         }
         h_data = w_name + "    " + d_name;
 
-        secondaryTxnContext.upsert(dbType, tables.history() + "_epoxy_" + w_id,
+        secondaryTxnContext.upsert(dbType, tables.history(w_id),
                 customerId + "|" + customerDistrictId + "|" + customerWarehouseId + "|" + h_date, customerId,
                 customerDistrictId, customerWarehouseId, districtId, w_id, h_date, paymentAmount, h_data);
     }
