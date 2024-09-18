@@ -84,4 +84,13 @@ public class TpccRootService extends RootService {
 
         return ok;
     }
+
+    public void dropTables(int warehouses) {
+        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+        params.add("warehouses", String.valueOf(warehouses));
+        mysqlRestClient.post().uri("/tpcc/mysql/drop-tables").body(params).retrieve().toBodilessEntity();
+        mysqlRestClient.post().uri("/tpcc/epoxy/mysql/drop-tables").body(params).retrieve().toBodilessEntity();
+        pgRestClient.post().uri("/tpcc/pg/drop-tables").body(params).retrieve().toBodilessEntity();
+        pgRestClient.post().uri("/tpcc/epoxy/pg/drop-tables").body(params).retrieve().toBodilessEntity();
+    }
 }

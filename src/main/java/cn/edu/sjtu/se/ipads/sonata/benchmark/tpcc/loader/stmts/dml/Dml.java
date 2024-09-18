@@ -1,9 +1,13 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml;
 
 public interface Dml {
-    String clearTable(String table);
+    default String dropTable(String table) {
+        return "drop table if exists " + table;
+    }
 
-    String countTable(String table, String pk);
+    default String countTable(String table, String pk) {
+        return "select count(*) from (select count(*) from %s group by %s) as deduped".formatted(table, pk);
+    }
 
     String insertWarehouseOneItems();
 

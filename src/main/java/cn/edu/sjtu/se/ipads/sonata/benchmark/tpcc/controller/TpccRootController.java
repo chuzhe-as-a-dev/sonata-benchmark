@@ -28,6 +28,11 @@ public class TpccRootController {
         tpccRootService.prepareDummyTable();
     }
 
+    @PostMapping("/drop-tables")
+    public void dropTables(int warehouses) {
+        tpccRootService.dropTables(warehouses);
+    }
+
     @PostMapping("/unit-of-work-txn")
     public boolean workUnitTxn(@RequestBody WorkRequest request) throws Throwable {
         return workUnitTxnImpl(request, false);

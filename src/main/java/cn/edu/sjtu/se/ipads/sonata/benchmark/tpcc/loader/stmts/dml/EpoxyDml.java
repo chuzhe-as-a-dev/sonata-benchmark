@@ -5,14 +5,6 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
 public class EpoxyDml implements Dml {
     private final Tables tables;
 
-    // language=GenericSQL
-    private final String clearTable = "delete from %s";
-
-    // language=GenericSQL
-    private final String countTable = """
-            select count(*)
-              from (select count(*) from %s group by %s) as deduped""";
-
     //language=GenericSQL
     private final String insertWarehouseOneItems = """
             insert into %s (__apiaryID__, __beginVersion__, __endVersion__, i_id, i_name, i_price, i_data, i_im_id)
@@ -118,14 +110,6 @@ public class EpoxyDml implements Dml {
 
     public EpoxyDml(Tables tables) {
         this.tables = tables;
-    }
-
-    public String clearTable(String table) {
-        return clearTable.formatted(table);
-    }
-
-    public String countTable(String table, String pk) {
-        return countTable.formatted(table, pk);
     }
 
     public String insertWarehouseOneItems() {

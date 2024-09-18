@@ -28,17 +28,17 @@ public abstract class Loader {
         this.dml = dml;
     }
 
-    final public void clearTables(int whCount) {
+    final public void dropTables(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
-            jdbcClient.sql(dml.clearTable(tables.warehouse(wId))).update();
-            jdbcClient.sql(dml.clearTable(tables.item(wId))).update();
-            jdbcClient.sql(dml.clearTable(tables.stock(wId))).update();
-            jdbcClient.sql(dml.clearTable(tables.district(wId))).update();
-            jdbcClient.sql(dml.clearTable(tables.customer(wId))).update();
-            jdbcClient.sql(dml.clearTable(tables.history(wId))).update();
-            jdbcClient.sql(dml.clearTable(tables.order(wId))).update();
-            jdbcClient.sql(dml.clearTable(tables.newOrder(wId))).update();
-            jdbcClient.sql(dml.clearTable(tables.orderLine(wId))).update();
+            jdbcClient.sql(dml.dropTable(tables.orderLine(wId))).update();
+            jdbcClient.sql(dml.dropTable(tables.newOrder(wId))).update();
+            jdbcClient.sql(dml.dropTable(tables.order(wId))).update();
+            jdbcClient.sql(dml.dropTable(tables.history(wId))).update();
+            jdbcClient.sql(dml.dropTable(tables.customer(wId))).update();
+            jdbcClient.sql(dml.dropTable(tables.district(wId))).update();
+            jdbcClient.sql(dml.dropTable(tables.stock(wId))).update();
+            jdbcClient.sql(dml.dropTable(tables.item(wId))).update();
+            jdbcClient.sql(dml.dropTable(tables.warehouse(wId))).update();
         }
     }
 

@@ -42,8 +42,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
     }
 
     @Override
-    public void init(int whCount, boolean clearHistories, boolean clearTables) throws Exception {
-        super.init(whCount, clearHistories, clearTables);
+    public void init(int whCount, boolean clearHistories) throws Exception {
+        super.init(whCount, clearHistories);
     }
 
     public void doWork(Setup setup, Transaction.TxnType type) {

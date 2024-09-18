@@ -5,14 +5,6 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
 public class OrdinaryDml implements Dml {
     private final Tables tables;
 
-    // language=GenericSQL
-    private final String clearTable = "delete %s";
-
-    // language=GenericSQL
-    private final String countTable = """
-            select count(*)
-              from (select distinct %s from %s) as deduped""";
-
     //language=GenericSQL
     private final String insertWarehouseOneItems = """
             insert into %s (i_id, i_name, i_price, i_data, i_im_id)
@@ -118,14 +110,6 @@ public class OrdinaryDml implements Dml {
 
     public OrdinaryDml(Tables tables) {
         this.tables = tables;
-    }
-
-    public String clearTable(String table) {
-        return clearTable.formatted(table);
-    }
-
-    public String countTable(String table, String pk) {
-        return countTable.formatted(pk, table);
     }
 
     @Override

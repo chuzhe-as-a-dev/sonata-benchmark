@@ -2,7 +2,6 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.MysqlEpoxyLoader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.MysqlEpoxyTables;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.MysqlTables;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -23,8 +22,8 @@ public class TpccEpoxyMysqlService extends TpccEpoxyBranchService {
     }
 
     @Override
-    public void init(int whCount, boolean clearHistories, boolean clearTables) throws Exception {
-        super.init(whCount, clearHistories, clearTables);
+    public void init(int whCount, boolean clearHistories) throws Exception {
+        super.init(whCount, clearHistories);
 
         // Unlike PG, MySQL does not have helpers, and it needs to purge binary logs as soon as possible, so we call it
         // for every init

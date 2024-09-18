@@ -10,7 +10,6 @@ import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
 
@@ -22,9 +21,13 @@ public class TpccEpoxyBranchController {
     }
 
     @PostMapping("/init")
-    public void init(int warehouses, boolean clearHistories,
-            @RequestParam(name = "clearTables", defaultValue = "false") boolean clearTables) throws Exception {
-        service.init(warehouses, clearHistories, clearTables);
+    public void init(int warehouses, boolean clearHistories) throws Exception {
+        service.init(warehouses, clearHistories);
+    }
+
+    @PostMapping("/drop-tables")
+    public void dropTable(int warehouses) {
+        service.dropTables(warehouses);
     }
 
     @PostMapping("/new-order-prologue")

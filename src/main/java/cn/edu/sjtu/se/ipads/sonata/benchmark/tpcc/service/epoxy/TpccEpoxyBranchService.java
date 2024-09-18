@@ -22,6 +22,10 @@ import java.util.List;
 @Slf4j
 public class TpccEpoxyBranchService extends OutboundService {
 
+    public void dropTables(int warehouses) {
+        loader.dropTables(warehouses);
+    }
+
     public record NewOrderEndRequest(EpoxyNewOrder.Context context, List<OrderLine> orderLines) {
     }
 
@@ -43,10 +47,7 @@ public class TpccEpoxyBranchService extends OutboundService {
         this.stockLevel = new EpoxyStockLevel(tables, dataSource, dbType);
     }
 
-    public void init(int whCount, boolean clearHistories, boolean clearTables) throws Exception {
-        if (clearTables) {
-            loader.clearTables(whCount);
-        }
+    public void init(int whCount, boolean clearHistories) throws Exception {
         loader.init(whCount, clearHistories);
     }
 

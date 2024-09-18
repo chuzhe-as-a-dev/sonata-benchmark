@@ -19,6 +19,10 @@ import java.util.Optional;
 
 @Slf4j
 public class TpccBranchService extends OutboundService {
+    public void dropTables(int warehouses) {
+        loader.dropTables(warehouses);
+    }
+
     public record WithTicket<T>(long ticket, T wrapped) {
     }
 

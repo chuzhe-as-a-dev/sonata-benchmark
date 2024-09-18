@@ -10,8 +10,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionCallbackWithoutResult;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -52,6 +50,9 @@ public class EpoxyTxnTemplate extends OutboundService {
                 } catch (EpoxyBranchFailureException | EpoxyValidationFailureException e) {
                     context.rollbackSecondaries(mysqlRestClient, pgRestClient);
                     throw new GlobalTransactionRollbackException(e);
+                } catch (Exception e) {
+                    context.rollbackSecondaries(mysqlRestClient, pgRestClient);
+                    throw e;
                 }
 
                 context.commitSecondaries(mysqlRestClient, pgRestClient);

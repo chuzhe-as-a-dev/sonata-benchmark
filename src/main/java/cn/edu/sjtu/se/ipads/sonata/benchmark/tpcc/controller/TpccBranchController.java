@@ -25,6 +25,11 @@ public class TpccBranchController extends MindfulController {
         service.init(warehouses, clearHistories);
     }
 
+    @PostMapping("/drop-tables")
+    public void dropTables(int warehouses) {
+        service.dropTables(warehouses);
+    }
+
     @PostMapping("/new-order")
     public boolean newOrder(@RequestBody Setup setup) {
         return invoke(() -> service.doNewOrder(setup, null));
