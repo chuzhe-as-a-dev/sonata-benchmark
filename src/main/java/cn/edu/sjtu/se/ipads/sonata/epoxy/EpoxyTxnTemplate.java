@@ -36,7 +36,7 @@ public class EpoxyTxnTemplate extends OutboundService {
 
                 try {
                     while (callback.hasNext()) {
-                        var result = callback.doNext();
+                        var result = callback.doNext(jdbcClient);
 
                         context.addWrittenKeys(result.wrapped(), result.result().writtenKeys());
                         if (!result.result().success()) {
@@ -52,7 +52,7 @@ public class EpoxyTxnTemplate extends OutboundService {
                     throw new GlobalTransactionRollbackException(e);
                 } catch (Exception e) {
                     context.rollbackSecondaries(mysqlRestClient, pgRestClient);
-                    throw e;
+                    throw new RuntimeException(e);
                 }
 
                 context.commitSecondaries(mysqlRestClient, pgRestClient);

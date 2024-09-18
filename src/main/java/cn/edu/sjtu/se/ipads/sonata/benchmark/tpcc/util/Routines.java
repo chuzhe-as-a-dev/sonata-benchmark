@@ -11,7 +11,11 @@ public class Routines {
     }
 
     public static int getPartitionId(int warehouseId, int numPartitions) {
-        return (warehouseId) % numPartitions;  // IDs start from 1; WH1:PT1, WH2: PT2, ...
+        return (warehouseId - 1) % numPartitions + 1;  // IDs start from 1; WH1:PT1, WH2: PT2, ...
+    }
+
+    public static boolean primaryColocatedPartition(int partitionId) {
+        return partitionId == 1;
     }
 
     public static class RandomGenerator extends java.util.Random {
