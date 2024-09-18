@@ -6,8 +6,12 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class Routines {
 
-    public static boolean atPg(int warehouseId, int numWarehouses, int pgPercentage) {
-        return warehouseId <= (pgPercentage / 100.0 * numWarehouses);
+    public static boolean atPg(int partitionId, int numPartitions, int pgPercentage) {
+        return partitionId <= (pgPercentage / 100.0 * numPartitions);
+    }
+
+    public static int getPartitionId(int warehouseId, int numPartitions) {
+        return (warehouseId) % numPartitions;  // IDs start from 1; WH1:PT1, WH2: PT2, ...
     }
 
     public static class RandomGenerator extends java.util.Random {
@@ -189,7 +193,8 @@ public class Routines {
     }
 
     public static String getLastName(int num) {
-        return Constants.NAME_TOKENS[num / 100] + Constants.NAME_TOKENS[(num / 10) % 10] + Constants.NAME_TOKENS[num % 10];
+        return Constants.NAME_TOKENS[num / 100] + Constants.NAME_TOKENS[(num / 10) % 10] +
+               Constants.NAME_TOKENS[num % 10];
     }
 
     public static String getNonUniformRandomLastNameForRun() {

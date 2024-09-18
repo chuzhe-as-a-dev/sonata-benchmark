@@ -12,8 +12,8 @@ import java.util.Optional;
 import java.util.function.Function;
 
 public class Payment extends Transaction {
-    public record RemoteWork(int customerWarehouseId, int customerDistrictId, float paymentAmount,
-                             int paymentWarehouseId, int paymentDistrictId) {
+    public record RemoteWork(int customerPartitionId, int customerWarehouseId, int customerDistrictId,
+                             float paymentAmount, int paymentWarehouseId, int paymentDistrictId) {
     }
 
     // language=GenericSQL
@@ -83,8 +83,9 @@ public class Payment extends Transaction {
         customerFinder = new CustomerFinder(tables, dataSource);
     }
 
-    public void run(int warehouseId, int numWarehouses,
+    public void run(int warehouseId, int numWarehouses, int numPartitions,
             Function<RemoteWork, Optional<CustomerFinder.Customer>> remoter) {
+        int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
         int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
         float paymentAmount = (float) (Routines.randomNumber(100, 500000) / 100.0);
 
@@ -97,9 +98,12 @@ public class Payment extends Transaction {
         int customerDistrictId = getCustomerDistrictId(districtId, x);
         int customerWarehouseId = getCustomerWarehouseId(warehouseId, numWarehouses, x);
 
+
         CustomerFinder.Customer customer;
-        if (customerWarehouseId != warehouseId) {
-            var work = new RemoteWork(customerWarehouseId, customerDistrictId, paymentAmount, warehouseId, districtId);
+        int customerPartitionId = Routines.randomNumber(customerWarehouseId, numPartitions);
+        if (customerPartitionId != partitionId) {
+            var work = new RemoteWork(customerPartitionId, customerWarehouseId, customerDistrictId, paymentAmount,
+                    warehouseId, districtId);
             var optionalCustomer = remoter.apply(work);
             if (optionalCustomer.isEmpty()) {
                 throw new GlobalTransactionRollbackException("Payment abort due to remote customer failure");

@@ -23,8 +23,8 @@ public class NewOrder extends Transaction {
                               int ol_supply_w_id) {
     }
 
-    public record RemoteWork(int supplierWarehouseId, int orderWarehouseId, int orderDistrictId, int orderId,
-                             List<Item> items) {
+    public record PartitionWork(int orderWarehouseId, int orderDistrictId, int orderId, int partitionId,
+                                Map<Integer, List<Item>> warehouseItems) {
     }
 
     public record Item(int itemId, int orderQuantity, int orderLineNumber) {
@@ -105,18 +105,18 @@ public class NewOrder extends Transaction {
     }
 
 
-    public void run(int warehouseId, int numWarehouses, int remoteItemChance,
-            Function<RemoteWork, Optional<List<OrderLine>>> remoter) {
+    public void run(int warehouseId, int numWarehouses, int numPartitions, int remoteItemChance,
+            Function<PartitionWork, Optional<List<OrderLine>>> remoter) {
+        int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
         int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
         int customerId = Routines.getCustomerId();
 
         int numItems = Routines.randomNumber(5, 15);
         int allLocal = 1;
 
-        List<Integer> itemIds = new ArrayList<>(numItems);
-        List<Integer> orderQuantities = new ArrayList<>(numItems);
-        List<Integer> orderLineNumbers = new ArrayList<>(numItems);
-        Map<Integer, List<Item>> remoteItems = new HashMap<>();  // supply_w_id -> details
+        // note: a remote item (from a diff warehouse) can still be partition-local
+        Map<Integer, List<Item>> partitionLocalItems = new HashMap<>();
+        Map<Integer, Map<Integer, List<Item>>> partitionRemoteItems = new HashMap<>();
 
         for (int orderLineNumber = 1; orderLineNumber <= numItems; orderLineNumber++) {
             int itemId = Routines.getItemId();
@@ -129,22 +129,28 @@ public class NewOrder extends Transaction {
                 }
             }
 
-            if (numWarehouses > 1 && Routines.randomNumber(1, 100) <= remoteItemChance) {
-                int supplierWarehouseId;
+            Map<Integer, List<Item>> itemMap;
+            int supplierWarehouseId;
+            if (numPartitions > 1 && Routines.randomNumber(1, 100) <= remoteItemChance) {
                 do {
                     supplierWarehouseId = Routines.randomNumber(1, numWarehouses);
                 } while (supplierWarehouseId == warehouseId);
                 allLocal = 0;
 
-                if (!remoteItems.containsKey(supplierWarehouseId)) {
-                    remoteItems.put(supplierWarehouseId, new ArrayList<>());
+                int supplierPartitionId = Routines.getPartitionId(supplierWarehouseId, numPartitions);
+                if (supplierPartitionId == partitionId) {
+                    itemMap = partitionLocalItems;
+                } else {
+                    partitionRemoteItems.putIfAbsent(supplierPartitionId, new HashMap<>());
+                    itemMap = partitionRemoteItems.get(supplierPartitionId);
                 }
-                remoteItems.get(supplierWarehouseId).add(new Item(itemId, orderQuantity, orderLineNumber));
             } else {
-                itemIds.add(itemId);
-                orderQuantities.add(orderQuantity);
-                orderLineNumbers.add(orderLineNumber);
+                supplierWarehouseId = warehouseId;
+                itemMap = partitionLocalItems;
             }
+
+            itemMap.putIfAbsent(supplierWarehouseId, new ArrayList<>());
+            itemMap.get(supplierWarehouseId).add(new Item(itemId, orderQuantity, orderLineNumber));
         }
 
         /*
@@ -158,25 +164,13 @@ public class NewOrder extends Transaction {
         insertOrder(warehouseId, districtId, customerId, numItems, allLocal, d_next_o_id);
         insertNewOrder(warehouseId, districtId, d_next_o_id);
 
-        var orderLines = new ArrayList<OrderLine>();
-        var stockUpdates = new ArrayList<StockUpdate>();
+        // Handle partition-local items
+        var orderLines = handlePartitionItems(warehouseId, districtId, d_next_o_id, partitionLocalItems);
 
-        for (int i = 0; i < itemIds.size(); i++) {
-            int ol_i_id = itemIds.get(i);
-            int ol_quantity = orderQuantities.get(i);
-            int ol_number = orderLineNumbers.get(i);
-
-            // this may occasionally error and that's ok!
-            int s_quantity = getStockQuantityAndMakeOrderLine(warehouseId, districtId, d_next_o_id, warehouseId,
-                    orderLines, ol_i_id, ol_quantity, ol_number);
-            stockUpdates.add(new StockUpdate(s_quantity, ol_quantity, 0, ol_i_id, warehouseId));
-        }
-        jdbcTemplate.batchUpdate(updateStock.formatted(tables.stock(warehouseId)),
-                SqlParameterSourceUtils.createBatch(stockUpdates));
-
-        for (var entry : remoteItems.entrySet()) {
+        // Handle partition-remote items
+        for (var entry : partitionRemoteItems.entrySet()) {
             var remoteOrderLines = remoter.apply(
-                    new RemoteWork(entry.getKey(), warehouseId, districtId, d_next_o_id, entry.getValue()));
+                    new PartitionWork(warehouseId, districtId, d_next_o_id, entry.getKey(), entry.getValue()));
             if (remoteOrderLines.isEmpty()) {
                 throw new GlobalTransactionRollbackException("New order abort due to remote order line failure");
             }
@@ -189,29 +183,30 @@ public class NewOrder extends Transaction {
     }
 
     // Remote retrieve and update the stock info of remote items
-    public List<OrderLine> handleRemoteItems(RemoteWork remoteWork) {
-        int ol_supply_w_id = remoteWork.supplierWarehouseId;
-        int w_id = remoteWork.orderWarehouseId;
-        int d_id = remoteWork.orderDistrictId;
-        int o_id = remoteWork.orderId;
-        List<Item> remoteItems = remoteWork.items;
-
+    public List<OrderLine> handlePartitionItems(int orderWarehouseId, int orderDistrictId, int orderId,
+            Map<Integer, List<Item>> warehouseItems) {
         var orderLines = new ArrayList<OrderLine>();
         var stockUpdates = new ArrayList<StockUpdate>();
 
-        for (Item item : remoteItems) {
-            int ol_i_id = item.itemId;
-            int ol_quantity = item.orderQuantity;
-            int ol_number = item.orderLineNumber;
+        for (Map.Entry<Integer, List<Item>> entry : warehouseItems.entrySet()) {
+            var supplierWarehouseId = entry.getKey();
+            var items = entry.getValue();
 
-            // this may occasionally error and that's ok!
-            int s_quantity = getStockQuantityAndMakeOrderLine(w_id, d_id, o_id, ol_supply_w_id, orderLines, ol_i_id,
-                    ol_quantity, ol_number);
-            stockUpdates.add(new StockUpdate(s_quantity, ol_quantity, 1, ol_i_id, ol_supply_w_id));
+            for (Item item : items) {
+                int ol_i_id = item.itemId;
+                int ol_quantity = item.orderQuantity;
+                int ol_number = item.orderLineNumber;
+
+                // this may occasionally error and that's ok!
+                int s_quantity = getStockQuantityAndMakeOrderLine(orderWarehouseId, orderDistrictId, orderId,
+                        supplierWarehouseId, orderLines, ol_i_id, ol_quantity, ol_number);
+                stockUpdates.add(new StockUpdate(s_quantity, ol_quantity, 1, ol_i_id, supplierWarehouseId));
+            }
+
+            jdbcTemplate.batchUpdate(updateStock.formatted(tables.stock(supplierWarehouseId)),
+                    SqlParameterSourceUtils.createBatch(stockUpdates));
         }
 
-        jdbcTemplate.batchUpdate(updateStock.formatted(tables.stock(ol_supply_w_id)),
-                SqlParameterSourceUtils.createBatch(stockUpdates));
 
         return orderLines;
     }

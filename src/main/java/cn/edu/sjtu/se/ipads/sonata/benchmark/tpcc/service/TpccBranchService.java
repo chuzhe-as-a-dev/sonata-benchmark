@@ -48,16 +48,17 @@ public class TpccBranchService extends OutboundService {
     public void doNewOrder(Setup setup, Long ts) {
         int warehouseId = setup.worker().warehouseId();
         int numWarehouses = setup.workload().numWarehouses();
+        int numPartitions = setup.workload().numPartitions();
         int pgPercentage = setup.workload().pgPercentage();
         int remoteItemChance = setup.workload().remoteItemChance();
+        int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
 
         if (ts != null) {
-            ticketRoutine.takeTicket(warehouseId, ts);
+            ticketRoutine.takeTicket(partitionId, ts);
         }
 
-        newOrder.run(warehouseId, numWarehouses, remoteItemChance, (NewOrder.RemoteWork work) -> {
-            int remoteWarehouseId = work.supplierWarehouseId();
-            boolean callPg = Routines.atPg(remoteWarehouseId, numWarehouses, pgPercentage);
+        newOrder.run(warehouseId, numWarehouses, numPartitions, remoteItemChance, work -> {
+            boolean callPg = Routines.atPg(work.partitionId(), numPartitions, pgPercentage);
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
             String url = callPg ? "/tpcc/pg/new-order-remote" : "/tpcc/mysql/new-order-remote";
             if (ts != null) {
@@ -66,40 +67,50 @@ public class TpccBranchService extends OutboundService {
 
             var typeRef = new ParameterizedTypeReference<Optional<List<OrderLine>>>() {
             };
+            Optional<List<OrderLine>> result;
             if (ts != null) {
-                var body = new WithTicket<NewOrder.RemoteWork>(ts, work);
-                var result = client.post().uri(url).body(body).retrieve().body(typeRef);
-                Objects.requireNonNull(result, "TPC-C new-order-remote response body unavailable");
-                return result;
+                var body = new WithTicket<>(ts, work);
+                result = client.post().uri(url).body(body).retrieve().body(typeRef);
             } else {
-                var result = client.post().uri(url).body(work).retrieve().body(typeRef);
-                Objects.requireNonNull(result, "TPC-C new-order-remote response body unavailable");
-                return result;
+                result = client.post().uri(url).body(work).retrieve().body(typeRef);
             }
 
+            Objects.requireNonNull(result, "TPC-C new-order-remote response body unavailable");
+            return result;
         });
     }
 
-    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork work, Long ts) {
+    public List<OrderLine> doNewOrderRemote(NewOrder.PartitionWork work, Long ts) {
+        int partitionId = work.partitionId();
+        int orderWarehouseId = work.orderWarehouseId();
+        int orderDistrictId = work.orderDistrictId();
+        int orderId = work.orderId();
+        var items = work.warehouseItems();
+
         if (ts != null) {
-            ticketRoutine.takeTicket(work.supplierWarehouseId(), ts);
+            ticketRoutine.takeTicket(partitionId, ts);
         }
 
-        return newOrder.handleRemoteItems(work);
+        return newOrder.handlePartitionItems(orderWarehouseId, orderDistrictId, orderId, items);
     }
 
     public void doPayment(Setup setup, Long ts) {
         int warehouseId = setup.worker().warehouseId();
         int numWarehouses = setup.workload().numWarehouses();
+        int numPartitions = setup.workload().numPartitions();
         int pgPercentage = setup.workload().pgPercentage();
+        int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
 
-        if (ts != null) {
-            ticketRoutine.takeTicket(warehouseId, ts);
+        if (numWarehouses != numPartitions) {
+            throw new IllegalArgumentException("numWarehouses != numPartitions for non-epoxy code unimplemented");
         }
 
-        payment.run(warehouseId, numWarehouses, work -> {
-            int remoteWarehouseId = work.customerWarehouseId();
-            boolean callPg = Routines.atPg(remoteWarehouseId, numWarehouses, pgPercentage);
+        if (ts != null) {
+            ticketRoutine.takeTicket(partitionId, ts);
+        }
+
+        payment.run(warehouseId, numWarehouses, numPartitions, work -> {
+            boolean callPg = Routines.atPg(work.customerPartitionId(), numPartitions, pgPercentage);
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
             String url = callPg ? "/tpcc/pg/payment-remote" : "/tpcc/mysql/payment-remote";
             if (ts != null) {
@@ -109,7 +120,7 @@ public class TpccBranchService extends OutboundService {
             var typeRef = new ParameterizedTypeReference<Optional<CustomerFinder.Customer>>() {
             };
             if (ts != null) {
-                var body = new WithTicket<Payment.RemoteWork>(ts, work);
+                var body = new WithTicket<>(ts, work);
                 var result = client.post().uri(url).body(body).retrieve().body(typeRef);
                 Objects.requireNonNull(result, "TPC-C payment-remote response body unavailable");
                 return result;
@@ -122,12 +133,19 @@ public class TpccBranchService extends OutboundService {
     }
 
     public CustomerFinder.Customer doPaymentRemote(Payment.RemoteWork work, Long ts) {
+        int customerPartitionId = work.customerPartitionId();
+        int customerWarehouseId = work.customerWarehouseId();
+        int customerDistrictId = work.customerDistrictId();
+        float paymentAmount = work.paymentAmount();
+        int paymentWarehouseId = work.paymentWarehouseId();
+        int paymentDistrictId = work.paymentDistrictId();
+
         if (ts != null) {
-            ticketRoutine.takeTicket(work.customerWarehouseId(), ts);
+            ticketRoutine.takeTicket(customerPartitionId, ts);
         }
 
-        return payment.handleCustomer(work.customerWarehouseId(), work.customerDistrictId(), work.paymentAmount(),
-                work.paymentWarehouseId(), work.paymentDistrictId());
+        return payment.handleCustomer(customerWarehouseId, customerDistrictId, paymentAmount, paymentWarehouseId,
+                paymentDistrictId);
     }
 
     public void doOrderStatus(Setup setup) {

@@ -37,8 +37,8 @@ public class TpccBenchmarkService extends BenchmarkService {
     private List<Setup> setups;
 
     public void init(Duration warmUp, Duration measure, Duration coolDown, int concurrency, int pgPercentage, Mode mode,
-            int warehouses, int remoteItemChance, boolean clearHistories, int newOrderPercentage, int paymentPercentage,
-            int orderStatusPercentage, int deliveryPercentage, int stockLevelPercentage) {
+            int warehouses, int partitions, int remoteItemChance, boolean clearHistories, int newOrderPercentage,
+            int paymentPercentage, int orderStatusPercentage, int deliveryPercentage, int stockLevelPercentage) {
 
         if (remoteItemChance < 0 || remoteItemChance > 100) {
             throw new IllegalArgumentException(
@@ -54,13 +54,24 @@ public class TpccBenchmarkService extends BenchmarkService {
         init(warmUp, measure, coolDown, concurrency, pgPercentage, mode);
         this.mix = mix;
 
+        if (warehouses < partitions) {
+            throw new IllegalArgumentException(
+                    "Not enough warehouses (currently %d) to partition (currently %d)".formatted(warehouses,
+                            partitions));
+        }
+
+        if (warehouses % partitions != 0) {
+            log.warn("Warehouses (currently {} cannot be evenly assigned to partitions (currently {})", warehouses,
+                    partitions);
+        }
+
         MultiValueMap<String, String> initParams = new LinkedMultiValueMap<>();
         initParams.add("warehouses", String.valueOf(warehouses));
         initParams.add("clearHistories", String.valueOf(clearHistories));
         aggregateClient.post().uri("/tpcc/init").body(initParams).retrieve().toBodilessEntity();
 
         setups = new ArrayList<>();
-        var workloadSetup = new Setup.Workload(warehouses, pgPercentage, remoteItemChance);
+        var workloadSetup = new Setup.Workload(warehouses, partitions, pgPercentage, remoteItemChance);
         if (concurrency < warehouses) {
             // Only first <concurrency> warehouses are assigned, since TPC-C requires terminals binding to fixed
             // warehouses. Note that, other warehouses might still be accessed due to remote items or remote orders.

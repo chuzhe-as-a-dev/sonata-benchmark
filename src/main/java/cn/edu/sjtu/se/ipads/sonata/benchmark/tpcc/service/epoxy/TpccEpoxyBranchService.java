@@ -17,13 +17,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import javax.sql.DataSource;
-import java.util.Collections;
 import java.util.List;
 
 @Slf4j
 public class TpccEpoxyBranchService extends OutboundService {
 
-    public record NewOrderEndRequest(EpoxyNewOrder.Context context, List<OrderLine> remoteOrderLines) {
+    public record NewOrderEndRequest(EpoxyNewOrder.Context context, List<OrderLine> orderLines) {
     }
 
     private final Loader loader;
@@ -51,30 +50,38 @@ public class TpccEpoxyBranchService extends OutboundService {
         loader.init(whCount, clearHistories);
     }
 
-    public WithBranchResult<Integer> newOrderPrologue(WithTxnContext<EpoxyNewOrder.Context> req) throws Exception {
+    public WithBranchResult<EpoxyNewOrder.PrologueResult> newOrderPrologue(
+            WithTxnContext<EpoxyNewOrder.Context> req) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
         return secondaryTxnContext.doBranch(() -> {
             var context = req.wrapped();
-            int orderId;
+            EpoxyNewOrder.PrologueResult result;
             try {
-                orderId = newOrder.prologue(secondaryTxnContext, context);
+                result = newOrder.prologue(secondaryTxnContext, context);
             } catch (ItemNotFoundException e) {
                 throw new UserAbortException("Abort due to invalid TPC-C item ID", e);
             }
 
-            if (context.remoteItems.isEmpty()) {
-                newOrder.epilogue(secondaryTxnContext, context, Collections.emptyList());
+            if (context.partitionRemoteItems().isEmpty()) {
+                newOrder.epilogue(secondaryTxnContext, context, result.partitionLocalOrderLines());
+                return null;  // reduce unnecessary serialization
             }
-            return orderId;
+            return result;
         });
     }
 
     public WithBranchResult<List<OrderLine>> newOrderRemote(
-            WithTxnContext<NewOrder.RemoteWork> req) throws Exception {
+            WithTxnContext<NewOrder.PartitionWork> req) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
         return secondaryTxnContext.doBranch(() -> {
+            int orderWarehouseId = req.wrapped().orderWarehouseId();
+            int orderDistrictId = req.wrapped().orderDistrictId();
+            int orderId = req.wrapped().orderId();
+            var items = req.wrapped().warehouseItems();
+
             try {
-                return newOrder.handleRemoteItems(secondaryTxnContext, req.wrapped());
+                return newOrder.handlePartitionItems(secondaryTxnContext, orderWarehouseId, orderDistrictId, orderId,
+                        items);
             } catch (ItemNotFoundException e) {
                 throw new UserAbortException("Abort due to invalid TPC-C item ID", e);
             }
@@ -84,7 +91,7 @@ public class TpccEpoxyBranchService extends OutboundService {
     public WithBranchResult<Void> newOrderEpilogue(WithTxnContext<NewOrderEndRequest> req) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
         return secondaryTxnContext.doBranch(() -> {
-            newOrder.epilogue(secondaryTxnContext, req.wrapped().context(), req.wrapped().remoteOrderLines);
+            newOrder.epilogue(secondaryTxnContext, req.wrapped().context(), req.wrapped().orderLines);
             return null;
         });
     }
@@ -95,9 +102,10 @@ public class TpccEpoxyBranchService extends OutboundService {
         return secondaryTxnContext.doBranch(() -> {
             var context = req.wrapped();
             context = payment.prologue(secondaryTxnContext, context);
-            if (context.isLocalCustomer()) {
+            if (context.isPartitionLocalCustomer()) {
                 context = payment.handleCustomer(secondaryTxnContext, context);
                 payment.epilogue(secondaryTxnContext, context);
+                return null;  // reduce unnecessary serialization
             }
 
             return context;

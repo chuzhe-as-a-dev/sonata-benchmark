@@ -45,10 +45,11 @@ public class TpccRootService extends RootService {
 
     public boolean doWork(Setup setup, Transaction.TxnType type, boolean callTicket) {
         int warehouseId = setup.worker().warehouseId();
-        int numWarehouses = setup.workload().numWarehouses();
+        int numPartitions = setup.workload().numPartitions();
         int pgPercentage = setup.workload().pgPercentage();
+        int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
 
-        boolean callPg = Routines.atPg(warehouseId, numWarehouses, pgPercentage);
+        boolean callPg = Routines.atPg(partitionId, numPartitions, pgPercentage);
         String url;
 
         switch (type) {

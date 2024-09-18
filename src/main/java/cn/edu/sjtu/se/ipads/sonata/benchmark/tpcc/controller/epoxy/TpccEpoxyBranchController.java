@@ -28,14 +28,14 @@ public class TpccEpoxyBranchController {
     }
 
     @PostMapping("/new-order-prologue")
-    public WithBranchResult<Integer> newOrderPrologue(
+    public WithBranchResult<EpoxyNewOrder.PrologueResult> newOrderPrologue(
             @RequestBody WithTxnContext<EpoxyNewOrder.Context> req) throws Exception {
         return service.newOrderPrologue(req);
     }
 
     @PostMapping("/new-order-remote")
     public WithBranchResult<List<OrderLine>> newOrderRemote(
-            @RequestBody WithTxnContext<NewOrder.RemoteWork> req) throws Exception {
+            @RequestBody WithTxnContext<NewOrder.PartitionWork> req) throws Exception {
         return service.newOrderRemote(req);
     }
 

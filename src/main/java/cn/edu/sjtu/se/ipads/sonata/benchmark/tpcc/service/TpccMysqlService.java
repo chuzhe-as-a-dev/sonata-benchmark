@@ -49,8 +49,8 @@ public class TpccMysqlService extends TpccBranchService {
     }
 
     @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public List<OrderLine> doNewOrderRemote(NewOrder.RemoteWork remoteWork, Long ts) {
-        return super.doNewOrderRemote(remoteWork, ts);
+    public List<OrderLine> doNewOrderRemote(NewOrder.PartitionWork work, Long ts) {
+        return super.doNewOrderRemote(work, ts);
     }
 
     // By spec, can be further broken down into 10 smaller transactions.
@@ -60,8 +60,8 @@ public class TpccMysqlService extends TpccBranchService {
     }
 
     @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public CustomerFinder.Customer doPaymentRemote(Payment.RemoteWork remoteWork, Long ts) {
-        return super.doPaymentRemote(remoteWork, ts);
+    public CustomerFinder.Customer doPaymentRemote(Payment.RemoteWork work, Long ts) {
+        return super.doPaymentRemote(work, ts);
     }
 
     @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)

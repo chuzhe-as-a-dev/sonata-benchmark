@@ -22,36 +22,17 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder.Item;
-import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder.RemoteWork;
 import static cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext.repeatUntilSuccess;
 
 @Slf4j
 public class EpoxyNewOrder extends EpoxyTransaction {
 
-    public static class Context {
-        public final int warehouseId;
-        public final int districtId;
-        public final int customerId;
-        public final int numItems;
-        public final int allLocal;
-        public final List<Integer> itemIds;
-        public final List<Integer> orderQuantities;
-        public final List<Integer> orderLineNumbers;
-        public final Map<Integer, List<Item>> remoteItems;
-        public final List<OrderLine> orderLines = new ArrayList<>();
+    public record PrologueResult(int orderId, List<OrderLine> partitionLocalOrderLines) {
+    }
 
-        Context(int warehouseId, int districtId, int customerId, int numItems, int allLocal, List<Integer> itemIds,
-                List<Integer> orderQuantities, List<Integer> orderLineNumbers, Map<Integer, List<Item>> remoteItems) {
-            this.warehouseId = warehouseId;
-            this.districtId = districtId;
-            this.customerId = customerId;
-            this.numItems = numItems;
-            this.allLocal = allLocal;
-            this.itemIds = itemIds;
-            this.orderQuantities = orderQuantities;
-            this.orderLineNumbers = orderLineNumbers;
-            this.remoteItems = remoteItems;
-        }
+    public record Context(int warehouseId, int districtId, int customerId, int numItems, int allLocal,
+                          Map<Integer, List<Item>> partitionLocalItems,
+                          Map<Integer, Map<Integer, List<Item>>> partitionRemoteItems) {
     }
 
     //language=GenericSQL
@@ -93,17 +74,17 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         super(tables, dataSource, dbType);
     }
 
-    public Context makeContext(int warehouseId, int numWarehouses, int remoteItemChance) {
+    public Context makeContext(int warehouseId, int numWarehouses, int numPartitions, int remoteItemChance) {
+        int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
         int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
         int customerId = Routines.getCustomerId();
 
         int numItems = Routines.randomNumber(5, 15);
         int allLocal = 1;
 
-        List<Integer> itemIds = new ArrayList<>(numItems);
-        List<Integer> orderQuantities = new ArrayList<>(numItems);
-        List<Integer> orderLineNumbers = new ArrayList<>(numItems);
-        Map<Integer, List<Item>> remoteItems = new HashMap<>();  // supply_w_id -> details
+        // note: a remote item (from a diff warehouse) can still be partition-local
+        Map<Integer, List<Item>> partitionLocalItems = new HashMap<>();
+        Map<Integer, Map<Integer, List<Item>>> partitionRemoteItems = new HashMap<>();
 
         for (int orderLineNumber = 1; orderLineNumber <= numItems; orderLineNumber++) {
             int itemId = Routines.getItemId();
@@ -116,38 +97,41 @@ public class EpoxyNewOrder extends EpoxyTransaction {
                 }
             }
 
-            if (numWarehouses > 1 && Routines.randomNumber(1, 100) <= remoteItemChance) {
-                int supplierWarehouseId;
+            Map<Integer, List<Item>> itemMap;
+            int supplierWarehouseId;
+            if (numPartitions > 1 && Routines.randomNumber(1, 100) <= remoteItemChance) {
                 do {
                     supplierWarehouseId = Routines.randomNumber(1, numWarehouses);
                 } while (supplierWarehouseId == warehouseId);
                 allLocal = 0;
 
-                if (!remoteItems.containsKey(supplierWarehouseId)) {
-                    remoteItems.put(supplierWarehouseId, new ArrayList<>());
+                int supplierPartitionId = Routines.getPartitionId(supplierWarehouseId, numPartitions);
+                if (supplierPartitionId == partitionId) {
+                    itemMap = partitionLocalItems;
+                } else {
+                    partitionRemoteItems.putIfAbsent(supplierPartitionId, new HashMap<>());
+                    itemMap = partitionRemoteItems.get(supplierPartitionId);
                 }
-                remoteItems.get(supplierWarehouseId).add(new Item(itemId, orderQuantity, orderLineNumber));
             } else {
-                itemIds.add(itemId);
-                orderQuantities.add(orderQuantity);
-                orderLineNumbers.add(orderLineNumber);
+                supplierWarehouseId = warehouseId;
+                itemMap = partitionLocalItems;
             }
+
+            itemMap.putIfAbsent(supplierWarehouseId, new ArrayList<>());
+            itemMap.get(supplierWarehouseId).add(new Item(itemId, orderQuantity, orderLineNumber));
         }
 
-        return new Context(warehouseId, districtId, customerId, numItems, allLocal, itemIds, orderQuantities,
-                orderLineNumbers, remoteItems);
+        return new Context(warehouseId, districtId, customerId, numItems, allLocal, partitionLocalItems,
+                partitionRemoteItems);
     }
 
-    public int prologue(SecondaryTxnContext secondaryTxnContext, Context context) throws Exception {
+    public PrologueResult prologue(SecondaryTxnContext secondaryTxnContext, Context context) throws Exception {
         var warehouseId = context.warehouseId;
         var districtId = context.districtId;
         var customerId = context.customerId;
         var numItems = context.numItems;
         var allLocal = context.allLocal;
-        var itemIds = context.itemIds;
-        var orderQuantities = context.orderQuantities;
-        var orderLineNumbers = context.orderLineNumbers;
-        var orderLines = context.orderLines;
+        var partitionLocalItems = context.partitionLocalItems;
 
         getCustomer(secondaryTxnContext, warehouseId, districtId, customerId);
         getWarehouse(secondaryTxnContext, warehouseId);
@@ -159,36 +143,17 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         insertOrder(secondaryTxnContext, warehouseId, districtId, customerId, numItems, allLocal, d_next_o_id);
         insertNewOrder(secondaryTxnContext, warehouseId, districtId, d_next_o_id);
 
-        // Handle local items
-        for (int i = 0; i < itemIds.size(); i++) {
-            int ol_i_id = itemIds.get(i);
-            int ol_quantity = orderQuantities.get(i);
-            int ol_number = orderLineNumbers.get(i);
+        // Handle partition-local items
+        var orderLines = handlePartitionItems(secondaryTxnContext, warehouseId, districtId, d_next_o_id,
+                partitionLocalItems);
 
-            // this may occasionally error and that's ok!
-            Stock newStock = getStockQuantityAndMakeOrderLine(secondaryTxnContext, warehouseId, districtId, d_next_o_id,
-                    warehouseId, orderLines, ol_i_id, ol_quantity, ol_number);
-            int result = secondaryTxnContext.upsert(dbType, tables.stock(newStock.s_w_id()),
-                    newStock.s_w_id() + "|" + newStock.s_i_id(), newStock.s_w_id(), newStock.s_i_id(),
-                    newStock.s_quantity(), newStock.s_ytd(), newStock.s_order_cnt(), newStock.s_remote_cnt(),
-                    newStock.s_data(), newStock.s_dist_01(), newStock.s_dist_02(), newStock.s_dist_03(),
-                    newStock.s_dist_04(), newStock.s_dist_05(), newStock.s_dist_06(), newStock.s_dist_07(),
-                    newStock.s_dist_08(), newStock.s_dist_09(), newStock.s_dist_10());
-            if (result == 0) {
-                throw new EpoxySnapshotIsolationAnomalyException(
-                        "A concurrent transaction has updated the same stock row and has already committed");
-            }
-        }
-
-        return d_next_o_id;
+        return new PrologueResult(d_next_o_id, orderLines);
     }
 
     public void epilogue(SecondaryTxnContext secondaryTxnContext, Context context,
-            List<OrderLine> remoteOrderLines) throws Exception {
+            List<OrderLine> orderLines) throws Exception {
         var warehouseId = context.warehouseId;
-        var orderLines = context.orderLines;
 
-        orderLines.addAll(remoteOrderLines);
         for (OrderLine orderLine : orderLines) {
             int result = secondaryTxnContext.upsert(dbType, tables.orderLine(warehouseId),
                     orderLine.ol_w_id() + "|" + orderLine.ol_d_id() + "|" + orderLine.ol_o_id() + "|" +
@@ -203,36 +168,36 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         }
     }
 
-    // Remote retrieve and update the stock info of remote items
-    public List<OrderLine> handleRemoteItems(SecondaryTxnContext secondaryTxnContext,
-            RemoteWork remoteWork) throws Exception {
-        int ol_supply_w_id = remoteWork.supplierWarehouseId();
-        int w_id = remoteWork.orderWarehouseId();
-        int d_id = remoteWork.orderDistrictId();
-        int o_id = remoteWork.orderId();
-        List<Item> remoteItems = remoteWork.items();
+    public List<OrderLine> handlePartitionItems(SecondaryTxnContext secondaryTxnContext, int orderWarehouseId,
+            int orderDistrictId, int orderId, Map<Integer, List<Item>> warehouseItems) throws Exception {
 
         var orderLines = new ArrayList<OrderLine>();
 
-        for (Item item : remoteItems) {
-            int ol_i_id = item.itemId();
-            int ol_quantity = item.orderQuantity();
-            int ol_number = item.orderLineNumber();
+        for (Map.Entry<Integer, List<Item>> entry : warehouseItems.entrySet()) {
+            var supplierWarehouseId = entry.getKey();
+            var items = entry.getValue();
 
-            // this may occasionally error and that's ok!
-            Stock newStock = getStockQuantityAndMakeOrderLine(secondaryTxnContext, w_id, d_id, o_id, ol_supply_w_id,
-                    orderLines, ol_i_id, ol_quantity, ol_number);
-            int result = secondaryTxnContext.upsert(dbType, tables.stock(newStock.s_w_id()),
-                    newStock.s_w_id() + "|" + newStock.s_i_id(), newStock.s_w_id(), newStock.s_i_id(),
-                    newStock.s_quantity(), newStock.s_ytd(), newStock.s_order_cnt(), newStock.s_remote_cnt(),
-                    newStock.s_data(), newStock.s_dist_01(), newStock.s_dist_02(), newStock.s_dist_03(),
-                    newStock.s_dist_04(), newStock.s_dist_05(), newStock.s_dist_06(), newStock.s_dist_07(),
-                    newStock.s_dist_08(), newStock.s_dist_09(), newStock.s_dist_10());
-            if (result == 0) {
-                throw new EpoxySnapshotIsolationAnomalyException(
-                        "A concurrent transaction has updated the same stock row and has already committed");
+            for (Item item : items) {
+                int ol_i_id = item.itemId();
+                int ol_quantity = item.orderQuantity();
+                int ol_number = item.orderLineNumber();
+
+                // this may occasionally error and that's ok!
+                Stock newStock = getStockQuantityAndMakeOrderLine(secondaryTxnContext, orderWarehouseId,
+                        orderDistrictId, orderId, supplierWarehouseId, orderLines, ol_i_id, ol_quantity, ol_number);
+                int result = secondaryTxnContext.upsert(dbType, tables.stock(newStock.s_w_id()),
+                        newStock.s_w_id() + "|" + newStock.s_i_id(), newStock.s_w_id(), newStock.s_i_id(),
+                        newStock.s_quantity(), newStock.s_ytd(), newStock.s_order_cnt(), newStock.s_remote_cnt(),
+                        newStock.s_data(), newStock.s_dist_01(), newStock.s_dist_02(), newStock.s_dist_03(),
+                        newStock.s_dist_04(), newStock.s_dist_05(), newStock.s_dist_06(), newStock.s_dist_07(),
+                        newStock.s_dist_08(), newStock.s_dist_09(), newStock.s_dist_10());
+                if (result == 0) {
+                    throw new EpoxySnapshotIsolationAnomalyException(
+                            "A concurrent transaction has updated the same stock row and has already committed");
+                }
             }
         }
+
 
         return orderLines;
     }
