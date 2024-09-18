@@ -11,7 +11,9 @@ public class Routines {
     }
 
     public static int getPartitionId(int warehouseId, int numPartitions) {
-        return (warehouseId - 1) % numPartitions + 1;  // IDs start from 1; WH1:PT1, WH2: PT2, ...
+        // rotating partition assignment: WH :1, 2, 3, 4, ...
+        //                                PT: 1, 2, 1, 2, ...
+        return (warehouseId - 1) % numPartitions + 1;
     }
 
     public static boolean primaryColocatedPartition(int partitionId) {

@@ -105,10 +105,6 @@ public class TpccBranchService extends OutboundService {
         int pgPercentage = setup.workload().pgPercentage();
         int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
 
-        if (numWarehouses != numPartitions) {
-            throw new IllegalArgumentException("numWarehouses != numPartitions for non-epoxy code unimplemented");
-        }
-
         if (ts != null) {
             ticketRoutine.takeTicket(partitionId, ts);
         }

@@ -19,6 +19,11 @@ import java.util.function.Function;
 
 @Slf4j
 public class NewOrder extends Transaction {
+    public record Context(int warehouseId, int districtId, int customerId, int numItems, int allLocal,
+                          Map<Integer, List<Item>> partitionLocalItems,
+                          Map<Integer, Map<Integer, List<Item>>> partitionRemoteItems) {
+    }
+
     public record StockUpdate(int s_quantity, int ol_quantity, int s_remote_cnt_increment, int ol_i_id,
                               int ol_supply_w_id) {
     }
@@ -104,9 +109,7 @@ public class NewOrder extends Transaction {
         super(tables, dataSource);
     }
 
-
-    public void run(int warehouseId, int numWarehouses, int numPartitions, int remoteItemChance,
-            Function<PartitionWork, Optional<List<OrderLine>>> remoter) {
+    public static Context makeContext(int warehouseId, int numWarehouses, int numPartitions, int remoteItemChance) {
         int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
         int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
         int customerId = Routines.getCustomerId();
@@ -152,6 +155,21 @@ public class NewOrder extends Transaction {
             itemMap.putIfAbsent(supplierWarehouseId, new ArrayList<>());
             itemMap.get(supplierWarehouseId).add(new Item(itemId, orderQuantity, orderLineNumber));
         }
+
+        return new Context(warehouseId, districtId, customerId, numItems, allLocal, partitionLocalItems,
+                partitionRemoteItems);
+    }
+
+    public void run(int warehouseId, int numWarehouses, int numPartitions, int remoteItemChance,
+            Function<PartitionWork, Optional<List<OrderLine>>> remoter) {
+        var context = makeContext(warehouseId, numWarehouses, numPartitions, remoteItemChance);
+
+        var districtId = context.districtId();
+        var customerId = context.customerId();
+        var numItems = context.numItems();
+        var allLocal = context.allLocal();
+        var partitionLocalItems = context.partitionLocalItems();
+        var partitionRemoteItems = context.partitionRemoteItems();
 
         /*
          * End of input preparation, begin processing

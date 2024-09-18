@@ -32,7 +32,7 @@ public class TpccEpoxyBranchController {
 
     @PostMapping("/new-order-prologue")
     public WithBranchResult<EpoxyNewOrder.PrologueResult> newOrderPrologue(
-            @RequestBody WithTxnContext<EpoxyNewOrder.Context> req) throws Exception {
+            @RequestBody WithTxnContext<NewOrder.Context> req) throws Exception {
         return service.newOrderPrologue(req);
     }
 

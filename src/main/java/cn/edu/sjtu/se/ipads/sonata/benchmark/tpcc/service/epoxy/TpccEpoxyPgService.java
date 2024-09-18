@@ -84,7 +84,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             enum Stage {PROLOGUE, REMOTE, EPILOGUE, DONE}
 
             // Prepare input at PG, even if the home warehouse is at MySQL
-            final EpoxyNewOrder.Context context = newOrder.makeContext(warehouseId, numWarehouses, numPartitions,
+            final NewOrder.Context context = NewOrder.makeContext(warehouseId, numWarehouses, numPartitions,
                     remoteItemChance);
             final List<OrderLine> orderLines = new ArrayList<>();
 

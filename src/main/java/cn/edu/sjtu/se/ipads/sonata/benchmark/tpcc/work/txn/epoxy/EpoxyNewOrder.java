@@ -4,9 +4,8 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundExceptio
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.District;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Stock;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
@@ -17,7 +16,6 @@ import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -28,11 +26,6 @@ import static cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext.repeatUntilS
 public class EpoxyNewOrder extends EpoxyTransaction {
 
     public record PrologueResult(int orderId, List<OrderLine> partitionLocalOrderLines) {
-    }
-
-    public record Context(int warehouseId, int districtId, int customerId, int numItems, int allLocal,
-                          Map<Integer, List<Item>> partitionLocalItems,
-                          Map<Integer, Map<Integer, List<Item>>> partitionRemoteItems) {
     }
 
     //language=GenericSQL
@@ -74,64 +67,13 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         super(tables, dataSource, dbType);
     }
 
-    public Context makeContext(int warehouseId, int numWarehouses, int numPartitions, int remoteItemChance) {
-        int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
-        int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
-        int customerId = Routines.getCustomerId();
-
-        int numItems = Routines.randomNumber(5, 15);
-        int allLocal = 1;
-
-        // note: a remote item (from a diff warehouse) can still be partition-local
-        Map<Integer, List<Item>> partitionLocalItems = new HashMap<>();
-        Map<Integer, Map<Integer, List<Item>>> partitionRemoteItems = new HashMap<>();
-
-        for (int orderLineNumber = 1; orderLineNumber <= numItems; orderLineNumber++) {
-            int itemId = Routines.getItemId();
-            int orderQuantity = Routines.randomNumber(1, 10);
-
-            // we need to cause 1% of the new orders to be rolled back.
-            if (orderLineNumber == numItems) {
-                if (Routines.randomNumber(1, 100) == 1) {
-                    itemId = Constants.INVALID_ITEM_ID;
-                }
-            }
-
-            Map<Integer, List<Item>> itemMap;
-            int supplierWarehouseId;
-            if (numPartitions > 1 && Routines.randomNumber(1, 100) <= remoteItemChance) {
-                do {
-                    supplierWarehouseId = Routines.randomNumber(1, numWarehouses);
-                } while (supplierWarehouseId == warehouseId);
-                allLocal = 0;
-
-                int supplierPartitionId = Routines.getPartitionId(supplierWarehouseId, numPartitions);
-                if (supplierPartitionId == partitionId) {
-                    itemMap = partitionLocalItems;
-                } else {
-                    partitionRemoteItems.putIfAbsent(supplierPartitionId, new HashMap<>());
-                    itemMap = partitionRemoteItems.get(supplierPartitionId);
-                }
-            } else {
-                supplierWarehouseId = warehouseId;
-                itemMap = partitionLocalItems;
-            }
-
-            itemMap.putIfAbsent(supplierWarehouseId, new ArrayList<>());
-            itemMap.get(supplierWarehouseId).add(new Item(itemId, orderQuantity, orderLineNumber));
-        }
-
-        return new Context(warehouseId, districtId, customerId, numItems, allLocal, partitionLocalItems,
-                partitionRemoteItems);
-    }
-
-    public PrologueResult prologue(SecondaryTxnContext secondaryTxnContext, Context context) throws Exception {
-        var warehouseId = context.warehouseId;
-        var districtId = context.districtId;
-        var customerId = context.customerId;
-        var numItems = context.numItems;
-        var allLocal = context.allLocal;
-        var partitionLocalItems = context.partitionLocalItems;
+    public PrologueResult prologue(SecondaryTxnContext secondaryTxnContext, NewOrder.Context context) throws Exception {
+        var warehouseId = context.warehouseId();
+        var districtId = context.districtId();
+        var customerId = context.customerId();
+        var numItems = context.numItems();
+        var allLocal = context.allLocal();
+        var partitionLocalItems = context.partitionLocalItems();
 
         getCustomer(secondaryTxnContext, warehouseId, districtId, customerId);
         getWarehouse(secondaryTxnContext, warehouseId);
@@ -150,9 +92,9 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         return new PrologueResult(d_next_o_id, orderLines);
     }
 
-    public void epilogue(SecondaryTxnContext secondaryTxnContext, Context context,
+    public void epilogue(SecondaryTxnContext secondaryTxnContext, NewOrder.Context context,
             List<OrderLine> orderLines) throws Exception {
-        var warehouseId = context.warehouseId;
+        var warehouseId = context.warehouseId();
 
         for (OrderLine orderLine : orderLines) {
             int result = secondaryTxnContext.upsert(dbType, tables.orderLine(warehouseId),

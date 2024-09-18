@@ -26,7 +26,7 @@ public class TpccEpoxyBranchService extends OutboundService {
         loader.dropTables(warehouses);
     }
 
-    public record NewOrderEndRequest(EpoxyNewOrder.Context context, List<OrderLine> orderLines) {
+    public record NewOrderEndRequest(NewOrder.Context context, List<OrderLine> orderLines) {
     }
 
     private final Loader loader;
@@ -52,7 +52,7 @@ public class TpccEpoxyBranchService extends OutboundService {
     }
 
     public WithBranchResult<EpoxyNewOrder.PrologueResult> newOrderPrologue(
-            WithTxnContext<EpoxyNewOrder.Context> req) throws Exception {
+            WithTxnContext<NewOrder.Context> req) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
         return secondaryTxnContext.doBranch(() -> {
             var context = req.wrapped();
