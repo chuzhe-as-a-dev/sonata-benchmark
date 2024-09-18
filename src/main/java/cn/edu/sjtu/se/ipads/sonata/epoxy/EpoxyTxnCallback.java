@@ -14,5 +14,5 @@ abstract public class EpoxyTxnCallback {
 
     abstract protected boolean hasNext();
 
-    abstract protected WithBranchResult<DbType> doNext(JdbcClient jdbcClient) throws Exception;
+    abstract protected WithBranchResult<DbType> doNext() throws Exception;
 }

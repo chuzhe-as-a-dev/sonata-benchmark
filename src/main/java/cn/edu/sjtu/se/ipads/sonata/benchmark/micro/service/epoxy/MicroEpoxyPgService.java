@@ -96,7 +96,7 @@ public class MicroEpoxyPgService extends OutboundService {
             }
 
             @Override
-            protected WithBranchResult<DbType> doNext(JdbcClient jdbcClient) {
+            protected WithBranchResult<DbType> doNext() {
                 var readSet = makeWorkingSet(readsPerBranch, tableSize, usedKeys);
                 var writeSet = makeWorkingSet(writesPerBranch, tableSize, usedKeys);
 

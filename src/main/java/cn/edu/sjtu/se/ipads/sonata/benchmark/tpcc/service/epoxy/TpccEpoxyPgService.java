@@ -100,7 +100,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected WithBranchResult<DbType> doNext(JdbcClient jdbcClient) throws Exception {
+            protected WithBranchResult<DbType> doNext() throws Exception {
                 switch (nextStage) {
                     case PROLOGUE -> {
                         boolean callPg = atPg(partitionId, numPartitions, pgPercentage);
@@ -220,7 +220,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected WithBranchResult<DbType> doNext(JdbcClient jdbcClient) throws Exception {
+            protected WithBranchResult<DbType> doNext() throws Exception {
                 switch (nextStage) {
                     case PROLOGUE -> {
                         boolean callPg = atPg(partitionId, numPartitions, pgPercentage);
@@ -318,7 +318,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected WithBranchResult<DbType> doNext(JdbcClient jdbcClient) throws Exception {
+            protected WithBranchResult<DbType> doNext() throws Exception {
                 if (done) {
                     throw new RuntimeException("Business logic already finished");
                 }
@@ -356,7 +356,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected WithBranchResult<DbType> doNext(JdbcClient jdbcClient) throws Exception {
+            protected WithBranchResult<DbType> doNext() throws Exception {
                 if (done) {
                     throw new RuntimeException("Business logic already finished");
                 }
@@ -394,7 +394,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected WithBranchResult<DbType> doNext(JdbcClient jdbcClient) throws Exception {
+            protected WithBranchResult<DbType> doNext() throws Exception {
                 if (done) {
                     throw new RuntimeException("Business logic already finished");
                 }

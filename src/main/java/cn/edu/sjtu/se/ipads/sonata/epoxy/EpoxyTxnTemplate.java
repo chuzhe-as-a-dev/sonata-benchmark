@@ -36,7 +36,7 @@ public class EpoxyTxnTemplate extends OutboundService {
 
                 try {
                     while (callback.hasNext()) {
-                        var result = callback.doNext(jdbcClient);
+                        var result = callback.doNext();
 
                         context.addWrittenKeys(result.wrapped(), result.result().writtenKeys());
                         if (!result.result().success()) {
