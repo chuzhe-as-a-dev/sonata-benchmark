@@ -44,40 +44,40 @@ public class TpccMysqlService extends TpccBranchService {
      */
 
     @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doNewOrder(Setup setup, Long ts) {
-        super.doNewOrder(setup, ts);
+    public void doNewOrderTxn(Setup setup, Long ts) {
+        super.doNewOrder(setup, true, ts);
     }
 
     @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public List<OrderLine> doNewOrderRemote(NewOrder.PartitionWork work, Long ts) {
+    public List<OrderLine> doNewOrderRemoteTxn(NewOrder.PartitionWork work, Long ts) {
         return super.doNewOrderRemote(work, ts);
     }
 
     // By spec, can be further broken down into 10 smaller transactions.
     @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doPayment(Setup setup, Long ts) {
-        super.doPayment(setup, ts);
+    public void doPaymentTxn(Setup setup, Long ts) {
+        super.doPayment(setup, true, ts);
     }
 
     @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public CustomerFinder.Customer doPaymentRemote(Payment.RemoteWork work, Long ts) {
+    public CustomerFinder.Customer doPaymentRemoteTxn(Payment.RemoteWork work, Long ts) {
         return super.doPaymentRemote(work, ts);
     }
 
     @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doOrderStatus(Setup setup) {
+    public void doOrderStatusTxn(Setup setup) {
         super.doOrderStatus(setup);
     }
 
     @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doDelivery(Setup setup) {
+    public void doDeliveryTxn(Setup setup) {
         super.doDelivery(setup);
     }
 
     // By spec, can be further broken down into 10 smaller transactions.
     // By spec, can run as read committed, but it's unclear how this would affect other (global) transactions' isolation
     @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doStockLevel(Setup setup) {
+    public void doStockLevelTxn(Setup setup) {
         super.doStockLevel(setup);
     }
 }

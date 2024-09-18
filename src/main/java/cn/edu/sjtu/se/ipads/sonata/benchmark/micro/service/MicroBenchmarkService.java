@@ -68,7 +68,8 @@ public class MicroBenchmarkService extends BenchmarkService {
                     String url;
                     switch (mode) {
                         case NO_TXN -> url = "/micro/unit-of-work";
-                        case TXN -> url = "/micro/unit-of-work-txn";
+                        case LOCAL_TXN -> url = "/micro/unit-of-work-local-txn";
+                        case GLOBAL_TXN -> url = "/micro/unit-of-work-global-txn";
                         case EPOXY -> url = "/micro/epoxy/pg/unit-of-work";
                         default -> throw new IllegalStateException("Unexpected value: " + mode);
                     }

@@ -18,7 +18,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 @Slf4j
-public class TpccBranchService extends OutboundService {
+public abstract class TpccBranchService extends OutboundService {
     public void dropTables(int warehouses) {
         loader.dropTables(warehouses);
     }
@@ -49,7 +49,7 @@ public class TpccBranchService extends OutboundService {
         ticketRoutine.reset();
     }
 
-    public void doNewOrder(Setup setup, Long ts) {
+    public void doNewOrder(Setup setup, boolean localTxn, Long ts) {
         int warehouseId = setup.worker().warehouseId();
         int numWarehouses = setup.workload().numWarehouses();
         int numPartitions = setup.workload().numPartitions();
@@ -67,6 +67,8 @@ public class TpccBranchService extends OutboundService {
             String url = callPg ? "/tpcc/pg/new-order-remote" : "/tpcc/mysql/new-order-remote";
             if (ts != null) {
                 url += "-ticket";
+            } else if (localTxn) {
+                url += "-txn";
             }
 
             var typeRef = new ParameterizedTypeReference<Optional<List<OrderLine>>>() {
@@ -98,7 +100,7 @@ public class TpccBranchService extends OutboundService {
         return newOrder.handlePartitionItems(orderWarehouseId, orderDistrictId, orderId, items);
     }
 
-    public void doPayment(Setup setup, Long ts) {
+    public void doPayment(Setup setup, boolean localTxn, Long ts) {
         int warehouseId = setup.worker().warehouseId();
         int numWarehouses = setup.workload().numWarehouses();
         int numPartitions = setup.workload().numPartitions();
@@ -115,6 +117,8 @@ public class TpccBranchService extends OutboundService {
             String url = callPg ? "/tpcc/pg/payment-remote" : "/tpcc/mysql/payment-remote";
             if (ts != null) {
                 url += "-ticket";
+            } else if (localTxn) {
+                url += "-txn";
             }
 
             var typeRef = new ParameterizedTypeReference<Optional<CustomerFinder.Customer>>() {
@@ -163,4 +167,18 @@ public class TpccBranchService extends OutboundService {
 
         stockLevel.run(warehouseId, lowerDistrictId, upperDistrictId);
     }
+
+    public abstract void doNewOrderTxn(Setup setup, Long ts);
+
+    public abstract List<OrderLine> doNewOrderRemoteTxn(NewOrder.PartitionWork work, Long ts);
+
+    public abstract void doPaymentTxn(Setup setup, Long ts);
+
+    public abstract CustomerFinder.Customer doPaymentRemoteTxn(Payment.RemoteWork work, Long ts);
+
+    public abstract void doOrderStatusTxn(Setup setup);
+
+    public abstract void doDeliveryTxn(Setup setup);
+
+    public abstract void doStockLevelTxn(Setup setup);
 }

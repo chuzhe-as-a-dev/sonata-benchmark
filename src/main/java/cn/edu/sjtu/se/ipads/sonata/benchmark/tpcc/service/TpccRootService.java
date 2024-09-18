@@ -35,15 +35,15 @@ public class TpccRootService extends RootService {
     }
 
     @GlobalTransactional(timeoutMills = 10000)
-    public void doWorkTxn(Setup setup, Transaction.TxnType type, boolean callTicket) {
-        boolean ok = doWork(setup, type, callTicket);
+    public void doWorkGlobalTxn(Setup setup, Transaction.TxnType type, boolean callTicket) {
+        boolean ok = doWork(setup, type, true, callTicket);
         if (!ok) {
             // In declarative transaction management, we use exceptions to abort transaction.
             throw new GlobalTransactionRollbackException();
         }
     }
 
-    public boolean doWork(Setup setup, Transaction.TxnType type, boolean callTicket) {
+    public boolean doWork(Setup setup, Transaction.TxnType type, boolean localTxn, boolean callTicket) {
         int warehouseId = setup.worker().warehouseId();
         int numPartitions = setup.workload().numPartitions();
         int pgPercentage = setup.workload().pgPercentage();
@@ -62,8 +62,11 @@ public class TpccRootService extends RootService {
         }
 
         if (callTicket) {
-            url += "-ticket";
+            url += "-ticket";  // ticket implies local transaction, so we don't need another suffix.
+        } else if (localTxn) {
+            url += "-txn";
         }
+
         return call(setup, callPg, callTicket, url);
     }
 

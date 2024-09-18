@@ -24,8 +24,13 @@ public class MicroPgController extends MindfulController {
     }
 
     @PostMapping("/branch")
-    public boolean pgBranch(@RequestBody MicroRootService.BranchRequest request) {
+    public boolean branch(@RequestBody MicroRootService.BranchRequest request) {
         return invoke(() -> pgService.doBranch(request.tableId(), request.readSet(), request.writeSet()));
+    }
+
+    @PostMapping("/branch-txn")
+    public boolean branchTxn(@RequestBody MicroRootService.BranchRequest request) {
+        return invoke(() -> pgService.doBranchTxn(request.tableId(), request.readSet(), request.writeSet()));
     }
 
 }

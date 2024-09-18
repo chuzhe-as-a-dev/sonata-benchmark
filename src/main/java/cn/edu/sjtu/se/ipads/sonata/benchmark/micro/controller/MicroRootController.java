@@ -25,31 +25,31 @@ public class MicroRootController {
         workService.prepareDummyTable();
     }
 
-    @PostMapping("/unit-of-work-txn")
-    public boolean workUnitTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
-            int tableSize) throws Throwable {
+    @PostMapping("/unit-of-work")
+    public boolean workUnit(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
         try {
-            workService.doWorkTxn(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
+            workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize, false);
             return true;
         } catch (BranchFailureException e) {
             return false;
         }
-
-//        // seems unnecessary since we have smaller branch timeout now
-//        catch (UndeclaredThrowableException e) {
-//            Throwable cause = e.getCause();
-//            if (cause instanceof TmTransactionException & cause.getMessage().contains("transaction timeout")) {
-//                // Likely timeout caused by inter-branch deadlock
-//                return false;
-//            }
-//            throw cause;
-//        }
     }
 
-    @PostMapping("/unit-of-work")
-    public boolean workUnit(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
+    @PostMapping("/unit-of-work-local-txn")
+    public boolean workUnitLocalTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
+            int tableSize) {
         try {
-            workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
+            workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize, true);
+            return true;
+        } catch (BranchFailureException e) {
+            return false;
+        }
+    }
+
+    @PostMapping("/unit-of-work-global-txn")
+    public boolean workUnitTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
+        try {
+            workService.doWorkGlobalTxn(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
             return true;
         } catch (BranchFailureException e) {
             return false;

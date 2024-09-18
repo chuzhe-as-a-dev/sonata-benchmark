@@ -65,7 +65,7 @@ def encode_form_data(raw):
 
 def mysql_druid_warm_up(url):
     request_data_template = {
-        "mode": "TXN",
+        "mode": "GLOBAL_TXN",
         "warmUp": "PT0S",
         "measure": "PT1S",
         "coolDown": "PT0S",

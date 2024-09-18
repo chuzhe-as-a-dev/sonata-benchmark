@@ -149,12 +149,13 @@ public class TpccBenchmarkService extends BenchmarkService {
                     String url;
                     switch (mode) {
                         case NO_TXN -> url = "/tpcc/unit-of-work";
-                        case TXN -> {
+                        case LOCAL_TXN -> url = "/tpcc/unit-of-work-local-txn";
+                        case GLOBAL_TXN -> {
                             // By ECO, only multi-DB txn needs additional CC
                             if ((nextTxn == Transaction.TxnType.NO || nextTxn == Transaction.TxnType.PAY)) {
-                                url = "/tpcc/unit-of-work-txn";
+                                url = "/tpcc/unit-of-work-global-txn";
                             } else {
-                                url = "/tpcc/unit-of-work";
+                                url = "/tpcc/unit-of-work-local-txn";
                             }
                         }
                         case TICKET -> {
@@ -162,7 +163,7 @@ public class TpccBenchmarkService extends BenchmarkService {
                             if ((nextTxn == Transaction.TxnType.NO || nextTxn == Transaction.TxnType.PAY)) {
                                 url = "/tpcc/unit-of-work-ticket";
                             } else {
-                                url = "/tpcc/unit-of-work";
+                                url = "/tpcc/unit-of-work-local-txn";
                             }
                         }
                         case EPOXY -> url = "/tpcc/epoxy/pg/unit-of-work";

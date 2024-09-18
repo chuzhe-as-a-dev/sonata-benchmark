@@ -32,12 +32,8 @@ public class MicroRootService extends RootService {
         log.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
     }
 
-    @GlobalTransactional(timeoutMills = 10000)
-    public void doWorkTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
-        doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
-    }
-
-    public void doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
+    public void doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize,
+            boolean localTxn) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
 
         Set<Integer> usedKeys = new HashSet<>();
@@ -48,6 +44,10 @@ public class MicroRootService extends RootService {
 
             boolean callPg = random.nextInt(100) < pgPercentage;
             String url = callPg ? "/micro/pg/branch" : "/micro/mysql/branch";
+            if (localTxn) {
+                url += "-txn";
+            }
+
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
             BranchRequest params = new BranchRequest(i, readSet, writeSet);
@@ -57,6 +57,12 @@ public class MicroRootService extends RootService {
                 throw new BranchFailureException("%d-th branch failed".formatted(i));
             }
         }
+    }
+
+    @GlobalTransactional(timeoutMills = 10000)
+    public void doWorkGlobalTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
+            int tableSize) {
+        doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize, true);
     }
 
     public static List<Integer> makeWorkingSet(int opsPerBranch, int tableSize, Set<Integer> usedKeys) {

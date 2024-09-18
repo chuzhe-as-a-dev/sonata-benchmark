@@ -30,9 +30,13 @@ public class TpccBranchController extends MindfulController {
         service.dropTables(warehouses);
     }
 
+    /*
+    APIs to run branches as plain operations, without any transactional coordination.
+     */
+
     @PostMapping("/new-order")
     public boolean newOrder(@RequestBody Setup setup) {
-        return invoke(() -> service.doNewOrder(setup, null));
+        return invoke(() -> service.doNewOrder(setup, false, null));
     }
 
     @PostMapping("/new-order-remote")
@@ -40,36 +44,14 @@ public class TpccBranchController extends MindfulController {
         return invoke(() -> service.doNewOrderRemote(work, null));
     }
 
-    @PostMapping("/new-order-ticket")
-    public boolean newOrderTicket(@RequestBody TpccBranchService.WithTicket<Setup> dist) {
-        return invoke(() -> service.doNewOrder(dist.wrapped(), dist.ticket()));
-    }
-
-    @PostMapping("/new-order-remote-ticket")
-    public Optional<List<OrderLine>> newOrderRemoteTicket(
-            @RequestBody TpccBranchService.WithTicket<NewOrder.PartitionWork> workWithTicket) throws Exception {
-        return invoke(() -> service.doNewOrderRemote(workWithTicket.wrapped(), workWithTicket.ticket()));
-    }
-
     @PostMapping("/payment")
     public boolean payment(@RequestBody Setup setup) {
-        return invoke(() -> service.doPayment(setup, null));
+        return invoke(() -> service.doPayment(setup, false, null));
     }
 
     @PostMapping("/payment-remote")
     public Optional<CustomerFinder.Customer> paymentRemote(@RequestBody Payment.RemoteWork work) throws Exception {
         return invoke(() -> service.doPaymentRemote(work, null));
-    }
-
-    @PostMapping("/payment-ticket")
-    public boolean paymentTicket(@RequestBody TpccBranchService.WithTicket<Setup> dist) {
-        return invoke(() -> service.doPayment(dist.wrapped(), dist.ticket()));
-    }
-
-    @PostMapping("/payment-remote-ticket")
-    public Optional<CustomerFinder.Customer> paymentRemoteTicket(
-            @RequestBody TpccBranchService.WithTicket<Payment.RemoteWork> work) throws Exception {
-        return invoke(() -> service.doPaymentRemote(work.wrapped(), work.ticket()));
     }
 
     @PostMapping("/order-status")
@@ -85,5 +67,72 @@ public class TpccBranchController extends MindfulController {
     @PostMapping("/stock-level")
     public boolean stockLevel(@RequestBody Setup setup) {
         return invoke(() -> service.doStockLevel(setup));
+    }
+
+    /*
+    APIs for running branches as local transactions, could be called from a @GlobalTransactional method to form a
+    XA-based multi-DB transactions.
+     */
+
+    @PostMapping("/new-order-txn")
+    public boolean newOrderTxn(@RequestBody Setup setup) {
+        return invoke(() -> service.doNewOrderTxn(setup, null));
+    }
+
+    @PostMapping("/new-order-remote-txn")
+    public Optional<List<OrderLine>> newOrderRemoteTxn(@RequestBody NewOrder.PartitionWork work) throws Exception {
+        return invoke(() -> service.doNewOrderRemoteTxn(work, null));
+    }
+
+    @PostMapping("/payment-txn")
+    public boolean paymentTxn(@RequestBody Setup setup) {
+        return invoke(() -> service.doPaymentTxn(setup, null));
+    }
+
+    @PostMapping("/payment-remote-txn")
+    public Optional<CustomerFinder.Customer> paymentRemoteTxn(@RequestBody Payment.RemoteWork work) throws Exception {
+        return invoke(() -> service.doPaymentRemoteTxn(work, null));
+    }
+
+    @PostMapping("/order-status-txn")
+    public boolean orderStatusTxn(@RequestBody Setup setup) {
+        return invoke(() -> service.doOrderStatusTxn(setup));
+    }
+
+    @PostMapping("/delivery-txn")
+    public boolean deliveryTxn(@RequestBody Setup setup) {
+        return invoke(() -> service.doDeliveryTxn(setup));
+    }
+
+    @PostMapping("/stock-level-txn")
+    public boolean stockLevelTxn(@RequestBody Setup setup) {
+        return invoke(() -> service.doStockLevelTxn(setup));
+    }
+
+    /*
+    APIs for Ticket methods, defined only for new-order and payment, since only multi-DB transactions need to include
+    ticket operations.
+     */
+
+    @PostMapping("/new-order-ticket")
+    public boolean newOrderTicket(@RequestBody TpccBranchService.WithTicket<Setup> dist) {
+        return invoke(() -> service.doNewOrderTxn(dist.wrapped(), dist.ticket()));
+    }
+
+    @PostMapping("/new-order-remote-ticket")
+    public Optional<List<OrderLine>> newOrderRemoteTicket(
+            @RequestBody TpccBranchService.WithTicket<NewOrder.PartitionWork> workWithTicket) throws Exception {
+        return invoke(() -> service.doNewOrderRemoteTxn(workWithTicket.wrapped(), workWithTicket.ticket()));
+    }
+
+    @PostMapping("/payment-ticket")
+    public boolean paymentTicket(@RequestBody TpccBranchService.WithTicket<Setup> dist) {
+        return invoke(() -> service.doPaymentTxn(dist.wrapped(), dist.ticket()));
+    }
+
+    @PostMapping("/payment-remote-ticket")
+    public Optional<CustomerFinder.Customer> paymentRemoteTicket(
+            @RequestBody TpccBranchService.WithTicket<Payment.RemoteWork> work) throws Exception {
+        return invoke(() -> service.doPaymentRemoteTxn(work.wrapped(), work.ticket()));
     }
 }

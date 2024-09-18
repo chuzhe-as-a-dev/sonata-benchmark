@@ -33,37 +33,32 @@ public class TpccRootController {
         tpccRootService.dropTables(warehouses);
     }
 
-    @PostMapping("/unit-of-work-txn")
-    public boolean workUnitTxn(@RequestBody WorkRequest request) throws Throwable {
-        return workUnitTxnImpl(request, false);
+    @PostMapping("/unit-of-work")
+    public boolean workUnit(@RequestBody WorkRequest request) {
+        return tpccRootService.doWork(request.setup, request.type, false, false);
+    }
+
+    @PostMapping("/unit-of-work-local-txn")
+    public boolean workUnitLocalTxn(@RequestBody WorkRequest request) throws Throwable {
+        return tpccRootService.doWork(request.setup, request.type, true, false);
+    }
+
+    @PostMapping("/unit-of-work-global-txn")
+    public boolean workUnitGlobalTxn(@RequestBody WorkRequest request) throws Throwable {
+        return workUnitGlobalTxnImpl(request, false);
     }
 
     @PostMapping("/unit-of-work-ticket")
     public boolean workUnitTicket(@RequestBody WorkRequest request) throws Throwable {
-        return workUnitTxnImpl(request, true);
+        return workUnitGlobalTxnImpl(request, true);
     }
 
-    private boolean workUnitTxnImpl(WorkRequest request, boolean callTicket) throws Throwable {
+    private boolean workUnitGlobalTxnImpl(WorkRequest request, boolean callTicket) throws Throwable {
         try {
-            tpccRootService.doWorkTxn(request.setup, request.type, callTicket);
+            tpccRootService.doWorkGlobalTxn(request.setup, request.type, callTicket);
             return true;
         } catch (GlobalTransactionRollbackException e) {
             return false;
         }
-
-//        // seems unnecessary since we have smaller branch timeout now
-//        catch (UndeclaredThrowableException e) {
-//            Throwable cause = e.getCause();
-//            if (cause instanceof TmTransactionException & cause.getMessage().contains("transaction timeout")) {
-//                // Likely timeout caused by inter-branch deadlock
-//                return false;
-//            }
-//            throw cause;
-//        }
-    }
-
-    @PostMapping("/unit-of-work")
-    public boolean workUnit(@RequestBody WorkRequest request) {
-        return tpccRootService.doWork(request.setup, request.type, false);
     }
 }

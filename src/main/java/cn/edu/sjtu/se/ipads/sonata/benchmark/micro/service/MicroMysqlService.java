@@ -11,7 +11,8 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
@@ -51,7 +52,6 @@ public class MicroMysqlService {
         }
     }
 
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doBranch(int tableId, List<Integer> readSet, List<Integer> writeSet) {
         // Do read first
         for (int key : readSet) {
@@ -69,4 +69,10 @@ public class MicroMysqlService {
                     .update();
         }
     }
+
+    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
+    public void doBranchTxn(int tableId, List<Integer> readSet, List<Integer> writeSet) {
+        doBranch(tableId, readSet, writeSet);
+    }
+
 }

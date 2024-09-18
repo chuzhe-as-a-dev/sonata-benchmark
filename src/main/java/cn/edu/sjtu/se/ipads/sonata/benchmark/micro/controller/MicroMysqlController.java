@@ -24,8 +24,13 @@ public class MicroMysqlController extends MindfulController {
     }
 
     @PostMapping("/branch")
-    public boolean branch(@RequestBody MicroRootService.BranchRequest request) throws Exception {
+    public boolean branch(@RequestBody MicroRootService.BranchRequest request) {
         return invoke(() -> mysqlService.doBranch(request.tableId(), request.readSet(), request.writeSet()));
+    }
+
+    @PostMapping("/branch-txn")
+    public boolean branchTxn(@RequestBody MicroRootService.BranchRequest request) {
+        return invoke(() -> mysqlService.doBranchTxn(request.tableId(), request.readSet(), request.writeSet()));
     }
 
 }

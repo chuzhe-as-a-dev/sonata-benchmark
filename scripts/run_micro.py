@@ -3,7 +3,7 @@
 from common import *
 
 REQUEST_DATA_TEMPLATE = {
-    "mode": "TXN",
+    "mode": "GLOBAL_TXN",
     "warmUp": "PT0S",
     "measure": "PT1S",
     "coolDown": "PT0S",
