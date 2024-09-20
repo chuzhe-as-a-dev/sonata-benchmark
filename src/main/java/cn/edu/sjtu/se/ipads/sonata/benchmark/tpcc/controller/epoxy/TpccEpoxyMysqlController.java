@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.epoxy.TpccEpoxyMysqlService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy.TpccEpoxyMysqlService;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 

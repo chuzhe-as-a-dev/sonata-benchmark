@@ -7,9 +7,10 @@ import io.seata.rm.datasource.xa.ConnectionProxyXA;
 import io.seata.rm.datasource.xa.DataSourceProxyXA;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -29,6 +30,62 @@ import java.sql.SQLException;
 public class Config {
 
     private static final Logger log = LoggerFactory.getLogger(Config.class);
+
+    @Bean
+    @Primary
+    @ConfigurationProperties("sonata.datasource.mysql")
+    public DataSourceProperties mysqlProperties() {
+        return new DataSourceProperties();
+    }
+
+    @Bean
+    @ConfigurationProperties("sonata.datasource.pg")
+    public DataSourceProperties pgProperties() {
+        return new DataSourceProperties();
+    }
+
+    @Bean
+    @Primary
+    @ConfigurationProperties("sonata.datasource.mysql.hikari")
+    public DataSource mysqlDataSource(@Qualifier("mysqlProperties") DataSourceProperties dataSourceProperties) {
+        return dataSourceProperties.initializeDataSourceBuilder().type(HikariDataSource.class).build();
+    }
+
+    @Bean()
+    @ConfigurationProperties("sonata.datasource.pg.hikari")
+    public DataSource pgDataSource(@Qualifier("pgProperties") DataSourceProperties dataSourceProperties) {
+        return dataSourceProperties.initializeDataSourceBuilder().type(SonataDataSource.class).build();
+    }
+
+    @Bean
+    public DataSource mysqlSeataDataSource(@Qualifier("mysqlDataSource") DataSource dataSource) {
+        return new DataSourceProxyXA(dataSource);
+    }
+
+    @Bean()
+    public DataSource pgSeataDataSource(@Qualifier("pgDataSource") DataSource dataSource) {
+        return new DataSourceProxyXA(dataSource);
+    }
+
+    @Bean
+    @Primary
+    public PlatformTransactionManager pgTxManager(@Qualifier("pgDataSource") DataSource dataSource) {
+        return new JdbcTransactionManager(dataSource);
+    }
+
+    @Bean
+    public PlatformTransactionManager mysqlSeataTxManager(@Qualifier("mysqlSeataDataSource") DataSource dataSource) {
+        var manager = new JdbcTransactionManager(dataSource);
+        manager.setDefaultTimeout(5);
+        return manager;
+    }
+
+    @Bean
+    public PlatformTransactionManager pgSeataTxManager(@Qualifier("pgSeataDataSource") DataSource dataSource) {
+        var manager = new JdbcTransactionManager(dataSource);
+        manager.setDefaultTimeout(5);
+        return manager;
+    }
 
     // Override the close method to clean up PG helpers. We do not use ServletContextListener because its hook is called
     // after data source is closed, we cannot get connections to release helpers then.
@@ -53,48 +110,5 @@ public class Config {
 
             super.close();
         }
-    }
-
-    @Bean
-    @Primary
-    @ConfigurationProperties("sonata.datasource.mysql")
-    public DataSource mysqlDataSource() {
-        return DataSourceBuilder.create().type(HikariDataSource.class).build();
-    }
-
-    @Bean()
-    @ConfigurationProperties("sonata.datasource.pg")
-    public DataSource pgDataSource() {
-        return DataSourceBuilder.create().type(SonataDataSource.class).build();
-    }
-
-    @Bean
-    public DataSource mysqlSeataDataSource() {
-        return new DataSourceProxyXA(mysqlDataSource());
-    }
-
-    @Bean()
-    public DataSource pgSeataDataSource() {
-        return new DataSourceProxyXA(pgDataSource());
-    }
-
-    @Bean
-    @Primary
-    public PlatformTransactionManager pgTxManager() {
-        return new JdbcTransactionManager(pgDataSource());
-    }
-
-    @Bean
-    public PlatformTransactionManager mysqlSeataTxManager() {
-        var manager = new JdbcTransactionManager(mysqlSeataDataSource());
-        manager.setDefaultTimeout(5);
-        return manager;
-    }
-
-    @Bean
-    public PlatformTransactionManager pgSeataTxManager() {
-        var manager = new JdbcTransactionManager(pgSeataDataSource());
-        manager.setDefaultTimeout(5);
-        return manager;
     }
 }

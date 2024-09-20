@@ -1,6 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.RootService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.TpccBranchService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Transaction;
@@ -21,8 +22,20 @@ import java.util.concurrent.atomic.AtomicLong;
 public class TpccRootService extends RootService {
     private final AtomicLong counter = new AtomicLong(0);
 
+    public void restore(int restoreDumpWarehouseNum) {
+        TimedRunner.run(() -> {
+            MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+            params.add("warehouses", String.valueOf(restoreDumpWarehouseNum));
+
+            mysqlRestClient.post().uri("/tpcc/mysql/restore").body(params).retrieve().toBodilessEntity();
+            mysqlRestClient.post().uri("/tpcc/epoxy/mysql/restore").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/pg/restore").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/epoxy/pg/restore").body(params).retrieve().toBodilessEntity();
+        }, "restoring TPC-C databases with %d-warehouse dump files", getClass());
+    }
+
     public void init(int warehouses, boolean clearHistories) {
-        TimedRunner.runAndTime(() -> {
+        TimedRunner.run(() -> {
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
             params.add("warehouses", String.valueOf(warehouses));
             params.add("clearHistories", String.valueOf(clearHistories));
@@ -32,6 +45,28 @@ public class TpccRootService extends RootService {
             pgRestClient.post().uri("/tpcc/pg/init").body(params).retrieve().toBodilessEntity();
             pgRestClient.post().uri("/tpcc/epoxy/pg/init").body(params).retrieve().toBodilessEntity();
         }, "loading TPC-C databases", getClass());
+    }
+
+    public void resetAndDump(int warehouses) {
+        TimedRunner.run(() -> {
+            MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+            params.add("warehouses", String.valueOf(warehouses));
+
+            mysqlRestClient.post().uri("/tpcc/mysql/reset-and-dump").body(params).retrieve().toBodilessEntity();
+            mysqlRestClient.post().uri("/tpcc/epoxy/mysql/reset-and-dump").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/pg/reset-and-dump").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/epoxy/pg/reset-and-dump").body(params).retrieve().toBodilessEntity();
+        }, "reset and dump TPC-C databases", getClass());
+    }
+
+    public void dropTables(int warehouses) {
+        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+        params.add("warehouses", String.valueOf(warehouses));
+
+        mysqlRestClient.post().uri("/tpcc/mysql/drop-tables").body(params).retrieve().toBodilessEntity();
+        mysqlRestClient.post().uri("/tpcc/epoxy/mysql/drop-tables").body(params).retrieve().toBodilessEntity();
+        pgRestClient.post().uri("/tpcc/pg/drop-tables").body(params).retrieve().toBodilessEntity();
+        pgRestClient.post().uri("/tpcc/epoxy/pg/drop-tables").body(params).retrieve().toBodilessEntity();
     }
 
     @GlobalTransactional(timeoutMills = 10000)
@@ -88,12 +123,4 @@ public class TpccRootService extends RootService {
         return ok;
     }
 
-    public void dropTables(int warehouses) {
-        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-        params.add("warehouses", String.valueOf(warehouses));
-        mysqlRestClient.post().uri("/tpcc/mysql/drop-tables").body(params).retrieve().toBodilessEntity();
-        mysqlRestClient.post().uri("/tpcc/epoxy/mysql/drop-tables").body(params).retrieve().toBodilessEntity();
-        pgRestClient.post().uri("/tpcc/pg/drop-tables").body(params).retrieve().toBodilessEntity();
-        pgRestClient.post().uri("/tpcc/epoxy/pg/drop-tables").body(params).retrieve().toBodilessEntity();
-    }
 }

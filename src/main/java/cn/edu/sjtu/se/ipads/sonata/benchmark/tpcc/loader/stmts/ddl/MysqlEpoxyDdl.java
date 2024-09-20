@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.ddl;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.MysqlEpoxyTables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.MysqlEpoxyTables;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;

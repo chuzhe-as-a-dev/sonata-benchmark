@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.ddl;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.PgTables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.PgTables;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;

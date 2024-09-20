@@ -4,27 +4,25 @@ server.port: 4778
 sonata:
   datasource: # Assume Hikari in use
     mysql:
-      jdbc-url: "jdbc:mysql://mysql_host:port/sonata"
+      url: "jdbc:mysql://mysql_host:port/sonata"
       username: ""
       password: ""
-      maximum-pool-size: 200
-      data-source-properties:
-        rewriteBatchedStatements: true
+      hikari:
+        maximum-pool-size: 200
+        data-source-properties:
+          rewriteBatchedStatements: true
     pg:
-      jdbc-url: "jdbc:postgresql://pg_host:port/sonata"
+      url: "jdbc:postgresql://pg_host:port/sonata"
       username: ""
       password: ""
-      maximum-pool-size: 200
-      data-source-properties:
-        reWriteBatchedInserts: true
+      hikari:
+        maximum-pool-size: 200
+        data-source-properties:
+          reWriteBatchedInserts: true
   benchmark:
-    aggregateServiceHost:
-    mysqlServiceHost:
-    pgServiceHost:
-  cc:
-    dummy-table-size: 1000
-    mysql-dummy-table: sonata_dummy
-    pg-dummy-table: sonata_dummy
+    aggregateServiceHost: ""
+    mysqlServiceHost: ""
+    pgServiceHost: ""
 
 logging:
   level:

@@ -3,13 +3,14 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Customer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 
 import javax.sql.DataSource;
 
 public class EpoxyOrderStatus extends EpoxyTransaction {
+    private final EpoxyCustomerFinder customerFinder;
     // language=GenericSQL
     public String getNewestOrder = """
             select o_id, o_carrier_id, o_entry_d
@@ -17,7 +18,6 @@ public class EpoxyOrderStatus extends EpoxyTransaction {
              where o_w_id = ?
                and o_d_id = ?
                and o_c_id = ?""";
-
     // language=GenericSQL
     public String getOrderLines = """
             select ol_i_id, ol_supply_w_id, ol_quantity, ol_amount, ol_delivery_d
@@ -25,8 +25,6 @@ public class EpoxyOrderStatus extends EpoxyTransaction {
              where ol_o_id = ?
                and ol_d_id = ?
                and ol_w_id = ?""";
-
-    private final EpoxyCustomerFinder customerFinder;
 
     public EpoxyOrderStatus(Tables tables, DataSource dataSource, DbType dbType) {
         super(tables, dataSource, dbType);

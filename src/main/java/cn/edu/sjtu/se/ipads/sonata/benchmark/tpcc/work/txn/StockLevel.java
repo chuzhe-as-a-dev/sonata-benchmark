@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 
 import javax.sql.DataSource;
 

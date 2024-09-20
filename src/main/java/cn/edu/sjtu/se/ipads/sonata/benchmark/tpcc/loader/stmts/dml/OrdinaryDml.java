@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 
 public class OrdinaryDml implements Dml {
     private final Tables tables;

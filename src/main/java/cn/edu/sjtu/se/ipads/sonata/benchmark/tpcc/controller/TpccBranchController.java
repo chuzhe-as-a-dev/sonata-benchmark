@@ -2,13 +2,17 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.MindfulController;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.TpccBranchService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.TpccBranchService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.TpccMysqlService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.TpccPgService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.CustomerFinder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +27,16 @@ public class TpccBranchController extends MindfulController {
     @PostMapping("/init")
     public void init(int warehouses, boolean clearHistories) throws Exception {
         service.init(warehouses, clearHistories);
+    }
+
+    @PostMapping("/restore")
+    public void restore(int warehouses) throws Exception {
+        service.restore(warehouses);
+    }
+
+    @PostMapping("/reset-and-dump")
+    public void resetAndDump(int warehouses) throws Exception {
+        service.resetAndDump(warehouses);
     }
 
     @PostMapping("/drop-tables")
@@ -134,5 +148,21 @@ public class TpccBranchController extends MindfulController {
     public Optional<CustomerFinder.Customer> paymentRemoteTicket(
             @RequestBody TpccBranchService.WithTicket<Payment.RemoteWork> work) throws Exception {
         return invoke(() -> service.doPaymentRemoteTxn(work.wrapped(), work.ticket()));
+    }
+
+    @RestController
+    @RequestMapping("/tpcc/mysql")
+    public static class TpccMysqlController extends TpccBranchController {
+        public TpccMysqlController(TpccMysqlService ordinary) {
+            super(ordinary);
+        }
+    }
+
+    @RestController
+    @RequestMapping("/tpcc/pg")
+    public static class TpccPgController extends TpccBranchController {
+        public TpccPgController(TpccPgService service) {
+            super(service);
+        }
     }
 }

@@ -1,8 +1,10 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.MysqlLoader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.PgDumper;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.PgRestorer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.MysqlTables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.PgTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.CustomerFinder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
@@ -18,23 +20,21 @@ import javax.sql.DataSource;
 import java.util.List;
 
 @Service
-public class TpccMysqlService extends TpccBranchService {
+public class TpccPgService extends TpccBranchService {
 
-    private final JdbcClient jdbcClient;
+    public TpccPgService(Loader.PgOrdinary loader, PgDumper.Ordinary dumper, PgRestorer.Ordinary restorer,
+            @Qualifier("pgSeataDataSource") DataSource dataSource, PgTables tables) {
+        super(loader, dumper, restorer, dataSource, tables);
+        JdbcClient jdbcClient = JdbcClient.create(dataSource);
 
-    public TpccMysqlService(MysqlLoader loader, @Qualifier("mysqlSeataDataSource") DataSource dataSource,
-            MysqlTables tables) {
-        super(loader, dataSource, tables);
-        jdbcClient = JdbcClient.create(dataSource);
+        // Aborting uncommitted prepared only here (not every time init is called), due to sharing helpers whose life
+        // span exceeds individual transactions.
+        SanityCheckers.pgInitCheck(jdbcClient);
     }
 
     @Override
     public void init(int whCount, boolean clearHistories) throws Exception {
         super.init(whCount, clearHistories);
-
-        // Unlike PG, MySQL does not have helpers, and it needs to purge binary logs as soon as possible, so we call it
-        // for every init
-        SanityCheckers.mysqlInitCheck(jdbcClient);
     }
 
     /*
@@ -43,40 +43,37 @@ public class TpccMysqlService extends TpccBranchService {
      * in coming Spring 6.2.x.
      */
 
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doNewOrderTxn(Setup setup, Long ts) {
         super.doNewOrder(setup, true, ts);
     }
 
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public List<OrderLine> doNewOrderRemoteTxn(NewOrder.PartitionWork work, Long ts) {
         return super.doNewOrderRemote(work, ts);
     }
 
-    // By spec, can be further broken down into 10 smaller transactions.
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doPaymentTxn(Setup setup, Long ts) {
         super.doPayment(setup, true, ts);
     }
 
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public CustomerFinder.Customer doPaymentRemoteTxn(Payment.RemoteWork work, Long ts) {
         return super.doPaymentRemote(work, ts);
     }
 
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doOrderStatusTxn(Setup setup) {
         super.doOrderStatus(setup);
     }
 
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doDeliveryTxn(Setup setup) {
         super.doDelivery(setup);
     }
 
-    // By spec, can be further broken down into 10 smaller transactions.
-    // By spec, can run as read committed, but it's unclear how this would affect other (global) transactions' isolation
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void doStockLevelTxn(Setup setup) {
         super.doStockLevel(setup);
     }

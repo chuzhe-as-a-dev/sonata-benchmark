@@ -1,17 +1,16 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import javax.sql.DataSource;
 
 public class CustomerFinder {
-    private final Tables tables;
-    private final JdbcClient jdbcClient;
-
     public final String getCustomerByName;
     public final String getCustomerById;
+    private final Tables tables;
+    private final JdbcClient jdbcClient;
 
     public CustomerFinder(Tables tables, DataSource dataSource) {
         this.tables = tables;

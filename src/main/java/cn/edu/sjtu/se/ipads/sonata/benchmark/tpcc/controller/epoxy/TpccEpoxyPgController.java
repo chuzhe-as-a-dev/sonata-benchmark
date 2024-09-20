@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller.TpccRootController;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.epoxy.TpccEpoxyPgService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy.TpccEpoxyPgService;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

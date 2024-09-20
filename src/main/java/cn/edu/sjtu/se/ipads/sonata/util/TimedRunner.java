@@ -6,7 +6,7 @@ import org.slf4j.LoggerFactory;
 import java.util.concurrent.Callable;
 
 public class TimedRunner {
-    public static void runAndTime(Runnable runnable, String name, Class<?> clazz) {
+    public static void run(Runnable runnable, String name, Class<?> clazz) {
         long start = System.currentTimeMillis();
         runnable.run();
         long end = System.currentTimeMillis();
@@ -14,7 +14,7 @@ public class TimedRunner {
         logger.info("Finished {} in {} ms", name, end - start);
     }
 
-    public static <T> T runAndTime(Callable<T> callable, String name, Class<?> clazz) throws Exception {
+    public static <T> T run(Callable<T> callable, String name, Class<?> clazz) throws Exception {
         long start = System.currentTimeMillis();
         T result = callable.call();
         long end = System.currentTimeMillis();

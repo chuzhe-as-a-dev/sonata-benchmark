@@ -4,7 +4,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundExceptio
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.District;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Stock;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
@@ -25,9 +25,6 @@ import static cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext.repeatUntilS
 @Slf4j
 public class EpoxyNewOrder extends EpoxyTransaction {
 
-    public record PrologueResult(int orderId, List<OrderLine> partitionLocalOrderLines) {
-    }
-
     //language=GenericSQL
     public final String getCustomer = """
             select c_discount, c_last, c_credit
@@ -35,33 +32,28 @@ public class EpoxyNewOrder extends EpoxyTransaction {
              where c_w_id = ?
                and c_d_id = ?
                and c_id = ?""";
-
     //language=GenericSQL
     public final String getWarehouse = """
             select w_tax
               from %s
              where w_id = ?""";
-
     //language=GenericSQL
     public final String getDistrict = """
             select *
               from %s
              where d_w_id = ?
                and d_id = ?""";
-
     //language=GenericSQL
     public final String getItem = """
             select i_price, i_name , i_data
               from %s
              where i_id = ?""";
-
     //language=GenericSQL
     public final String getStock = """
             select *
               from %s
              where s_i_id = ?
                and s_w_id = ?""";
-
 
     public EpoxyNewOrder(Tables tables, DataSource dataSource, DbType dbType) {
         super(tables, dataSource, dbType);
@@ -270,5 +262,8 @@ public class EpoxyNewOrder extends EpoxyTransaction {
                     .query()
                     .singleRow();
         });
+    }
+
+    public record PrologueResult(int orderId, List<OrderLine> partitionLocalOrderLines) {
     }
 }

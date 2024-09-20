@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table;
 
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;

@@ -1,18 +1,25 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.*;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.ddl.Ddl;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.ddl.*;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.Dml;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.EpoxyDml;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.OrdinaryDml;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.*;
+import cn.edu.sjtu.se.ipads.sonata.util.TimedRunner;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
 import java.util.ArrayList;
 import java.util.concurrent.ThreadLocalRandom;
 
+@Slf4j
 public abstract class Loader {
     protected final JdbcClient jdbcClient;
     protected final NamedParameterJdbcTemplate jdbcTemplate;
@@ -46,8 +53,8 @@ public abstract class Loader {
         preInit();
 
         for (int wId = 1; wId <= whCount; wId++) {
-            ddl.warehouse(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
             ddl.item(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
+            ddl.warehouse(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
             ddl.stock(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
             ddl.district(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
             ddl.customer(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
@@ -57,17 +64,17 @@ public abstract class Loader {
             ddl.orderLine(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
         }
 
-        initItems(whCount);
-        initWarehouses(whCount);
-        initStocks(whCount);
-        initDistricts(whCount, clearHistories);
-        initCustomers(whCount);
+        TimedRunner.run(() -> initItems(whCount), "Items init", getClass());
+        TimedRunner.run(() -> initWarehouses(whCount), "Warehouses init", getClass());
+        TimedRunner.run(() -> initStocks(whCount), "Stocks init", getClass());
+        TimedRunner.run(() -> initDistricts(whCount, clearHistories), "Districts init", getClass());
+        TimedRunner.run(() -> initCustomers(whCount), "Customers init", getClass());
         if (clearHistories) {
-            initHistories(whCount);
+            TimedRunner.run(() -> initHistories(whCount), "Histories init", getClass());
         }
-        initOrders(whCount, clearHistories);
-        initNewOrders(whCount, clearHistories);
-        initOrderLines(whCount, clearHistories);
+        TimedRunner.run(() -> initOrders(whCount, clearHistories), "Orders init", getClass());
+        TimedRunner.run(() -> initNewOrders(whCount, clearHistories), "NewOrders init", getClass());
+        TimedRunner.run(() -> initOrderLines(whCount, clearHistories), "OrderLines init", getClass());
 
         // GC here because many small objects are created, especially at 1st init or when wh count increases.
         System.gc();
@@ -332,4 +339,53 @@ public abstract class Loader {
             throw new RuntimeException("Incorrect number of final rows in %s table.".formatted(table));
         }
     }
+
+    @Component
+    public static class MysqlOrdinary extends Loader {
+
+        public MysqlOrdinary(@Qualifier("mysqlSeataDataSource") DataSource dataSource, MysqlTables tables,
+                MysqlDdl ddl) {
+            super(dataSource, tables, ddl, new OrdinaryDml(tables));
+        }
+
+    }
+
+    @Component
+    public static class MysqlEpoxy extends Loader {
+
+        public MysqlEpoxy(@Qualifier("mysqlDataSource") DataSource dataSource, MysqlEpoxyTables tables,
+                MysqlEpoxyDdl ddl) {
+            super(dataSource, tables, ddl, new EpoxyDml(tables));
+        }
+
+    }
+
+    @Component
+    public static class PgOrdinary extends Loader {
+
+        public PgOrdinary(@Qualifier("pgSeataDataSource") DataSource dataSource, PgTables tables, PgDdl ddl) {
+            super(dataSource, tables, ddl, new OrdinaryDml(tables));
+        }
+
+        @Override
+        protected void preInit() {
+            jdbcClient.sql(PgDdl.SCHEMA_DDL).update();
+        }
+
+    }
+
+    @Component
+    public static class PgEpoxy extends Loader {
+
+        public PgEpoxy(@Qualifier("pgDataSource") DataSource dataSource, PgEpoxyTables tables, PgEpoxyDdl ddl) {
+            super(dataSource, tables, ddl, new EpoxyDml(tables));
+        }
+
+        @Override
+        protected void preInit() {
+            jdbcClient.sql(((PgEpoxyDdl) ddl).schema()).update();
+        }
+
+    }
+
 }

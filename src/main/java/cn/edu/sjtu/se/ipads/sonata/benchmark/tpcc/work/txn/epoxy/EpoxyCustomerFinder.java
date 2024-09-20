@@ -2,18 +2,17 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Customer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import javax.sql.DataSource;
 
 public class EpoxyCustomerFinder {
-    private final Tables tables;
-    private final JdbcClient jdbcClient;
-
     public final String getCustomerByName;
     public final String getCustomerById;
+    private final Tables tables;
+    private final JdbcClient jdbcClient;
 
     public EpoxyCustomerFinder(Tables tables, DataSource dataSource) {
         this.tables = tables;

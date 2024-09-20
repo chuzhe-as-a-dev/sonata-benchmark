@@ -1,10 +1,12 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.Dumper;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.Restorer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.*;
 import cn.edu.sjtu.se.ipads.sonata.ticket.Routine;
@@ -13,29 +15,29 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.RestClient;
 
 import javax.sql.DataSource;
+import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
 @Slf4j
 public abstract class TpccBranchService extends OutboundService {
-    public void dropTables(int warehouses) {
-        loader.dropTables(warehouses);
-    }
-
-    public record WithTicket<T>(long ticket, T wrapped) {
-    }
-
     private final Loader loader;
+    private final Dumper dumper;
+    private final Restorer restorer;
+
     private final NewOrder newOrder;
     private final Payment payment;
     private final Delivery delivery;
     private final OrderStatus orderStatus;
     private final StockLevel stockLevel;
+
     private final Routine ticketRoutine;
 
-    public TpccBranchService(Loader loader, DataSource dataSource, Tables tables) {
+    public TpccBranchService(Loader loader, Dumper dumper, Restorer restorer, DataSource dataSource, Tables tables) {
         this.loader = loader;
+        this.dumper = dumper;
+        this.restorer = restorer;
         this.newOrder = new NewOrder(tables, dataSource);
         this.payment = new Payment(tables, dataSource);
         this.delivery = new Delivery(tables, dataSource);
@@ -44,9 +46,23 @@ public abstract class TpccBranchService extends OutboundService {
         this.ticketRoutine = new Routine(dataSource);
     }
 
+    public void restore(int whCount) throws IOException, InterruptedException {
+        restorer.restore(whCount);
+    }
+
     public void init(int whCount, boolean clearHistories) throws Exception {
         loader.init(whCount, clearHistories);
         ticketRoutine.reset();
+    }
+
+    public void resetAndDump(int warehouses) throws Exception {
+        loader.dropTables(warehouses);
+        loader.init(warehouses, false);
+        dumper.dump(warehouses);
+    }
+
+    public void dropTables(int warehouses) {
+        loader.dropTables(warehouses);
     }
 
     public void doNewOrder(Setup setup, boolean localTxn, Long ts) {
@@ -181,4 +197,7 @@ public abstract class TpccBranchService extends OutboundService {
     public abstract void doDeliveryTxn(Setup setup);
 
     public abstract void doStockLevelTxn(Setup setup);
+
+    public record WithTicket<T>(long ticket, T wrapped) {
+    }
 }

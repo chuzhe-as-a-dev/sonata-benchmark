@@ -2,11 +2,12 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 
 import javax.sql.DataSource;
 
 public class OrderStatus extends Transaction {
+    private final CustomerFinder customerFinder;
     // language=GenericSQL
     public String getNewestOrder = """
             select o_id, o_carrier_id, o_entry_d
@@ -15,7 +16,6 @@ public class OrderStatus extends Transaction {
                and o_d_id = :o_d_id
                and o_c_id = :o_c_id
              order by o_id desc limit 1""";
-
     // language=GenericSQL
     public String getOrderLines = """
             select ol_i_id, ol_supply_w_id, ol_quantity, ol_amount, ol_delivery_d
@@ -23,8 +23,6 @@ public class OrderStatus extends Transaction {
              where ol_o_id = :ol_o_id
                and ol_d_id = :ol_d_id
                and ol_w_id = :ol_w_id""";
-
-    private final CustomerFinder customerFinder;
 
     public OrderStatus(Tables tables, DataSource dataSource) {
         super(tables, dataSource);

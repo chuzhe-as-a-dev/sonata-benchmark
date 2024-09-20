@@ -1,7 +1,9 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.MysqlEpoxyLoader;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.MysqlEpoxyTables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.MysqlDumper;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.MysqlRestorer;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.MysqlEpoxyTables;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -15,9 +17,9 @@ public class TpccEpoxyMysqlService extends TpccEpoxyBranchService {
 
     private final JdbcClient jdbcClient;
 
-    public TpccEpoxyMysqlService(MysqlEpoxyLoader loader, @Qualifier("mysqlDataSource") DataSource dataSource,
-            MysqlEpoxyTables tables) {
-        super(loader, dataSource, tables, DbType.MySQL);
+    public TpccEpoxyMysqlService(Loader.MysqlEpoxy loader, MysqlDumper.Epoxy dumper, MysqlRestorer.Epoxy restorer,
+            @Qualifier("mysqlDataSource") DataSource dataSource, MysqlEpoxyTables tables) {
+        super(loader, dumper, restorer, dataSource, tables, DbType.MySQL);
         jdbcClient = JdbcClient.create(dataSource);
     }
 

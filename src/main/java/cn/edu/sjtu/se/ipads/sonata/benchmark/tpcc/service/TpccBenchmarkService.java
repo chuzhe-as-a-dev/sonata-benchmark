@@ -12,10 +12,7 @@ import org.springframework.util.MultiValueMap;
 
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -24,21 +21,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Slf4j
 public class TpccBenchmarkService extends BenchmarkService {
 
-    public record Mix(int newOrder, int payment, int orderStatus, int delivery, int stockLevel) {
-        public boolean valid() {
-            return this.newOrder + this.payment + this.orderStatus + this.delivery + this.stockLevel == 100;
-        }
-    }
-
-    public record WorkRequest(Setup setup, Transaction.TxnType type) {
-    }
-
     private Mix mix;
     private List<Setup> setups;
 
     public void init(Duration warmUp, Duration measure, Duration coolDown, int concurrency, int pgPercentage, Mode mode,
             int warehouses, int partitions, int remoteItemChance, boolean clearHistories, int newOrderPercentage,
-            int paymentPercentage, int orderStatusPercentage, int deliveryPercentage, int stockLevelPercentage) {
+            int paymentPercentage, int orderStatusPercentage, int deliveryPercentage, int stockLevelPercentage,
+            Optional<Integer> restoreDumpWarehouseNum) {
 
         if (remoteItemChance < 0 || remoteItemChance > 100) {
             throw new IllegalArgumentException(
@@ -68,6 +57,8 @@ public class TpccBenchmarkService extends BenchmarkService {
         MultiValueMap<String, String> initParams = new LinkedMultiValueMap<>();
         initParams.add("warehouses", String.valueOf(warehouses));
         initParams.add("clearHistories", String.valueOf(clearHistories));
+        restoreDumpWarehouseNum.ifPresent(
+                integer -> initParams.add("restoreDumpWarehouseNum", String.valueOf(integer)));
         aggregateClient.post().uri("/tpcc/init").body(initParams).retrieve().toBodilessEntity();
 
         setups = new ArrayList<>();
@@ -225,5 +216,14 @@ public class TpccBenchmarkService extends BenchmarkService {
         }
 
         return Transaction.TxnType.SL;
+    }
+
+    public record Mix(int newOrder, int payment, int orderStatus, int delivery, int stockLevel) {
+        public boolean valid() {
+            return this.newOrder + this.payment + this.orderStatus + this.delivery + this.stockLevel == 100;
+        }
+    }
+
+    public record WorkRequest(Setup setup, Transaction.TxnType type) {
     }
 }

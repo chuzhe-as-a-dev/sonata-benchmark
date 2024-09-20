@@ -5,7 +5,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.District;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Warehouse;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
@@ -15,38 +15,7 @@ import java.sql.Timestamp;
 
 public class EpoxyPayment extends EpoxyTransaction {
 
-    public static class Context {
-        public final int partitionId;
-        public final int warehouseId;
-        public final int districtId;
-        public final float paymentAmount;
-        public final int customerDistrictId;
-        public final int customerWarehouseId;
-        public final int customerPartitionId;
-
-        // populate in prologue
-        public String warehouseName;
-        public String districtName;
-
-        // populate in handleCustomer
-        public int customerId;
-
-        public Context(int partitionId, int warehouseId, int districtId, float paymentAmount, int customerDistrictId,
-                int customerWarehouseId, int customerPartitionId) {
-            this.partitionId = partitionId;
-            this.warehouseId = warehouseId;
-            this.districtId = districtId;
-            this.paymentAmount = paymentAmount;
-            this.customerDistrictId = customerDistrictId;
-            this.customerWarehouseId = customerWarehouseId;
-            this.customerPartitionId = customerPartitionId;
-        }
-
-        public boolean isPartitionLocalCustomer() {
-            return customerPartitionId == partitionId;
-        }
-    }
-
+    private final EpoxyCustomerFinder customerFinder;
     // language=GenericSQL
     public String getWarehouse = """
             select *
@@ -59,8 +28,6 @@ public class EpoxyPayment extends EpoxyTransaction {
               from %s
              where d_w_id = ?
                and d_id = ?""";
-
-    private final EpoxyCustomerFinder customerFinder;
 
     public EpoxyPayment(Tables tables, DataSource dataSource, DbType dbType) {
         super(tables, dataSource, dbType);
@@ -250,5 +217,37 @@ public class EpoxyPayment extends EpoxyTransaction {
         secondaryTxnContext.upsert(dbType, tables.history(w_id),
                 customerId + "|" + customerDistrictId + "|" + customerWarehouseId + "|" + h_date, customerId,
                 customerDistrictId, customerWarehouseId, districtId, w_id, h_date, paymentAmount, h_data);
+    }
+
+    public static class Context {
+        public final int partitionId;
+        public final int warehouseId;
+        public final int districtId;
+        public final float paymentAmount;
+        public final int customerDistrictId;
+        public final int customerWarehouseId;
+        public final int customerPartitionId;
+
+        // populate in prologue
+        public String warehouseName;
+        public String districtName;
+
+        // populate in handleCustomer
+        public int customerId;
+
+        public Context(int partitionId, int warehouseId, int districtId, float paymentAmount, int customerDistrictId,
+                int customerWarehouseId, int customerPartitionId) {
+            this.partitionId = partitionId;
+            this.warehouseId = warehouseId;
+            this.districtId = districtId;
+            this.paymentAmount = paymentAmount;
+            this.customerDistrictId = customerDistrictId;
+            this.customerWarehouseId = customerWarehouseId;
+            this.customerPartitionId = customerPartitionId;
+        }
+
+        public boolean isPartitionLocalCustomer() {
+            return customerPartitionId == partitionId;
+        }
     }
 }

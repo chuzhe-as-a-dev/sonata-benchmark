@@ -2,7 +2,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 
 import javax.sql.DataSource;
@@ -12,10 +12,7 @@ import java.util.Optional;
 import java.util.function.Function;
 
 public class Payment extends Transaction {
-    public record RemoteWork(int customerPartitionId, int customerWarehouseId, int customerDistrictId,
-                             float paymentAmount, int paymentWarehouseId, int paymentDistrictId) {
-    }
-
+    private final CustomerFinder customerFinder;
     // language=GenericSQL
     public String updateWarehouse = """
             update %s
@@ -75,8 +72,6 @@ public class Payment extends Transaction {
     public String insertHistory = """
             insert into %s (h_c_d_id, h_c_w_id, h_c_id, h_d_id, h_w_id, h_date, h_amount, h_data)
             values (:h_c_d_id, :h_c_w_id, :h_c_id, :h_d_id, :h_w_id, :h_date, :h_amount, :h_data)""";
-
-    private final CustomerFinder customerFinder;
 
     public Payment(Tables tables, DataSource dataSource) {
         super(tables, dataSource);
@@ -268,5 +263,9 @@ public class Payment extends Transaction {
                 .param("h_amount", paymentAmount)
                 .param("h_data", h_data)
                 .update();
+    }
+
+    public record RemoteWork(int customerPartitionId, int customerWarehouseId, int customerDistrictId,
+                             float paymentAmount, int paymentWarehouseId, int paymentDistrictId) {
     }
 }

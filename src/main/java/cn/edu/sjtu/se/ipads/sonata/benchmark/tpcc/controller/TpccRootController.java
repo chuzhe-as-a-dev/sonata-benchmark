@@ -9,23 +9,30 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Optional;
+
 @RestController
 @RequestMapping("/tpcc")
 public class TpccRootController {
-    public record WorkRequest(Setup setup, Transaction.TxnType type) {
-    }
-
     private final TpccRootService tpccRootService;
-
 
     public TpccRootController(TpccRootService tpccRootService) {
         this.tpccRootService = tpccRootService;
     }
 
     @PostMapping("/init")
-    public void init(int warehouses, boolean clearHistories) {
-        tpccRootService.init(warehouses, clearHistories);
+    public void init(int warehouses, boolean clearHistories, Optional<Integer> restoreDumpWarehouseNum) {
+        if (restoreDumpWarehouseNum.isPresent()) {
+            tpccRootService.restore(restoreDumpWarehouseNum.get());
+        } else {
+            tpccRootService.init(warehouses, clearHistories);
+        }
         tpccRootService.prepareDummyTable();
+    }
+
+    @PostMapping("/reset-and-dump")
+    public void resetAndDump(int warehouses) {
+        tpccRootService.resetAndDump(warehouses);
     }
 
     @PostMapping("/drop-tables")
@@ -60,5 +67,8 @@ public class TpccRootController {
         } catch (GlobalTransactionRollbackException e) {
             return false;
         }
+    }
+
+    public record WorkRequest(Setup setup, Transaction.TxnType type) {
     }
 }

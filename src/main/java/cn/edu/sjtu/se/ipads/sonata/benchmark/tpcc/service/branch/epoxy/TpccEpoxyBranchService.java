@@ -1,10 +1,12 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.Dumper;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.Restorer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.*;
@@ -17,29 +19,30 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import javax.sql.DataSource;
+import java.io.IOException;
 import java.util.List;
 
 @Slf4j
 public class TpccEpoxyBranchService extends OutboundService {
 
-    public void dropTables(int warehouses) {
-        loader.dropTables(warehouses);
-    }
-
-    public record NewOrderEndRequest(NewOrder.Context context, List<OrderLine> orderLines) {
-    }
-
-    private final Loader loader;
-    private final JdbcClient jdbcClient;
     protected final EpoxyNewOrder newOrder;
     protected final EpoxyPayment payment;
+    private final Loader loader;
+    private final Dumper dumper;
+    private final Restorer restorer;
+    private final JdbcClient jdbcClient;
     private final EpoxyOrderStatus orderStatus;
     private final EpoxyDelivery delivery;
     private final EpoxyStockLevel stockLevel;
 
-    public TpccEpoxyBranchService(Loader loader, DataSource dataSource, Tables tables, DbType dbType) {
+    public TpccEpoxyBranchService(Loader loader, Dumper dumper, Restorer restorer, DataSource dataSource, Tables tables,
+            DbType dbType) {
         this.loader = loader;
+        this.dumper = dumper;
+        this.restorer = restorer;
+
         this.jdbcClient = JdbcClient.create(dataSource);
+
         this.newOrder = new EpoxyNewOrder(tables, dataSource, dbType);
         this.payment = new EpoxyPayment(tables, dataSource, dbType);
         this.orderStatus = new EpoxyOrderStatus(tables, dataSource, dbType);
@@ -49,6 +52,20 @@ public class TpccEpoxyBranchService extends OutboundService {
 
     public void init(int whCount, boolean clearHistories) throws Exception {
         loader.init(whCount, clearHistories);
+    }
+
+    public void restore(int whCount) throws IOException, InterruptedException {
+        restorer.restore(whCount);
+    }
+
+    public void resetAndDump(int warehouses) throws Exception {
+        loader.dropTables(warehouses);
+        loader.init(warehouses, false);
+        dumper.dump(warehouses);
+    }
+
+    public void dropTables(int warehouses) {
+        loader.dropTables(warehouses);
     }
 
     public WithBranchResult<EpoxyNewOrder.PrologueResult> newOrderPrologue(
@@ -149,6 +166,9 @@ public class TpccEpoxyBranchService extends OutboundService {
             stockLevel.run(secondaryTxnContext, req.wrapped());
             return null;
         });
+    }
+
+    public record NewOrderEndRequest(NewOrder.Context context, List<OrderLine> orderLines) {
     }
 
 }

@@ -1,8 +1,10 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.PgEpoxyLoader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.PgDumper;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.PgRestorer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.PgEpoxyTables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.PgEpoxyTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Transaction;
@@ -31,9 +33,9 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
 
     private final EpoxyTxnTemplate epoxyTxnTemplate;
 
-    public TpccEpoxyPgService(PgEpoxyLoader loader, @Qualifier("pgDataSource") DataSource dataSource,
-            PgEpoxyTables tables, EpoxyTxnTemplate epoxyTxnTemplate) {
-        super(loader, dataSource, tables, DbType.PG);
+    public TpccEpoxyPgService(Loader.PgEpoxy loader, PgDumper.Epoxy dumper, PgRestorer.Epoxy restorer,
+            @Qualifier("pgDataSource") DataSource dataSource, PgEpoxyTables tables, EpoxyTxnTemplate epoxyTxnTemplate) {
+        super(loader, dumper, restorer, dataSource, tables, DbType.PG);
         this.epoxyTxnTemplate = epoxyTxnTemplate;
 
         // Aborting uncommitted prepared only here (not every time init is called), due to sharing helpers whose life
@@ -81,17 +83,13 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
         int partitionId = getPartitionId(warehouseId, numPartitions);
 
         return new EpoxyTxnCallback() {
-            enum Stage {PROLOGUE, REMOTE, EPILOGUE, DONE}
-
             // Prepare input at PG, even if the home warehouse is at MySQL
             final NewOrder.Context context = NewOrder.makeContext(warehouseId, numWarehouses, numPartitions,
                     remoteItemChance);
             final List<OrderLine> orderLines = new ArrayList<>();
-
             Stage nextStage = Stage.PROLOGUE;
             List<NewOrder.PartitionWork> remotePartitionWorks;
             int nextPartitionWork = 0;
-
             boolean doneOneLocalPgBranch = false;
 
             @Override
@@ -197,6 +195,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                     default -> throw new IllegalStateException("Unexpected value: " + nextStage);
                 }
             }
+
+            enum Stage {PROLOGUE, REMOTE, EPILOGUE, DONE}
         };
     }
 
@@ -208,8 +208,6 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
         int partitionId = getPartitionId(warehouseId, numPartitions);
 
         return new EpoxyTxnCallback() {
-            enum Stage {PROLOGUE, REMOTE, EPILOGUE, DONE}
-
             EpoxyPayment.Context context = payment.makeContext(warehouseId, numWarehouses, numPartitions);
             Stage nextStage = Stage.PROLOGUE;
             boolean doneOneLocalPgBranch = false;
@@ -300,6 +298,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                     default -> throw new IllegalStateException("Unexpected value: " + nextStage);
                 }
             }
+
+            enum Stage {PROLOGUE, REMOTE, EPILOGUE, DONE}
         };
     }
 

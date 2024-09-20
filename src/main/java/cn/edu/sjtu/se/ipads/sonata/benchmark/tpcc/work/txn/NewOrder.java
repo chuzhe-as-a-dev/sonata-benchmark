@@ -5,7 +5,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Order;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
@@ -19,22 +19,6 @@ import java.util.function.Function;
 
 @Slf4j
 public class NewOrder extends Transaction {
-    public record Context(int warehouseId, int districtId, int customerId, int numItems, int allLocal,
-                          Map<Integer, List<Item>> partitionLocalItems,
-                          Map<Integer, Map<Integer, List<Item>>> partitionRemoteItems) {
-    }
-
-    public record StockUpdate(int s_quantity, int ol_quantity, int s_remote_cnt_increment, int ol_i_id,
-                              int ol_supply_w_id) {
-    }
-
-    public record PartitionWork(int orderWarehouseId, int orderDistrictId, int orderId, int partitionId,
-                                Map<Integer, List<Item>> warehouseItems) {
-    }
-
-    public record Item(int itemId, int orderQuantity, int orderLineNumber) {
-    }
-
     //language=GenericSQL
     public final String getCustomer = """
             select c_discount, c_last, c_credit
@@ -42,13 +26,11 @@ public class NewOrder extends Transaction {
             where c_w_id = :c_w_id
               and c_d_id = :c_d_id
               and c_id = :c_id""";
-
     //language=GenericSQL
     public final String getWarehouse = """
             select w_tax
             from %s
             where w_id = :w_id""";
-
     //language=GenericSQL
     public final String getDistrict = """
             select d_next_o_id, d_tax
@@ -56,30 +38,25 @@ public class NewOrder extends Transaction {
             where d_w_id = :d_w_id
               and d_id = :d_id
             for update""";
-
     //language=GenericSQL
     public final String insertNewOrder = """
             insert into %s (no_o_id, no_d_id, no_w_id)
             values (:no_o_id, :no_d_id, :no_w_id)""";
-
     //language=GenericSQL
     public final String updateDistrict = """
             update %s
             set d_next_o_id = d_next_o_id + 1
             where d_w_id = :d_w_id
               and d_id = :d_id""";
-
     //language=GenericSQL
     public final String insertOrder = """
             insert into %s (o_id, o_d_id, o_w_id, o_c_id, o_entry_d, o_ol_cnt, o_all_local)
             values (:o_id, :o_d_id, :o_w_id, :o_c_id, :o_entry_d, :o_ol_cnt, :o_all_local)""";
-
     //language=GenericSQL
     public final String getItem = """
             select i_price, i_name , i_data
               from %s
              where i_id = :i_id""";
-
     //language=GenericSQL
     public final String getStock = """
             select s_quantity, s_data,
@@ -88,7 +65,6 @@ public class NewOrder extends Transaction {
             where s_i_id = :s_i_id
               and s_w_id = :s_w_id
             for update""";
-
     //language=GenericSQL
     public final String updateStock = """
             update %s
@@ -98,12 +74,10 @@ public class NewOrder extends Transaction {
                 s_remote_cnt = s_remote_cnt + :s_remote_cnt_increment
             where s_i_id = :ol_i_id
               and s_w_id = :ol_supply_w_id""";
-
     //language=GenericSQL
     public final String insertOrderLine = """
             insert into %s (ol_w_id, ol_d_id, ol_o_id, ol_number, ol_i_id, ol_delivery_d, ol_amount, ol_supply_w_id, ol_quantity, ol_dist_info)
             values (:ol_w_id, :ol_d_id, :ol_o_id, :ol_number, :ol_i_id, :ol_delivery_d, :ol_amount, :ol_supply_w_id, :ol_quantity, :ol_dist_info)""";
-
 
     public NewOrder(Tables tables, DataSource dataSource) {
         super(tables, dataSource);
@@ -336,5 +310,21 @@ public class NewOrder extends Transaction {
                 .param("c_id", c_id)
                 .query()
                 .singleRow();
+    }
+
+    public record Context(int warehouseId, int districtId, int customerId, int numItems, int allLocal,
+                          Map<Integer, List<Item>> partitionLocalItems,
+                          Map<Integer, Map<Integer, List<Item>>> partitionRemoteItems) {
+    }
+
+    public record StockUpdate(int s_quantity, int ol_quantity, int s_remote_cnt_increment, int ol_i_id,
+                              int ol_supply_w_id) {
+    }
+
+    public record PartitionWork(int orderWarehouseId, int orderDistrictId, int orderId, int partitionId,
+                                Map<Integer, List<Item>> warehouseItems) {
+    }
+
+    public record Item(int itemId, int orderQuantity, int orderLineNumber) {
     }
 }

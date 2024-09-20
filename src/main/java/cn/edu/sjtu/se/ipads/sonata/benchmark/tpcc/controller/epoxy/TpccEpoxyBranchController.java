@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.epoxy.TpccEpoxyBranchService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy.TpccEpoxyBranchService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.EpoxyNewOrder;
@@ -23,6 +23,16 @@ public class TpccEpoxyBranchController {
     @PostMapping("/init")
     public void init(int warehouses, boolean clearHistories) throws Exception {
         service.init(warehouses, clearHistories);
+    }
+
+    @PostMapping("/restore")
+    public void restore(int warehouses) throws Exception {
+        service.restore(warehouses);
+    }
+
+    @PostMapping("/reset-and-dump")
+    public void resetAndDump(int warehouses) throws Exception {
+        service.resetAndDump(warehouses);
     }
 
     @PostMapping("/drop-tables")
