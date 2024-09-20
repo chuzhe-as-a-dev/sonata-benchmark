@@ -9,7 +9,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.CustomerFinder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
-import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
+import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -29,7 +29,7 @@ public class TpccPgService extends TpccBranchService {
 
         // Aborting uncommitted prepared only here (not every time init is called), due to sharing helpers whose life
         // span exceeds individual transactions.
-        SanityCheckers.pgInitCheck(jdbcClient);
+        Routines.cleanPgXaTxns(jdbcClient);
     }
 
     @Override

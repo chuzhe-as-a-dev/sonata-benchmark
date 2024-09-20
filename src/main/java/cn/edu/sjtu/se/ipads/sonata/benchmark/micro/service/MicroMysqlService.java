@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.Row;
-import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
+import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
@@ -26,7 +26,8 @@ public class MicroMysqlService {
     }
 
     public void init(int tables, int tableSize) {
-        SanityCheckers.mysqlInitCheck(jdbcClient);
+        Routines.cleanMysqlXaTxns(jdbcClient);
+        Routines.cleanMysqlBinLogs(jdbcClient);
 
         // Normal tables
         for (int i = 0; i < tables; i++) {

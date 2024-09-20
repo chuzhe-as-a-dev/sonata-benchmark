@@ -14,7 +14,7 @@ import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnCallback;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnTemplate;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
-import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
+import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,7 +40,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
 
         // Aborting uncommitted prepared only here (not every time init is called), due to sharing helpers whose life
         // span exceeds individual transactions.
-        SanityCheckers.pgInitCheck(JdbcClient.create(dataSource));
+        Routines.cleanPgXaTxns(JdbcClient.create(dataSource));
     }
 
     @Override

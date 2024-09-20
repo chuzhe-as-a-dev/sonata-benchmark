@@ -9,7 +9,7 @@ import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
-import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
+import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -38,7 +38,9 @@ public class MicroEpoxyPgService extends OutboundService {
         this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(pgDataSource);
         this.epoxyTxnTemplate = epoxyTxnTemplate;
 
-        SanityCheckers.pgInitCheck(jdbcClient);
+        // Aborting uncommitted prepared only here (not every time init is called), due to sharing helpers whose life
+        // span exceeds individual transactions.
+        Routines.cleanPgXaTxns(jdbcClient);
     }
 
     public void init(int tables, int tableSize) {

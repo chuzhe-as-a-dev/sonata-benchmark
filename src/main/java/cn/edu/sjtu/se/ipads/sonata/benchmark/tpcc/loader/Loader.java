@@ -7,7 +7,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.EpoxyDml;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.OrdinaryDml;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.*;
-import cn.edu.sjtu.se.ipads.sonata.util.TimedRunner;
+import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -64,17 +64,17 @@ public abstract class Loader {
             ddl.orderLine(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
         }
 
-        TimedRunner.run(() -> initItems(whCount), "Items init", getClass());
-        TimedRunner.run(() -> initWarehouses(whCount), "Warehouses init", getClass());
-        TimedRunner.run(() -> initStocks(whCount), "Stocks init", getClass());
-        TimedRunner.run(() -> initDistricts(whCount, clearHistories), "Districts init", getClass());
-        TimedRunner.run(() -> initCustomers(whCount), "Customers init", getClass());
+        Routines.timeIt(() -> initItems(whCount), "Items init", getClass());
+        Routines.timeIt(() -> initWarehouses(whCount), "Warehouses init", getClass());
+        Routines.timeIt(() -> initStocks(whCount), "Stocks init", getClass());
+        Routines.timeIt(() -> initDistricts(whCount, clearHistories), "Districts init", getClass());
+        Routines.timeIt(() -> initCustomers(whCount), "Customers init", getClass());
         if (clearHistories) {
-            TimedRunner.run(() -> initHistories(whCount), "Histories init", getClass());
+            Routines.timeIt(() -> initHistories(whCount), "Histories init", getClass());
         }
-        TimedRunner.run(() -> initOrders(whCount, clearHistories), "Orders init", getClass());
-        TimedRunner.run(() -> initNewOrders(whCount, clearHistories), "NewOrders init", getClass());
-        TimedRunner.run(() -> initOrderLines(whCount, clearHistories), "OrderLines init", getClass());
+        Routines.timeIt(() -> initOrders(whCount, clearHistories), "Orders init", getClass());
+        Routines.timeIt(() -> initNewOrders(whCount, clearHistories), "NewOrders init", getClass());
+        Routines.timeIt(() -> initOrderLines(whCount, clearHistories), "OrderLines init", getClass());
 
         // GC here because many small objects are created, especially at 1st init or when wh count increases.
         System.gc();

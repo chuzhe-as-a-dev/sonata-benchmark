@@ -5,12 +5,13 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.MysqlDumper;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.MysqlRestorer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.MysqlEpoxyTables;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
-import cn.edu.sjtu.se.ipads.sonata.util.SanityCheckers;
+import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 import javax.sql.DataSource;
+import java.io.IOException;
 
 @Service
 public class TpccEpoxyMysqlService extends TpccEpoxyBranchService {
@@ -29,6 +30,23 @@ public class TpccEpoxyMysqlService extends TpccEpoxyBranchService {
 
         // Unlike PG, MySQL does not have helpers, and it needs to purge binary logs as soon as possible, so we call it
         // for every init
-        SanityCheckers.mysqlInitCheck(jdbcClient);
+        Routines.cleanMysqlXaTxns(jdbcClient);
+        Routines.cleanMysqlBinLogs(jdbcClient);
+    }
+
+    @Override
+    public void restore(int whCount) throws IOException, InterruptedException {
+        super.restore(whCount);
+
+        Routines.cleanMysqlXaTxns(jdbcClient);
+        Routines.cleanMysqlBinLogs(jdbcClient);
+    }
+
+    @Override
+    public void resetAndDump(int warehouses) throws Exception {
+        super.resetAndDump(warehouses);
+
+        Routines.cleanMysqlXaTxns(jdbcClient);
+        Routines.cleanMysqlBinLogs(jdbcClient);
     }
 }

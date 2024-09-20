@@ -2,11 +2,10 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.RootService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.TpccBranchService;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Transaction;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
-import cn.edu.sjtu.se.ipads.sonata.util.TimedRunner;
+import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import io.seata.spring.annotation.GlobalTransactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,20 +21,8 @@ import java.util.concurrent.atomic.AtomicLong;
 public class TpccRootService extends RootService {
     private final AtomicLong counter = new AtomicLong(0);
 
-    public void restore(int restoreDumpWarehouseNum) {
-        TimedRunner.run(() -> {
-            MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-            params.add("warehouses", String.valueOf(restoreDumpWarehouseNum));
-
-            mysqlRestClient.post().uri("/tpcc/mysql/restore").body(params).retrieve().toBodilessEntity();
-            mysqlRestClient.post().uri("/tpcc/epoxy/mysql/restore").body(params).retrieve().toBodilessEntity();
-            pgRestClient.post().uri("/tpcc/pg/restore").body(params).retrieve().toBodilessEntity();
-            pgRestClient.post().uri("/tpcc/epoxy/pg/restore").body(params).retrieve().toBodilessEntity();
-        }, "restoring TPC-C databases with %d-warehouse dump files", getClass());
-    }
-
     public void init(int warehouses, boolean clearHistories) {
-        TimedRunner.run(() -> {
+        Routines.timeIt(() -> {
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
             params.add("warehouses", String.valueOf(warehouses));
             params.add("clearHistories", String.valueOf(clearHistories));
@@ -47,8 +34,20 @@ public class TpccRootService extends RootService {
         }, "loading TPC-C databases", getClass());
     }
 
+    public void restore(int restoreDumpWarehouseNum) {
+        Routines.timeIt(() -> {
+            MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+            params.add("warehouses", String.valueOf(restoreDumpWarehouseNum));
+
+            mysqlRestClient.post().uri("/tpcc/mysql/restore").body(params).retrieve().toBodilessEntity();
+            mysqlRestClient.post().uri("/tpcc/epoxy/mysql/restore").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/pg/restore").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/epoxy/pg/restore").body(params).retrieve().toBodilessEntity();
+        }, "restoring TPC-C databases with %d-warehouse dump files", getClass());
+    }
+
     public void resetAndDump(int warehouses) {
-        TimedRunner.run(() -> {
+        Routines.timeIt(() -> {
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
             params.add("warehouses", String.valueOf(warehouses));
 
@@ -82,9 +81,11 @@ public class TpccRootService extends RootService {
         int warehouseId = setup.worker().warehouseId();
         int numPartitions = setup.workload().numPartitions();
         int pgPercentage = setup.workload().pgPercentage();
-        int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
+        int partitionId = cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines.getPartitionId(warehouseId,
+                numPartitions);
 
-        boolean callPg = Routines.atPg(partitionId, numPartitions, pgPercentage);
+        boolean callPg = cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines.atPg(partitionId, numPartitions,
+                pgPercentage);
         String url;
 
         switch (type) {

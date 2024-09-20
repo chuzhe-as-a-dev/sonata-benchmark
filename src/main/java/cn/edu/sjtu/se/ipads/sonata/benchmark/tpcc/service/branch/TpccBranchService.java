@@ -46,13 +46,13 @@ public abstract class TpccBranchService extends OutboundService {
         this.ticketRoutine = new Routine(dataSource);
     }
 
-    public void restore(int whCount) throws IOException, InterruptedException {
-        restorer.restore(whCount);
-    }
-
     public void init(int whCount, boolean clearHistories) throws Exception {
         loader.init(whCount, clearHistories);
         ticketRoutine.reset();
+    }
+
+    public void restore(int whCount) throws IOException, InterruptedException {
+        restorer.restore(whCount);
     }
 
     public void resetAndDump(int warehouses) throws Exception {
