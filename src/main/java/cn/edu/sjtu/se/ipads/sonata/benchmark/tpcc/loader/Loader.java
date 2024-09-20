@@ -309,6 +309,8 @@ public abstract class Loader {
         if (ultimateSizeAfterInit) {
             checkTableRowCount(table, pk, ultimateSize);
         }
+
+        intermediateClean();
     }
 
     private void loadForWarehouse(String table, String pk, int ultimateSizeLow, int ultimateSizeHigh,
@@ -324,6 +326,8 @@ public abstract class Loader {
         if (ultimateSizeAfterInit) {
             checkTableRowCount(table, pk, ultimateSizeLow, ultimateSizeHigh);
         }
+
+        intermediateClean();
     }
 
     private void checkTableRowCount(String table, String pk, int expected) {
@@ -340,12 +344,20 @@ public abstract class Loader {
         }
     }
 
+    protected void intermediateClean() {
+    }
+
     @Component
     public static class MysqlOrdinary extends Loader {
 
         public MysqlOrdinary(@Qualifier("mysqlSeataDataSource") DataSource dataSource, MysqlTables tables,
                 MysqlDdl ddl) {
             super(dataSource, tables, ddl, new OrdinaryDml(tables));
+        }
+
+        @Override
+        protected void intermediateClean() {
+            Routines.cleanMysqlBinLogs(jdbcClient);
         }
 
     }
@@ -356,6 +368,11 @@ public abstract class Loader {
         public MysqlEpoxy(@Qualifier("mysqlDataSource") DataSource dataSource, MysqlEpoxyTables tables,
                 MysqlEpoxyDdl ddl) {
             super(dataSource, tables, ddl, new EpoxyDml(tables));
+        }
+
+        @Override
+        protected void intermediateClean() {
+            Routines.cleanMysqlBinLogs(jdbcClient);
         }
 
     }
