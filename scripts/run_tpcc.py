@@ -15,25 +15,41 @@ REQUEST_DATA_TEMPLATE = {
 }
 URL = "http://localhost:4778/tpcc/run"
 
+
+def restore(warehouses: int):
+    print("Restoring DB... ", end="")
+    response = requests.post("http://localhost:4778/tpcc/restore", data={"warehouses": str(warehouses)})
+    if response.status_code != 200:
+        print("Restore failed with status code", response.status_code)
+        print(response.text)
+    else:
+        print("Done!")
+
+
 if __name__ == '__main__':
     # A warm-up request to bypass Druid MySqlUtils concurrency bug...
     mysql_druid_warm_up("http://localhost:4778/micro/run")
 
     options = [
-        ("mode", "Mode", ["TICKET"]),  # "NO_TXN", "TICKET", "TXN"
-        ("warmUp", "Warm Up", [0]),
+        ("mode", "Mode", ["TICKET"]),  # "GLOBAL_TXN", "TICKET", "EPOXY", "LOCAL_TXN", "NO_TXN"
+        ("initDb", "Init", [False]),
+        ("clearHistories", "Clear", [False]),
+        ("warmUp", "Warm", [0]),
         ("measure", "Measure", [30]),
-        ("coolDown", "Cool Down", [7]),
-        ("clearHistories", "Clear", [True]),
-        ("warehouses", "WH #", [10]),
-        ("newOrderPercentage", "NO %", [43]),
-        ("paymentPercentage", "PAY %", [45]),
-        ("orderStatusPercentage", "OS %", [4]),
-        ("deliveryPercentage", "DEL %", [4]),
-        ("stockLevelPercentage", "SL %", [4]),
-        ("pgPercentage", "PG %", [50]),  # 0, 100, 50
+        ("coolDown", "Cool", [7]),
+
+        ("warehouses", "WH#", [10]),
+        ("partitions", "PT#", [2]),
+        ("newOrderPercentage", "NO%", [45]),
+        ("paymentPercentage", "PAY%", [43]),
+        ("orderStatusPercentage", "OS%", [4]),
+        ("deliveryPercentage", "DEL%", [4]),
+        ("stockLevelPercentage", "SL%", [4]),
+        ("pgPercentage", "PG%", [50]),  # 0, 100, 50
         ("remoteItemChance", "Remote Item Prob", [1]),  # 0, 100, 50
+
         ("concurrency", "Concurrency", [10]),  # 1, 4,, 12, 16
     ]
 
+    # restore(2)
     run_benchmark_suits(URL, options)
