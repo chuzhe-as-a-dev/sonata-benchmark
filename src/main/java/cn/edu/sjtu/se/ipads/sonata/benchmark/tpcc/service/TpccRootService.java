@@ -46,16 +46,16 @@ public class TpccRootService extends RootService {
         }, "restoring TPC-C databases with %d-warehouse dump files", getClass());
     }
 
-    public void resetAndDump(int warehouses) {
+    public void dump(int warehouses) {
         Routines.timeIt(() -> {
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
             params.add("warehouses", String.valueOf(warehouses));
 
-            mysqlRestClient.post().uri("/tpcc/mysql/reset-and-dump").body(params).retrieve().toBodilessEntity();
-            mysqlRestClient.post().uri("/tpcc/epoxy/mysql/reset-and-dump").body(params).retrieve().toBodilessEntity();
-            pgRestClient.post().uri("/tpcc/pg/reset-and-dump").body(params).retrieve().toBodilessEntity();
-            pgRestClient.post().uri("/tpcc/epoxy/pg/reset-and-dump").body(params).retrieve().toBodilessEntity();
-        }, "reset and dump TPC-C databases", getClass());
+            mysqlRestClient.post().uri("/tpcc/mysql/dump").body(params).retrieve().toBodilessEntity();
+            mysqlRestClient.post().uri("/tpcc/epoxy/mysql/dump").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/pg/dump").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/epoxy/pg/dump").body(params).retrieve().toBodilessEntity();
+        }, "dump TPC-C databases", getClass());
     }
 
     public void dropTables(int warehouses) {
@@ -66,6 +66,18 @@ public class TpccRootService extends RootService {
         mysqlRestClient.post().uri("/tpcc/epoxy/mysql/drop-tables").body(params).retrieve().toBodilessEntity();
         pgRestClient.post().uri("/tpcc/pg/drop-tables").body(params).retrieve().toBodilessEntity();
         pgRestClient.post().uri("/tpcc/epoxy/pg/drop-tables").body(params).retrieve().toBodilessEntity();
+    }
+
+    public void resetAndDump(int warehouses) {
+        Routines.timeIt(() -> {
+            MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+            params.add("warehouses", String.valueOf(warehouses));
+
+            mysqlRestClient.post().uri("/tpcc/mysql/reset-and-dump").body(params).retrieve().toBodilessEntity();
+            mysqlRestClient.post().uri("/tpcc/epoxy/mysql/reset-and-dump").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/pg/reset-and-dump").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/epoxy/pg/reset-and-dump").body(params).retrieve().toBodilessEntity();
+        }, "reset and dump TPC-C databases", getClass());
     }
 
     @GlobalTransactional(timeoutMills = 10000)

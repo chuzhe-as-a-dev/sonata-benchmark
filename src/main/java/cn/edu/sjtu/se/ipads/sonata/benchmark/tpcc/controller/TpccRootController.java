@@ -31,18 +31,23 @@ public class TpccRootController {
     }
 
     @PostMapping("/restore")
-    public void restore(int warehouseId) {
-        tpccRootService.restore(warehouseId);
+    public void restore(int warehouses) {
+        tpccRootService.restore(warehouses);
     }
 
-    @PostMapping("/reset-and-dump")
-    public void resetAndDump(int warehouses) {
-        tpccRootService.resetAndDump(warehouses);
+    @PostMapping("/dump")
+    public void dump(int warehouses) {
+        tpccRootService.dump(warehouses);
     }
 
     @PostMapping("/drop-tables")
     public void dropTables(int warehouses) {
         tpccRootService.dropTables(warehouses);
+    }
+
+    @PostMapping("/reset-and-dump")
+    public void resetAndDump(int warehouses) {
+        tpccRootService.resetAndDump(warehouses);
     }
 
     @PostMapping("/unit-of-work")
