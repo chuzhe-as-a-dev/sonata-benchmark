@@ -34,16 +34,16 @@ public class TpccRootService extends RootService {
         }, "loading TPC-C databases", getClass());
     }
 
-    public void restore(int restoreDumpWarehouseNum) {
+    public void restore(int warehouses) {
         Routines.timeIt(() -> {
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-            params.add("warehouses", String.valueOf(restoreDumpWarehouseNum));
+            params.add("warehouses", String.valueOf(warehouses));
 
             mysqlRestClient.post().uri("/tpcc/mysql/restore").body(params).retrieve().toBodilessEntity();
             mysqlRestClient.post().uri("/tpcc/epoxy/mysql/restore").body(params).retrieve().toBodilessEntity();
             pgRestClient.post().uri("/tpcc/pg/restore").body(params).retrieve().toBodilessEntity();
             pgRestClient.post().uri("/tpcc/epoxy/pg/restore").body(params).retrieve().toBodilessEntity();
-        }, "restoring TPC-C databases with %d-warehouse dump files", getClass());
+        }, "restoring TPC-C databases with %d-warehouse dump files".formatted(warehouses), getClass());
     }
 
     public void dump(int warehouses) {
