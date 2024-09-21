@@ -12,7 +12,10 @@ import org.springframework.util.MultiValueMap;
 
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -27,7 +30,7 @@ public class TpccBenchmarkService extends BenchmarkService {
     public void init(Duration warmUp, Duration measure, Duration coolDown, int concurrency, int pgPercentage, Mode mode,
             int warehouses, int partitions, int remoteItemChance, boolean clearHistories, int newOrderPercentage,
             int paymentPercentage, int orderStatusPercentage, int deliveryPercentage, int stockLevelPercentage,
-            Optional<Integer> restoreDumpWarehouseNum) {
+            boolean initDb) {
 
         if (remoteItemChance < 0 || remoteItemChance > 100) {
             throw new IllegalArgumentException(
@@ -54,12 +57,12 @@ public class TpccBenchmarkService extends BenchmarkService {
                     partitions);
         }
 
-        MultiValueMap<String, String> initParams = new LinkedMultiValueMap<>();
-        initParams.add("warehouses", String.valueOf(warehouses));
-        initParams.add("clearHistories", String.valueOf(clearHistories));
-        restoreDumpWarehouseNum.ifPresent(
-                integer -> initParams.add("restoreDumpWarehouseNum", String.valueOf(integer)));
-        aggregateClient.post().uri("/tpcc/init").body(initParams).retrieve().toBodilessEntity();
+        if (initDb) {
+            MultiValueMap<String, String> initParams = new LinkedMultiValueMap<>();
+            initParams.add("warehouses", String.valueOf(warehouses));
+            initParams.add("clearHistories", String.valueOf(clearHistories));
+            aggregateClient.post().uri("/tpcc/init").body(initParams).retrieve().toBodilessEntity();
+        }
 
         setups = new ArrayList<>();
         var workloadSetup = new Setup.Workload(warehouses, partitions, pgPercentage, remoteItemChance);

@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/tpcc")
@@ -28,11 +27,11 @@ public class TpccBenchmarkController {
             @RequestParam("measure") Duration measure, @RequestParam("coolDown") Duration coolDown, int concurrency,
             int pgPercentage, Mode mode, int warehouses, int partitions, int remoteItemChance, boolean clearHistories,
             int newOrderPercentage, int paymentPercentage, int orderStatusPercentage, int deliveryPercentage,
-            int stockLevelPercentage, Optional<Integer> restoreDumpWarehouseNum) {
+            int stockLevelPercentage, boolean initDb) {
         try {
             tpccBenchmarkService.init(warmUp, measure, coolDown, concurrency, pgPercentage, mode, warehouses,
                     partitions, remoteItemChance, clearHistories, newOrderPercentage, paymentPercentage,
-                    orderStatusPercentage, deliveryPercentage, stockLevelPercentage, restoreDumpWarehouseNum);
+                    orderStatusPercentage, deliveryPercentage, stockLevelPercentage, initDb);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(new RunResult(e.getMessage(), 0, null));
         }
