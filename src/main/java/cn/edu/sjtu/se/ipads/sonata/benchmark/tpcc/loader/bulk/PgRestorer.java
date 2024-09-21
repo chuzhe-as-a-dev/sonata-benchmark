@@ -31,7 +31,8 @@ public abstract class PgRestorer implements Restorer {
         command.add("psql");
         command.add("--user=" + dataSourceProperties.getUsername());
         command.add("--dbname=" + DbName);
-        command.add("--file=" + dumpFile(warehouses));
+	command.add("--host=localhost");
+	command.add("--file=" + dumpFile(warehouses));
 
         // Create a process builder to execute the command
         ProcessBuilder pb = new ProcessBuilder(command);
