@@ -19,18 +19,18 @@ public class TpccRootController {
     }
 
     @PostMapping("/init")
-    public void init(int warehouses, boolean clearHistories) {
+    public void init(int warehouses, boolean clearHistories) throws Exception {
         tpccRootService.init(warehouses, clearHistories);
         tpccRootService.prepareDummyTable();
     }
 
     @PostMapping("/restore")
-    public void restore(int warehouses) {
+    public void restore(int warehouses) throws Exception {
         tpccRootService.restore(warehouses);
     }
 
     @PostMapping("/dump")
-    public void dump(int warehouses) {
+    public void dump(int warehouses) throws Exception {
         tpccRootService.dump(warehouses);
     }
 
@@ -40,7 +40,7 @@ public class TpccRootController {
     }
 
     @PostMapping("/reset-and-dump")
-    public void resetAndDump(int warehouses) {
+    public void resetAndDump(int warehouses) throws Exception {
         tpccRootService.resetAndDump(warehouses);
     }
 
