@@ -48,6 +48,7 @@ public abstract class MysqlDumper implements Dumper {
             command.add(tables.history(wId));
             command.add(tables.order(wId));
             command.add(tables.newOrder(wId));
+            command.add(tables.orderLine(wId));
         }
 
         // Create a process builder to execute the command

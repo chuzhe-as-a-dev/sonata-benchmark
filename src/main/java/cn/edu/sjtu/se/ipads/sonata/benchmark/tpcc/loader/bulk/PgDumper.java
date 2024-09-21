@@ -48,6 +48,7 @@ public abstract class PgDumper implements Dumper {
             command.add("--table=" + tables.history(wId));
             command.add("--table=" + tables.order(wId));
             command.add("--table=" + tables.newOrder(wId));
+            command.add("--table=" + tables.orderLine(wId));
         }
 
         // Create a process builder to execute the command
