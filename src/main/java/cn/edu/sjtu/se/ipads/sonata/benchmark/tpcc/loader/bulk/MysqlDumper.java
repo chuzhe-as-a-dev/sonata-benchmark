@@ -64,6 +64,7 @@ public abstract class MysqlDumper implements Dumper {
             log.info("MySQL dump completed successfully.");
         } else {
             log.error("MySQL dump failed with exit code: {}", exitCode);
+            log.error("stderr: {}", process.getErrorStream().toString());
         }
 
     }

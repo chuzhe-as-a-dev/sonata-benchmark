@@ -47,6 +47,7 @@ public abstract class PgRestorer implements Restorer {
             log.info("PostgreSQL restore completed successfully.");
         } else {
             log.error("PostgreSQL restore failed with exit code: {}", exitCode);
+            log.error("stderr: {}", process.getErrorStream().toString());
         }
     }
 

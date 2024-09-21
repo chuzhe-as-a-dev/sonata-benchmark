@@ -45,6 +45,7 @@ public abstract class MysqlRestorer implements Restorer {
             log.info("MySQL restore completed successfully.");
         } else {
             log.error("MySQL restore failed with exit code: {}", exitCode);
+            log.error("stderr: {}", process.getErrorStream().toString());
         }
     }
 

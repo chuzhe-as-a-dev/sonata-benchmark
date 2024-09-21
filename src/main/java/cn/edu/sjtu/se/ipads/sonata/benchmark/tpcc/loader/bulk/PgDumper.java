@@ -64,6 +64,7 @@ public abstract class PgDumper implements Dumper {
             log.info("PostgreSQL dump completed successfully.");
         } else {
             log.error("PostgreSQL dump failed with exit code: {}", exitCode);
+            log.error("stderr: {}", process.getErrorStream().toString());
         }
     }
 
