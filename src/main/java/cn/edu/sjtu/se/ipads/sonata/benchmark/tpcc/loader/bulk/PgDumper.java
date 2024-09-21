@@ -36,6 +36,7 @@ public abstract class PgDumper implements Dumper {
         command.add("pg_dump");
         command.add("--user=" + dataSourceProperties.getUsername());
         command.add("--dbname=" + DbName);
+        command.add("--host=localhost");
         command.add("--file=" + dumpFile(warehouses));
 
         for (int wId = 1; wId <= warehouses; wId++) {
