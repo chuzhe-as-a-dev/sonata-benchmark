@@ -30,6 +30,11 @@ public class TpccRootController {
         tpccRootService.prepareDummyTable();
     }
 
+    @PostMapping("/restore")
+    public void restore(int warehouseId) {
+        tpccRootService.restore(warehouseId);
+    }
+
     @PostMapping("/reset-and-dump")
     public void resetAndDump(int warehouses) {
         tpccRootService.resetAndDump(warehouses);
@@ -46,21 +51,21 @@ public class TpccRootController {
     }
 
     @PostMapping("/unit-of-work-local-txn")
-    public boolean workUnitLocalTxn(@RequestBody WorkRequest request) throws Throwable {
+    public boolean workUnitLocalTxn(@RequestBody WorkRequest request) {
         return tpccRootService.doWork(request.setup, request.type, true, false);
     }
 
     @PostMapping("/unit-of-work-global-txn")
-    public boolean workUnitGlobalTxn(@RequestBody WorkRequest request) throws Throwable {
+    public boolean workUnitGlobalTxn(@RequestBody WorkRequest request) {
         return workUnitGlobalTxnImpl(request, false);
     }
 
     @PostMapping("/unit-of-work-ticket")
-    public boolean workUnitTicket(@RequestBody WorkRequest request) throws Throwable {
+    public boolean workUnitTicket(@RequestBody WorkRequest request) {
         return workUnitGlobalTxnImpl(request, true);
     }
 
-    private boolean workUnitGlobalTxnImpl(WorkRequest request, boolean callTicket) throws Throwable {
+    private boolean workUnitGlobalTxnImpl(WorkRequest request, boolean callTicket) {
         try {
             tpccRootService.doWorkGlobalTxn(request.setup, request.type, callTicket);
             return true;
