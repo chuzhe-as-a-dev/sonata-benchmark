@@ -25,7 +25,6 @@ public class EpoxyTxnTemplate extends OutboundService {
         jdbcClient = JdbcClient.create(pgDataSource);
         transactionTemplate = new TransactionTemplate(transactionManager);
         transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
-        transactionTemplate.setTimeout(5);
     }
 
     public void execute(EpoxyTxnCallback callback) {
