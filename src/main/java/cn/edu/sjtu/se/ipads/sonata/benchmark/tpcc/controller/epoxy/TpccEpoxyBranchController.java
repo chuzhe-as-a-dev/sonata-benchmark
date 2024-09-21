@@ -27,6 +27,7 @@ public class TpccEpoxyBranchController {
 
     @PostMapping("/restore")
     public void restore(int warehouses) throws Exception {
+        service.dropTables(warehouses);
         service.restore(warehouses);
     }
 

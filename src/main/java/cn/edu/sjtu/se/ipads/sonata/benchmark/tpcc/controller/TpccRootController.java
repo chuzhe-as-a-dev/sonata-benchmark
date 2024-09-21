@@ -9,8 +9,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Optional;
-
 @RestController
 @RequestMapping("/tpcc")
 public class TpccRootController {
@@ -21,12 +19,8 @@ public class TpccRootController {
     }
 
     @PostMapping("/init")
-    public void init(int warehouses, boolean clearHistories, Optional<Integer> restoreDumpWarehouseNum) {
-        if (restoreDumpWarehouseNum.isPresent()) {
-            tpccRootService.restore(restoreDumpWarehouseNum.get());
-        } else {
-            tpccRootService.init(warehouses, clearHistories);
-        }
+    public void init(int warehouses, boolean clearHistories) {
+        tpccRootService.init(warehouses, clearHistories);
         tpccRootService.prepareDummyTable();
     }
 

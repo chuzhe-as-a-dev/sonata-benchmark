@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Optional;
 
+@SuppressWarnings("unused")
 public class TpccBranchController extends MindfulController {
     private final TpccBranchService service;
 
@@ -31,6 +32,7 @@ public class TpccBranchController extends MindfulController {
 
     @PostMapping("/restore")
     public void restore(int warehouses) throws Exception {
+        service.dropTables(warehouses);
         service.restore(warehouses);
     }
 
