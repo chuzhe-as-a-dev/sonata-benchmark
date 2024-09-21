@@ -78,7 +78,7 @@ def mysql_druid_warm_up(url):
         "writesPerBranch": "1",
     }
 
-    print("Running warm-up request...", end="")
+    print("Running warm-up request... ", end="")
     response = requests.post(url, data=request_data_template)
     if response.status_code != 200:
         print("Warm-up failed with status code", response.status_code)
