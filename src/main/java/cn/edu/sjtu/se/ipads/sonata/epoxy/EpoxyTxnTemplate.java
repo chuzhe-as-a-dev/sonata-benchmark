@@ -4,7 +4,10 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxyBranchFailureException;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxyValidationFailureException;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
+import org.postgresql.util.PSQLException;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -29,6 +32,7 @@ public class EpoxyTxnTemplate extends OutboundService {
 
     public void execute(EpoxyTxnCallback callback) {
         transactionTemplate.execute(new TransactionCallbackWithoutResult() {
+
             @Override
             protected void doInTransactionWithoutResult(TransactionStatus status) {
                 PrimaryTxnContext context = callback.begin(jdbcClient);
@@ -46,7 +50,17 @@ public class EpoxyTxnTemplate extends OutboundService {
                     if (!context.validateSecondaries(mysqlRestClient, pgRestClient)) {
                         throw new EpoxyValidationFailureException(context);
                     }
-                } catch (EpoxyBranchFailureException | EpoxyValidationFailureException e) {
+                } catch (UncategorizedSQLException e) {
+                    // PG serialization failure
+                    if (e.getCause() instanceof PSQLException &&
+                        ((PSQLException) e.getCause()).getSQLState().equals("25P02") &&
+                        e.getCause().getCause() instanceof PSQLException &&
+                        ((PSQLException) e.getCause().getCause()).getSQLState().equals("40001")) {
+                        context.rollbackSecondaries(mysqlRestClient, pgRestClient);
+                        throw new GlobalTransactionRollbackException(e);
+                    }
+                } catch (PessimisticLockingFailureException // another form of PG serialization failure
+                         | EpoxyBranchFailureException | EpoxyValidationFailureException e) {
                     context.rollbackSecondaries(mysqlRestClient, pgRestClient);
                     throw new GlobalTransactionRollbackException(e);
                 } catch (Exception e) {
@@ -56,6 +70,7 @@ public class EpoxyTxnTemplate extends OutboundService {
 
                 context.commitSecondaries(mysqlRestClient, pgRestClient);
             }
+
         });
     }
 

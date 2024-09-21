@@ -59,7 +59,8 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         super(tables, dataSource, dbType);
     }
 
-    public PrologueResult prologue(SecondaryTxnContext secondaryTxnContext, NewOrder.Context context) throws Exception {
+    public NewOrder.PrologueResult prologue(SecondaryTxnContext secondaryTxnContext,
+            NewOrder.Context context) throws Exception {
         var warehouseId = context.warehouseId();
         var districtId = context.districtId();
         var customerId = context.customerId();
@@ -81,7 +82,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         var orderLines = handlePartitionItems(secondaryTxnContext, warehouseId, districtId, d_next_o_id,
                 partitionLocalItems);
 
-        return new PrologueResult(d_next_o_id, orderLines);
+        return new NewOrder.PrologueResult(d_next_o_id, orderLines);
     }
 
     public void epilogue(SecondaryTxnContext secondaryTxnContext, NewOrder.Context context,
@@ -264,6 +265,4 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         });
     }
 
-    public record PrologueResult(int orderId, List<OrderLine> partitionLocalOrderLines) {
-    }
 }

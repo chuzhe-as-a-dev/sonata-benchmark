@@ -3,42 +3,36 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
-import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
-import java.util.Optional;
-import java.util.function.Function;
 
 public class Payment extends Transaction {
+
     private final CustomerFinder customerFinder;
     // language=GenericSQL
     public String updateWarehouse = """
             update %s
                set w_ytd = w_ytd + :amount
              where w_id = :w_id""";
-
     // language=GenericSQL
     public String getWarehouse = """
             select w_street_1, w_street_2, w_city, w_state, w_zip, w_name
               from %s
              where w_id = :w_id""";
-
     // language=GenericSQL
     public String updateDistrict = """
             update %s
                set d_ytd = d_ytd + :amount
              where d_w_id = :d_w_id
                and d_id = :d_id""";
-
     // language=GenericSQL
     public String getDistrict = """
             select d_street_1, d_street_2, d_city, d_state, d_zip, d_name
               from %s
              where d_w_id = :d_w_id
                and d_id = :d_id""";
-
     // language=GenericSQL
     public String getCustomerData = """
             select c_data
@@ -46,7 +40,6 @@ public class Payment extends Transaction {
              where c_w_id = :c_w_id
                and c_d_id = :c_d_id
                and c_id = :c_id""";
-
     // language=GenericSQL
     public String updateCustomerWithData = """
             update %s
@@ -57,7 +50,6 @@ public class Payment extends Transaction {
              where c_w_id = :c_w_id
                and c_d_id = :c_d_id
                and c_id = :c_id""";
-
     // language=GenericSQL
     public String updateCustomer = """
             update %s
@@ -67,49 +59,79 @@ public class Payment extends Transaction {
              where c_w_id = :c_w_id
                and c_d_id = :c_d_id
                and c_id = :c_id""";
-
     // language=GenericSQL
     public String insertHistory = """
             insert into %s (h_c_d_id, h_c_w_id, h_c_id, h_d_id, h_w_id, h_date, h_amount, h_data)
             values (:h_c_d_id, :h_c_w_id, :h_c_id, :h_d_id, :h_w_id, :h_date, :h_amount, :h_data)""";
+
 
     public Payment(Tables tables, DataSource dataSource) {
         super(tables, dataSource);
         customerFinder = new CustomerFinder(tables, dataSource);
     }
 
-    public void run(int warehouseId, int numWarehouses, int numPartitions,
-            Function<RemoteWork, Optional<CustomerFinder.Customer>> remoter) {
+    public static Context makeContext(int warehouseId, int numWarehouses, int numPartitions) {
         int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
         int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
         float paymentAmount = (float) (Routines.randomNumber(100, 500000) / 100.0);
+
+        int x = numWarehouses > 1 ? Routines.randomNumber(1, 100) : 0;  // same x!
+        int customerDistrictId = getCustomerDistrictId(districtId, x);
+        int customerWarehouseId = getCustomerWarehouseId(warehouseId, numWarehouses, x);
+        int customerPartitionId = Routines.getPartitionId(customerWarehouseId, numPartitions);
+
+        return new Context(partitionId, warehouseId, districtId, paymentAmount, customerDistrictId, customerWarehouseId,
+                customerPartitionId);
+    }
+
+    private static int getCustomerDistrictId(int districtId, int x) {
+        if (x <= 85) {
+            return districtId;
+        } else {
+            return Routines.randomNumber(1, Constants.DIST_PER_WH);
+        }
+    }
+
+    private static int getCustomerWarehouseId(int w_id, int numWarehouses, int x) {
+        int customerWarehouseId;
+        if (x <= 85) {
+            customerWarehouseId = w_id;
+        } else {
+            do {
+                customerWarehouseId = Routines.randomNumber(1, numWarehouses);
+            } while (customerWarehouseId == w_id && numWarehouses > 1);
+        }
+        return customerWarehouseId;
+    }
+
+    public Payment.Context prologue(Payment.Context context) {
+        int warehouseId = context.warehouseId;
+        int districtId = context.districtId;
+        float paymentAmount = context.paymentAmount;
 
         updateWarehouse(warehouseId, paymentAmount);
         String warehouseName = getWarehouseReturningName(warehouseId);
         updateDistrict(warehouseId, districtId, paymentAmount);
         String districtName = getDistrict(warehouseId, districtId);
 
-        int x = numWarehouses > 1 ? Routines.randomNumber(1, 100) : 0;  // same x!
-        int customerDistrictId = getCustomerDistrictId(districtId, x);
-        int customerWarehouseId = getCustomerWarehouseId(warehouseId, numWarehouses, x);
+        context.warehouseName = warehouseName;
+        context.districtName = districtName;
 
+        return context;
+    }
 
-        CustomerFinder.Customer customer;
-        int customerPartitionId = Routines.randomNumber(customerWarehouseId, numPartitions);
-        if (customerPartitionId != partitionId) {
-            var work = new RemoteWork(customerPartitionId, customerWarehouseId, customerDistrictId, paymentAmount,
-                    warehouseId, districtId);
-            var optionalCustomer = remoter.apply(work);
-            if (optionalCustomer.isEmpty()) {
-                throw new GlobalTransactionRollbackException("Payment abort due to remote customer failure");
-            }
-            customer = optionalCustomer.get();
-        } else {
-            customer = handleCustomer(customerWarehouseId, customerDistrictId, paymentAmount, warehouseId, districtId);
-        }
+    public void epilogue(Payment.Context context) {
+        int warehouseId = context.warehouseId;
+        int districtId = context.districtId;
+        float paymentAmount = context.paymentAmount;
+        String warehouseName = context.warehouseName;
+        String districtName = context.districtName;
+        int customerDistrictId = context.customerDistrictId;
+        int customerWarehouseId = context.customerWarehouseId;
+        int customerId = context.customerId;
 
         insertHistory(warehouseId, districtId, customerDistrictId, customerWarehouseId, paymentAmount, warehouseName,
-                districtName, customer.c_id);
+                districtName, customerId);
     }
 
     public CustomerFinder.Customer handleCustomer(int customerWarehouseId, int customerDistrictId, float paymentAmount,
@@ -131,26 +153,6 @@ public class Payment extends Transaction {
         }
 
         return customer;
-    }
-
-    private int getCustomerDistrictId(int districtId, int x) {
-        if (x <= 85) {
-            return districtId;
-        } else {
-            return Routines.randomNumber(1, Constants.DIST_PER_WH);
-        }
-    }
-
-    private int getCustomerWarehouseId(int w_id, int numWarehouses, int x) {
-        int customerWarehouseId;
-        if (x <= 85) {
-            customerWarehouseId = w_id;
-        } else {
-            do {
-                customerWarehouseId = Routines.randomNumber(1, numWarehouses);
-            } while (customerWarehouseId == w_id && numWarehouses > 1);
-        }
-        return customerWarehouseId;
     }
 
     private void updateWarehouse(int w_id, float paymentAmount) {
@@ -267,5 +269,37 @@ public class Payment extends Transaction {
 
     public record RemoteWork(int customerPartitionId, int customerWarehouseId, int customerDistrictId,
                              float paymentAmount, int paymentWarehouseId, int paymentDistrictId) {
+    }
+
+    public static class Context {
+        public final int partitionId;
+        public final int warehouseId;
+        public final int districtId;
+        public final float paymentAmount;
+        public final int customerDistrictId;
+        public final int customerWarehouseId;
+        public final int customerPartitionId;
+
+        // populate in prologue
+        public String warehouseName;
+        public String districtName;
+
+        // populate in handleCustomer
+        public int customerId;
+
+        public Context(int partitionId, int warehouseId, int districtId, float paymentAmount, int customerDistrictId,
+                int customerWarehouseId, int customerPartitionId) {
+            this.partitionId = partitionId;
+            this.warehouseId = warehouseId;
+            this.districtId = districtId;
+            this.paymentAmount = paymentAmount;
+            this.customerDistrictId = customerDistrictId;
+            this.customerWarehouseId = customerWarehouseId;
+            this.customerPartitionId = customerPartitionId;
+        }
+
+        public boolean isPartitionLocalCustomer() {
+            return customerPartitionId == partitionId;
+        }
     }
 }

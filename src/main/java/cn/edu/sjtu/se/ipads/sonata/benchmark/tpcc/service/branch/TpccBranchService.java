@@ -9,6 +9,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.*;
+import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import cn.edu.sjtu.se.ipads.sonata.ticket.Routine;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
@@ -81,7 +82,19 @@ public abstract class TpccBranchService extends OutboundService {
             ticketRoutine.takeTicket(partitionId, ts);
         }
 
-        newOrder.run(warehouseId, numWarehouses, numPartitions, remoteItemChance, work -> {
+        var context = NewOrder.makeContext(warehouseId, numWarehouses, numPartitions, remoteItemChance);
+        var prologueResult = newOrder.prologue(context);
+        if (context.partitionRemoteItems().isEmpty()) {
+            newOrder.epilogue(context, prologueResult.partitionLocalOrderLines());
+            return;
+        }
+
+        List<OrderLine> orderLines = prologueResult.partitionLocalOrderLines();
+
+        for (var entry : context.partitionRemoteItems().entrySet()) {
+            var work = new NewOrder.PartitionWork(warehouseId, context.districtId(), prologueResult.orderId(),
+                    entry.getKey(), entry.getValue());
+
             boolean callPg = Routines.atPg(work.partitionId(), numPartitions, pgPercentage);
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
             String url = callPg ? "/tpcc/pg/new-order-remote" : "/tpcc/mysql/new-order-remote";
@@ -93,17 +106,22 @@ public abstract class TpccBranchService extends OutboundService {
 
             var typeRef = new ParameterizedTypeReference<Optional<List<OrderLine>>>() {
             };
-            Optional<List<OrderLine>> result;
+            Optional<List<OrderLine>> remoteResult;
             if (ts != null) {
                 var body = new WithTicket<>(ts, work);
-                result = client.post().uri(url).body(body).retrieve().body(typeRef);
+                remoteResult = client.post().uri(url).body(body).retrieve().body(typeRef);
             } else {
-                result = client.post().uri(url).body(work).retrieve().body(typeRef);
+                remoteResult = client.post().uri(url).body(work).retrieve().body(typeRef);
             }
+            Objects.requireNonNull(remoteResult, "TPC-C new-order-remote response body unavailable");
 
-            Objects.requireNonNull(result, "TPC-C new-order-remote response body unavailable");
-            return result;
-        });
+            if (remoteResult.isEmpty()) {
+                throw new GlobalTransactionRollbackException("New order abort due to remote order line failure");
+            }
+            orderLines.addAll(remoteResult.get());
+        }
+
+        newOrder.epilogue(context, orderLines);
     }
 
     public List<OrderLine> doNewOrderRemote(NewOrder.PartitionWork work, Long ts) {
@@ -131,7 +149,22 @@ public abstract class TpccBranchService extends OutboundService {
             ticketRoutine.takeTicket(partitionId, ts);
         }
 
-        payment.run(warehouseId, numWarehouses, numPartitions, work -> {
+        var context = Payment.makeContext(warehouseId, numWarehouses, numPartitions);
+        int districtId = context.districtId;
+        float paymentAmount = context.paymentAmount;
+        int customerDistrictId = context.customerDistrictId;
+        int customerWarehouseId = context.customerWarehouseId;
+        int customerPartitionId = context.customerPartitionId;
+
+        context = payment.prologue(context);
+
+        CustomerFinder.Customer customer;
+        if (context.isPartitionLocalCustomer()) {
+            customer = payment.handleCustomer(customerWarehouseId, customerDistrictId, paymentAmount, warehouseId,
+                    districtId);
+        } else {
+            var work = new Payment.RemoteWork(customerPartitionId, customerWarehouseId, customerDistrictId,
+                    paymentAmount, warehouseId, districtId);
             boolean callPg = Routines.atPg(work.customerPartitionId(), numPartitions, pgPercentage);
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
             String url = callPg ? "/tpcc/pg/payment-remote" : "/tpcc/mysql/payment-remote";
@@ -141,19 +174,26 @@ public abstract class TpccBranchService extends OutboundService {
                 url += "-txn";
             }
 
+            Optional<CustomerFinder.Customer> customerResult;
             var typeRef = new ParameterizedTypeReference<Optional<CustomerFinder.Customer>>() {
             };
             if (ts != null) {
                 var body = new WithTicket<>(ts, work);
-                var result = client.post().uri(url).body(body).retrieve().body(typeRef);
-                Objects.requireNonNull(result, "TPC-C payment-remote response body unavailable");
-                return result;
+                customerResult = client.post().uri(url).body(body).retrieve().body(typeRef);
+                Objects.requireNonNull(customerResult, "TPC-C payment-remote response body unavailable");
             } else {
-                var result = client.post().uri(url).body(work).retrieve().body(typeRef);
-                Objects.requireNonNull(result, "TPC-C payment-remote response body unavailable");
-                return result;
+                customerResult = client.post().uri(url).body(work).retrieve().body(typeRef);
+                Objects.requireNonNull(customerResult, "TPC-C payment-remote response body unavailable");
             }
-        });
+
+            if (customerResult.isEmpty()) {
+                throw new GlobalTransactionRollbackException("Payment abort due to remote customer failure");
+            }
+            customer = customerResult.get();
+        }
+
+        context.customerId = customer.c_id;
+        payment.epilogue(context);
     }
 
     public CustomerFinder.Customer doPaymentRemote(Payment.RemoteWork work, Long ts) {

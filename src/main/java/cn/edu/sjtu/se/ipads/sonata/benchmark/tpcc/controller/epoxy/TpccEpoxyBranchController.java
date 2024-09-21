@@ -4,8 +4,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy.TpccEpoxyBranchService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.EpoxyNewOrder;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.EpoxyPayment;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,7 +46,7 @@ public class TpccEpoxyBranchController {
     }
 
     @PostMapping("/new-order-prologue")
-    public WithBranchResult<EpoxyNewOrder.PrologueResult> newOrderPrologue(
+    public WithBranchResult<NewOrder.PrologueResult> newOrderPrologue(
             @RequestBody WithTxnContext<NewOrder.Context> req) throws Exception {
         return service.newOrderPrologue(req);
     }
@@ -65,20 +64,20 @@ public class TpccEpoxyBranchController {
     }
 
     @PostMapping("/payment-prologue")
-    public WithBranchResult<EpoxyPayment.Context> paymentPrologue(
-            @RequestBody WithTxnContext<EpoxyPayment.Context> req) throws Exception {
+    public WithBranchResult<Payment.Context> paymentPrologue(
+            @RequestBody WithTxnContext<Payment.Context> req) throws Exception {
         return service.paymentPrologue(req);
     }
 
     @PostMapping("/payment-remote")
-    public WithBranchResult<EpoxyPayment.Context> paymentRemote(
-            @RequestBody WithTxnContext<EpoxyPayment.Context> req) throws Exception {
+    public WithBranchResult<Payment.Context> paymentRemote(
+            @RequestBody WithTxnContext<Payment.Context> req) throws Exception {
         return service.paymentRemote(req);
     }
 
     @PostMapping("/payment-epilogue")
     public WithBranchResult<Void> paymentEpilogue(
-            @RequestBody WithTxnContext<EpoxyPayment.Context> req) throws Exception {
+            @RequestBody WithTxnContext<Payment.Context> req) throws Exception {
         return service.paymentEpilogue(req);
     }
 

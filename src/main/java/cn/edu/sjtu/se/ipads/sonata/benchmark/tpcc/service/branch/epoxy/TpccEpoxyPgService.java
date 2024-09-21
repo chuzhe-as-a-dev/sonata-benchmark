@@ -1,15 +1,14 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.PgDumper;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.PgRestorer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.PgEpoxyTables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.PgTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Transaction;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.EpoxyNewOrder;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.EpoxyPayment;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.*;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnCallback;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnTemplate;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
@@ -31,11 +30,26 @@ import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines.*;
 @Service
 public class TpccEpoxyPgService extends TpccEpoxyBranchService {
 
+    private final NewOrder newOrder;
+    private final Payment payment;
+    private final Delivery delivery;
+    private final OrderStatus orderStatus;
+    private final StockLevel stockLevel;
+
     private final EpoxyTxnTemplate epoxyTxnTemplate;
 
     public TpccEpoxyPgService(Loader.PgEpoxy loader, PgDumper.Epoxy dumper, PgRestorer.Epoxy restorer,
-            @Qualifier("pgDataSource") DataSource dataSource, PgEpoxyTables tables, EpoxyTxnTemplate epoxyTxnTemplate) {
-        super(loader, dumper, restorer, dataSource, tables, DbType.PG);
+            @Qualifier("pgDataSource") DataSource dataSource, PgEpoxyTables epoxyTables,
+            EpoxyTxnTemplate epoxyTxnTemplate, PgTables ordinaryTables) {
+        super(loader, dumper, restorer, dataSource, epoxyTables, DbType.PG);
+
+        // for local colocated branches
+        this.newOrder = new NewOrder(ordinaryTables, dataSource);
+        this.payment = new Payment(ordinaryTables, dataSource);
+        this.delivery = new Delivery(ordinaryTables, dataSource);
+        this.orderStatus = new OrderStatus(ordinaryTables, dataSource);
+        this.stockLevel = new StockLevel(ordinaryTables, dataSource);
+
         this.epoxyTxnTemplate = epoxyTxnTemplate;
 
         // Aborting uncommitted prepared only here (not every time init is called), due to sharing helpers whose life
@@ -90,7 +104,6 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             Stage nextStage = Stage.PROLOGUE;
             List<NewOrder.PartitionWork> remotePartitionWorks;
             int nextPartitionWork = 0;
-            boolean doneOneLocalPgBranch = false;
 
             @Override
             protected boolean hasNext() {
@@ -105,13 +118,19 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         String url = callPg ? "/tpcc/epoxy/pg/new-order-prologue" : "/tpcc/epoxy/mysql/new-order-prologue";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
-                        WithBranchResult<EpoxyNewOrder.PrologueResult> result;
-                        var req = primaryTxnContext.wrap(context);
-                        if (callPg && !doneOneLocalPgBranch && primaryColocatedPartition(partitionId)) {
-                            result = newOrderPrologue(req);
-                            doneOneLocalPgBranch = true;
+                        WithBranchResult<NewOrder.PrologueResult> result;
+                        if (callPg && primaryColocatedPartition(partitionId)) {
+                            NewOrder.PrologueResult prologueResult;
+                            try {
+                                prologueResult = newOrder.prologue(context);
+                                result = WithBranchResult.Result.EMPTY_SUCCESS.wrap(prologueResult);
+                            } catch (ItemNotFoundException e) {
+                                // only handle app errors, db failures is handled by epoxy template
+                                result = WithBranchResult.Result.EMPTY_FAILURE.wrap(null);
+                            }
                         } else {
-                            var typeRef = new ParameterizedTypeReference<WithBranchResult<EpoxyNewOrder.PrologueResult>>() {
+                            var req = primaryTxnContext.wrap(context);
+                            var typeRef = new ParameterizedTypeReference<WithBranchResult<NewOrder.PrologueResult>>() {
                             };
                             result = client.post().uri(url).body(req).retrieve().body(typeRef);
                             Objects.requireNonNull(result, "TPC-C epoxy new-order-prologue response body unavailable");
@@ -151,11 +170,17 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         WithBranchResult<List<OrderLine>> result;
-                        var req = primaryTxnContext.wrap(work);
-                        if (callPg && !doneOneLocalPgBranch && primaryColocatedPartition(remotePartitionId)) {
-                            result = newOrderRemote(req);
-                            doneOneLocalPgBranch = true;
+                        if (callPg && primaryColocatedPartition(remotePartitionId)) {
+                            List<OrderLine> orderLines;
+                            try {
+                                orderLines = newOrder.handlePartitionItems(work.orderWarehouseId(),
+                                        work.orderDistrictId(), work.orderId(), work.warehouseItems());
+                                result = WithBranchResult.Result.EMPTY_SUCCESS.wrap(orderLines);
+                            } catch (ItemNotFoundException e) {
+                                result = WithBranchResult.Result.EMPTY_FAILURE.wrap(null);
+                            }
                         } else {
+                            var req = primaryTxnContext.wrap(work);
                             var typeRef = new ParameterizedTypeReference<WithBranchResult<List<OrderLine>>>() {
                             };
                             result = client.post().uri(url).body(req).retrieve().body(typeRef);
@@ -180,11 +205,11 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         WithBranchResult<Void> result;
-                        var req = primaryTxnContext.wrap(new NewOrderEndRequest(context, orderLines));
-                        if (callPg && !doneOneLocalPgBranch && primaryColocatedPartition(partitionId)) {
-                            result = newOrderEpilogue(req);
-                            doneOneLocalPgBranch = true;
+                        if (callPg && primaryColocatedPartition(partitionId)) {
+                            newOrder.epilogue(context, orderLines);
+                            result = WithBranchResult.Result.EMPTY_SUCCESS.wrap(null);
                         } else {
+                            var req = primaryTxnContext.wrap(new NewOrderEndRequest(context, orderLines));
                             result = client.post().uri(url).body(req).retrieve().body(WithBranchResult.voidTypeRef);
                             Objects.requireNonNull(result, "TPC-C epoxy new-order-epilogue response body unavailable");
                         }
@@ -208,9 +233,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
         int partitionId = getPartitionId(warehouseId, numPartitions);
 
         return new EpoxyTxnCallback() {
-            EpoxyPayment.Context context = payment.makeContext(warehouseId, numWarehouses, numPartitions);
+            Payment.Context context = Payment.makeContext(warehouseId, numWarehouses, numPartitions);
             Stage nextStage = Stage.PROLOGUE;
-            boolean doneOneLocalPgBranch = false;
 
             @Override
             protected boolean hasNext() {
@@ -225,13 +249,13 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         String url = callPg ? "/tpcc/epoxy/pg/payment-prologue" : "/tpcc/epoxy/mysql/payment-prologue";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
-                        WithBranchResult<EpoxyPayment.Context> result;
-                        var req = primaryTxnContext.wrap(context);
-                        if (callPg && !doneOneLocalPgBranch && primaryColocatedPartition(partitionId)) {
-                            result = paymentPrologue(req);
-                            doneOneLocalPgBranch = true;
+                        WithBranchResult<Payment.Context> result;
+                        if (callPg && primaryColocatedPartition(partitionId)) {
+                            Payment.Context context_ = payment.prologue(context);
+                            result = WithBranchResult.Result.EMPTY_SUCCESS.wrap(context_);
                         } else {
-                            var typeRef = new ParameterizedTypeReference<WithBranchResult<EpoxyPayment.Context>>() {
+                            var req = primaryTxnContext.wrap(context);
+                            var typeRef = new ParameterizedTypeReference<WithBranchResult<Payment.Context>>() {
                             };
                             result = client.post().uri(url).body(req).retrieve().body(typeRef);
                             Objects.requireNonNull(result, "TPC-C epoxy payment-prologue response body unavailable");
@@ -256,13 +280,20 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         String url = callPg ? "/tpcc/epoxy/pg/payment-remote" : "/tpcc/epoxy/mysql/payment-remote";
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
-                        WithBranchResult<EpoxyPayment.Context> result;
-                        var req = primaryTxnContext.wrap(context);
-                        if (callPg && !doneOneLocalPgBranch && primaryColocatedPartition(context.customerPartitionId)) {
-                            result = paymentRemote(req);
-                            doneOneLocalPgBranch = true;
+                        WithBranchResult<Payment.Context> result;
+                        if (callPg && primaryColocatedPartition(context.customerPartitionId)) {
+                            int districtId = context.districtId;
+                            float paymentAmount = context.paymentAmount;
+                            int customerDistrictId = context.customerDistrictId;
+                            int customerWarehouseId = context.customerWarehouseId;
+
+                            var customer = payment.handleCustomer(customerWarehouseId, customerDistrictId,
+                                    paymentAmount, warehouseId, districtId);
+                            context.customerId = customer.c_id;
+                            result = WithBranchResult.Result.EMPTY_SUCCESS.wrap(context);
                         } else {
-                            var typeRef = new ParameterizedTypeReference<WithBranchResult<EpoxyPayment.Context>>() {
+                            var req = primaryTxnContext.wrap(context);
+                            var typeRef = new ParameterizedTypeReference<WithBranchResult<Payment.Context>>() {
                             };
                             result = client.post().uri(url).body(req).retrieve().body(typeRef);
                             Objects.requireNonNull(result, "TPC-C epoxy payment-remote response body unavailable");
@@ -283,11 +314,11 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         WithBranchResult<Void> result;
-                        var req = primaryTxnContext.wrap(context);
-                        if (callPg && !doneOneLocalPgBranch && primaryColocatedPartition(partitionId)) {
-                            result = paymentEpilogue(req);
-                            doneOneLocalPgBranch = true;
+                        if (callPg && primaryColocatedPartition(partitionId)) {
+                            payment.epilogue(context);
+                            result = WithBranchResult.Result.EMPTY_SUCCESS.wrap(null);
                         } else {
+                            var req = primaryTxnContext.wrap(context);
                             result = client.post().uri(url).body(req).retrieve().body(WithBranchResult.voidTypeRef);
                             Objects.requireNonNull(result, "TPC-C epoxy payment-epilogue response body unavailable");
                         }
@@ -327,10 +358,11 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                 RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                 WithBranchResult<Void> result;
-                var req = primaryTxnContext.wrap(warehouseId);
                 if (callPg && primaryColocatedPartition(partitionId)) {
-                    result = orderStatus(req);
+                    orderStatus.run(warehouseId);
+                    result = WithBranchResult.Result.EMPTY_SUCCESS.wrap(null);
                 } else {
+                    var req = primaryTxnContext.wrap(warehouseId);
                     result = client.post().uri(url).body(req).retrieve().body(WithBranchResult.voidTypeRef);
                     Objects.requireNonNull(result, "TPC-C epoxy order-status response body unavailable");
                 }
@@ -365,10 +397,11 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                 RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                 WithBranchResult<Void> result;
-                var req = primaryTxnContext.wrap(warehouseId);
                 if (callPg && primaryColocatedPartition(partitionId)) {
-                    result = delivery(req);
+                    delivery.run(warehouseId);
+                    result = WithBranchResult.Result.EMPTY_SUCCESS.wrap(null);
                 } else {
+                    var req = primaryTxnContext.wrap(warehouseId);
                     result = client.post().uri(url).body(req).retrieve().body(WithBranchResult.voidTypeRef);
                     Objects.requireNonNull(result, "TPC-C epoxy delivery response body unavailable");
                 }
@@ -404,10 +437,13 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                 RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                 WithBranchResult<Void> result;
-                var req = primaryTxnContext.wrap(setup.worker());
                 if (callPg && primaryColocatedPartition(partitionId)) {
-                    result = stockLevel(req);
+                    int lowerDistrictId = setup.worker().lowerDistrictId();
+                    int upperDistrictId = setup.worker().upperDistrictId();
+                    stockLevel.run(warehouseId, lowerDistrictId, upperDistrictId);
+                    result = WithBranchResult.Result.EMPTY_SUCCESS.wrap(null);
                 } else {
+                    var req = primaryTxnContext.wrap(setup.worker());
                     result = client.post().uri(url).body(req).retrieve().body(WithBranchResult.voidTypeRef);
                     Objects.requireNonNull(result, "TPC-C epoxy stock-level response body unavailable");
                 }

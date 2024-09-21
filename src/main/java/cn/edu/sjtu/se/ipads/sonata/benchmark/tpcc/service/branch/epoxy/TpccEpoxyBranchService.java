@@ -9,6 +9,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.*;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
@@ -72,12 +73,12 @@ public class TpccEpoxyBranchService extends OutboundService {
         loader.dropTables(warehouses);
     }
 
-    public WithBranchResult<EpoxyNewOrder.PrologueResult> newOrderPrologue(
+    public WithBranchResult<NewOrder.PrologueResult> newOrderPrologue(
             WithTxnContext<NewOrder.Context> req) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
         return secondaryTxnContext.doBranch(() -> {
             var context = req.wrapped();
-            EpoxyNewOrder.PrologueResult result;
+            NewOrder.PrologueResult result;
             try {
                 result = newOrder.prologue(secondaryTxnContext, context);
             } catch (ItemNotFoundException e) {
@@ -118,8 +119,8 @@ public class TpccEpoxyBranchService extends OutboundService {
         });
     }
 
-    public WithBranchResult<EpoxyPayment.Context> paymentPrologue(
-            WithTxnContext<EpoxyPayment.Context> req) throws Exception {
+    public WithBranchResult<Payment.Context> paymentPrologue(
+            WithTxnContext<Payment.Context> req) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
         return secondaryTxnContext.doBranch(() -> {
             var context = req.wrapped();
@@ -134,13 +135,13 @@ public class TpccEpoxyBranchService extends OutboundService {
         });
     }
 
-    public WithBranchResult<EpoxyPayment.Context> paymentRemote(
-            WithTxnContext<EpoxyPayment.Context> req) throws Exception {
+    public WithBranchResult<Payment.Context> paymentRemote(
+            WithTxnContext<Payment.Context> req) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
         return secondaryTxnContext.doBranch(() -> payment.handleCustomer(secondaryTxnContext, req.wrapped()));
     }
 
-    public WithBranchResult<Void> paymentEpilogue(WithTxnContext<EpoxyPayment.Context> req) throws Exception {
+    public WithBranchResult<Void> paymentEpilogue(WithTxnContext<Payment.Context> req) throws Exception {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
         return secondaryTxnContext.doBranch(() -> {
             payment.epilogue(secondaryTxnContext, req.wrapped());

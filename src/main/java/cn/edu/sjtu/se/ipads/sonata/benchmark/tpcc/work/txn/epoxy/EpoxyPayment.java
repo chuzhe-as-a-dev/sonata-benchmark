@@ -3,9 +3,8 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Customer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.District;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Warehouse;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
@@ -34,21 +33,7 @@ public class EpoxyPayment extends EpoxyTransaction {
         customerFinder = new EpoxyCustomerFinder(tables, dataSource);
     }
 
-    public Context makeContext(int warehouseId, int numWarehouses, int numPartitions) {
-        int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
-        int districtId = Routines.randomNumber(1, Constants.DIST_PER_WH);
-        float paymentAmount = (float) (Routines.randomNumber(100, 500000) / 100.0);
-
-        int x = numWarehouses > 1 ? Routines.randomNumber(1, 100) : 0;  // same x!
-        int customerDistrictId = getCustomerDistrictId(districtId, x);
-        int customerWarehouseId = getCustomerWarehouseId(warehouseId, numWarehouses, x);
-        int customerPartitionId = Routines.getPartitionId(customerWarehouseId, numPartitions);
-
-        return new Context(partitionId, warehouseId, districtId, paymentAmount, customerDistrictId, customerWarehouseId,
-                customerPartitionId);
-    }
-
-    public Context prologue(SecondaryTxnContext secondaryTxnContext, Context context) throws Exception {
+    public Payment.Context prologue(SecondaryTxnContext secondaryTxnContext, Payment.Context context) throws Exception {
         int warehouseId = context.warehouseId;
         int districtId = context.districtId;
         float paymentAmount = context.paymentAmount;
@@ -64,7 +49,8 @@ public class EpoxyPayment extends EpoxyTransaction {
         return context;
     }
 
-    public Context handleCustomer(SecondaryTxnContext secondaryTxnContext, Context context) throws Exception {
+    public Payment.Context handleCustomer(SecondaryTxnContext secondaryTxnContext,
+            Payment.Context context) throws Exception {
         int warehouseId = context.warehouseId;
         int districtId = context.districtId;
         float paymentAmount = context.paymentAmount;
@@ -77,7 +63,7 @@ public class EpoxyPayment extends EpoxyTransaction {
         return context;
     }
 
-    public void epilogue(SecondaryTxnContext secondaryTxnContext, Context context) throws Exception {
+    public void epilogue(SecondaryTxnContext secondaryTxnContext, Payment.Context context) throws Exception {
         int warehouseId = context.warehouseId;
         int districtId = context.districtId;
         float paymentAmount = context.paymentAmount;
@@ -104,26 +90,6 @@ public class EpoxyPayment extends EpoxyTransaction {
         }
 
         return customer.c_id();
-    }
-
-    private int getCustomerDistrictId(int districtId, int x) {
-        if (x <= 85) {
-            return districtId;
-        } else {
-            return Routines.randomNumber(1, Constants.DIST_PER_WH);
-        }
-    }
-
-    private int getCustomerWarehouseId(int w_id, int numWarehouses, int x) {
-        int customerWarehouseId;
-        if (x <= 85) {
-            customerWarehouseId = w_id;
-        } else {
-            do {
-                customerWarehouseId = Routines.randomNumber(1, numWarehouses);
-            } while (customerWarehouseId == w_id && numWarehouses > 1);
-        }
-        return customerWarehouseId;
     }
 
     private Warehouse getWarehouse(SecondaryTxnContext secondaryTxnContext, int w_id) throws Exception {
@@ -219,35 +185,4 @@ public class EpoxyPayment extends EpoxyTransaction {
                 customerDistrictId, customerWarehouseId, districtId, w_id, h_date, paymentAmount, h_data);
     }
 
-    public static class Context {
-        public final int partitionId;
-        public final int warehouseId;
-        public final int districtId;
-        public final float paymentAmount;
-        public final int customerDistrictId;
-        public final int customerWarehouseId;
-        public final int customerPartitionId;
-
-        // populate in prologue
-        public String warehouseName;
-        public String districtName;
-
-        // populate in handleCustomer
-        public int customerId;
-
-        public Context(int partitionId, int warehouseId, int districtId, float paymentAmount, int customerDistrictId,
-                int customerWarehouseId, int customerPartitionId) {
-            this.partitionId = partitionId;
-            this.warehouseId = warehouseId;
-            this.districtId = districtId;
-            this.paymentAmount = paymentAmount;
-            this.customerDistrictId = customerDistrictId;
-            this.customerWarehouseId = customerWarehouseId;
-            this.customerPartitionId = customerPartitionId;
-        }
-
-        public boolean isPartitionLocalCustomer() {
-            return customerPartitionId == partitionId;
-        }
-    }
 }

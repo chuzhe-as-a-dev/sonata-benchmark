@@ -6,7 +6,6 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
-import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
@@ -14,8 +13,10 @@ import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
-import java.util.*;
-import java.util.function.Function;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
 public class NewOrder extends Transaction {
@@ -134,20 +135,13 @@ public class NewOrder extends Transaction {
                 partitionRemoteItems);
     }
 
-    public void run(int warehouseId, int numWarehouses, int numPartitions, int remoteItemChance,
-            Function<PartitionWork, Optional<List<OrderLine>>> remoter) {
-        var context = makeContext(warehouseId, numWarehouses, numPartitions, remoteItemChance);
-
+    public PrologueResult prologue(NewOrder.Context context) {
+        var warehouseId = context.warehouseId();
         var districtId = context.districtId();
         var customerId = context.customerId();
         var numItems = context.numItems();
         var allLocal = context.allLocal();
         var partitionLocalItems = context.partitionLocalItems();
-        var partitionRemoteItems = context.partitionRemoteItems();
-
-        /*
-         * End of input preparation, begin processing
-         */
 
         getCustomer(warehouseId, districtId, customerId);
         getWarehouse(warehouseId);
@@ -159,17 +153,11 @@ public class NewOrder extends Transaction {
         // Handle partition-local items
         var orderLines = handlePartitionItems(warehouseId, districtId, d_next_o_id, partitionLocalItems);
 
-        // Handle partition-remote items
-        for (var entry : partitionRemoteItems.entrySet()) {
-            var remoteOrderLines = remoter.apply(
-                    new PartitionWork(warehouseId, districtId, d_next_o_id, entry.getKey(), entry.getValue()));
-            if (remoteOrderLines.isEmpty()) {
-                throw new GlobalTransactionRollbackException("New order abort due to remote order line failure");
-            }
+        return new PrologueResult(d_next_o_id, orderLines);
+    }
 
-            orderLines.addAll(remoteOrderLines.get());
-        }
-
+    public void epilogue(NewOrder.Context context, List<OrderLine> orderLines) {
+        var warehouseId = context.warehouseId();
         jdbcTemplate.batchUpdate(insertOrderLine.formatted(tables.orderLine(warehouseId)),
                 SqlParameterSourceUtils.createBatch(orderLines));
     }
@@ -326,5 +314,8 @@ public class NewOrder extends Transaction {
     }
 
     public record Item(int itemId, int orderQuantity, int orderLineNumber) {
+    }
+
+    public record PrologueResult(int orderId, List<OrderLine> partitionLocalOrderLines) {
     }
 }
