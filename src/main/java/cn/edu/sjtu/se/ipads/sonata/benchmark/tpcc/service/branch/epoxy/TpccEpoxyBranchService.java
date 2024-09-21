@@ -64,6 +64,10 @@ public class TpccEpoxyBranchService extends OutboundService {
         dumper.dump(warehouses);
     }
 
+    public void dump(int warehouses) throws Exception {
+        dumper.dump(warehouses);
+    }
+
     public void dropTables(int warehouses) {
         loader.dropTables(warehouses);
     }

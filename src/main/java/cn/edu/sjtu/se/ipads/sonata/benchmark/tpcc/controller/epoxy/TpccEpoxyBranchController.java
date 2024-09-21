@@ -35,6 +35,11 @@ public class TpccEpoxyBranchController {
         service.resetAndDump(warehouses);
     }
 
+    @PostMapping("/dump")
+    public void dump(int warehouses) throws Exception {
+        service.dump(warehouses);
+    }
+
     @PostMapping("/drop-tables")
     public void dropTable(int warehouses) {
         service.dropTables(warehouses);

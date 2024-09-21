@@ -39,6 +39,11 @@ public class TpccBranchController extends MindfulController {
         service.resetAndDump(warehouses);
     }
 
+    @PostMapping("/dump")
+    public void dump(int warehouses) throws Exception {
+        service.dump(warehouses);
+    }
+
     @PostMapping("/drop-tables")
     public void dropTables(int warehouses) {
         service.dropTables(warehouses);
