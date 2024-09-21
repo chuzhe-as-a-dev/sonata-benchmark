@@ -33,7 +33,8 @@ public class EpoxyDml implements Dml {
     //language=GenericSQL
     private final String resetDistrictOrderId = """
             update %s
-            set d_next_o_id=:d_next_o_id""";
+               set d_next_o_id =:d_next_o_id
+             where d_next_o_id!=:d_next_o_id""";
 
     //language=GenericSQL
     private final String insertCustomers = """

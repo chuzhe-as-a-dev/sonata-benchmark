@@ -17,7 +17,6 @@ import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -122,9 +121,8 @@ public abstract class Loader {
             for (int i_id = 1; i_id <= Constants.ITEM_COUNT; i_id++) {
                 items.add(Item.makeOne(i_id));
             }
-            return Arrays.stream(
-                            jdbcTemplate.batchUpdate(dml.insertWarehouseOneItems(), SqlParameterSourceUtils.createBatch(items)))
-                    .sum();
+            jdbcTemplate.batchUpdate(dml.insertWarehouseOneItems(), SqlParameterSourceUtils.createBatch(items));
+            return items.size();
         });
 
         for (wId = 2; wId <= whCount; wId++) {
@@ -151,9 +149,8 @@ public abstract class Loader {
                 for (int s_i_id = 1; s_i_id <= Constants.ITEM_COUNT; s_i_id++) {
                     stocks.add(Stock.makeOne(s_i_id, finalWId));
                 }
-                return Arrays.stream(jdbcTemplate.batchUpdate(dml.insertStocks(finalWId),
-                        SqlParameterSourceUtils.createBatch(stocks))).sum();
-
+                jdbcTemplate.batchUpdate(dml.insertStocks(finalWId), SqlParameterSourceUtils.createBatch(stocks));
+                return stocks.size();
             });
         }
     }
@@ -166,14 +163,17 @@ public abstract class Loader {
                 for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
                     districts.add(District.makeOne(d_id, finalWId));
                 }
-                return Arrays.stream(jdbcTemplate.batchUpdate(dml.insertDistricts(finalWId),
-                        SqlParameterSourceUtils.createBatch(districts))).sum();
+                jdbcTemplate.batchUpdate(dml.insertDistricts(finalWId), SqlParameterSourceUtils.createBatch(districts));
+                return districts.size();
             });
 
             if (clearHistories) {
-                jdbcClient.sql(dml.resetDistrictOrderId(wId))
+                int removed = jdbcClient.sql(dml.resetDistrictOrderId(wId))
                         .param("d_next_o_id", Constants.CUST_PER_DIST + 1)
                         .update();
+                if (removed > 0) {
+                    log.info("{} rows updated from {}", removed, tables.district(wId));
+                }
             }
         }
     }
@@ -189,8 +189,9 @@ public abstract class Loader {
                                 customers.add(Customer.makeOne(c_id, c_d_id, finalWId));
                             }
                         }
-                        return Arrays.stream(jdbcTemplate.batchUpdate(dml.insertCustomers(finalWId),
-                                SqlParameterSourceUtils.createBatch(customers))).sum();
+                        jdbcTemplate.batchUpdate(dml.insertCustomers(finalWId),
+                                SqlParameterSourceUtils.createBatch(customers));
+                        return customers.size();
                     });
         }
     }
@@ -198,7 +199,10 @@ public abstract class Loader {
     final protected void initHistories(int whCount) throws Exception {
         for (int wId = 1; wId <= whCount; wId++) {
             // for each customer, keep only 1 earliest history entry
-            jdbcClient.sql(dml.deleteExcessiveHistories(wId)).param("home_w_id", wId).update();
+            int removed = jdbcClient.sql(dml.deleteExcessiveHistories(wId)).param("home_w_id", wId).update();
+            if (removed > 0) {
+                log.info("{} rows removed from {}", removed, tables.history(wId));
+            }
 
             int finalWId = wId;
             loadForWarehouse(tables.history(wId), "h_c_id, h_c_d_id, h_c_w_id, h_date",
@@ -209,8 +213,9 @@ public abstract class Loader {
                                 histories.add(History.makeOne(c_id, d_id, finalWId));
                             }
                         }
-                        return Arrays.stream(jdbcTemplate.batchUpdate(dml.insertHistories(finalWId),
-                                SqlParameterSourceUtils.createBatch(histories))).sum();
+                        jdbcTemplate.batchUpdate(dml.insertHistories(finalWId),
+                                SqlParameterSourceUtils.createBatch(histories));
+                        return histories.size();
                     });
         }
     }
@@ -219,9 +224,12 @@ public abstract class Loader {
         for (int wId = 1; wId <= whCount; wId++) {
             // Remove orders added during benchmarking
             if (clearHistories) {
-                jdbcClient.sql(dml.deleteBenchmarkTimeOrders(wId))
+                int removed = jdbcClient.sql(dml.deleteBenchmarkTimeOrders(wId))
                         .param("max_init_oid", Constants.CUST_PER_DIST)
                         .update();
+                if (removed > 0) {
+                    log.info("{} rows removed from {}", removed, tables.order(wId));
+                }
             }
 
             int finalWId = wId;
@@ -252,8 +260,9 @@ public abstract class Loader {
                             }
                         }
 
-                        return Arrays.stream(jdbcTemplate.batchUpdate(dml.insertOrders(finalWId),
-                                SqlParameterSourceUtils.createBatch(orders))).sum();
+                        jdbcTemplate.batchUpdate(dml.insertOrders(finalWId),
+                                SqlParameterSourceUtils.createBatch(orders));
+                        return orders.size();
                     });
         }
     }
@@ -262,7 +271,10 @@ public abstract class Loader {
         for (int wId = 1; wId <= whCount; wId++) {
             // Remove orders added during benchmarking
             if (clearHistories) {
-                jdbcClient.sql(dml.deleteAllNewOrders(wId)).update();
+                int removed = jdbcClient.sql(dml.deleteAllNewOrders(wId)).update();
+                if (removed > 0) {
+                    log.info("{} rows removed from {}", removed, tables.newOrder(wId));
+                }
             }
 
             int finalWId = wId;
@@ -280,8 +292,9 @@ public abstract class Loader {
                                 }
                             }
                         }
-                        return Arrays.stream(jdbcTemplate.batchUpdate(dml.insertNewOrders(finalWId),
-                                SqlParameterSourceUtils.createBatch(newOrders))).sum();
+                        jdbcTemplate.batchUpdate(dml.insertNewOrders(finalWId),
+                                SqlParameterSourceUtils.createBatch(newOrders));
+                        return newOrders.size();
                     });
         }
     }
@@ -289,9 +302,12 @@ public abstract class Loader {
     final protected void initOrderLines(int whCount, boolean clearHistories) throws Exception {
         for (int wId = 1; wId <= whCount; wId++) {
             if (clearHistories) {
-                jdbcClient.sql(dml.deleteBenchmarkTimeOrderLines(wId))
+                int removed = jdbcClient.sql(dml.deleteBenchmarkTimeOrderLines(wId))
                         .param("max_init_oid", Constants.CUST_PER_DIST)
                         .update();
+                if (removed > 0) {
+                    log.info("{} rows removed from {}", removed, tables.orderLine(wId));
+                }
             }
 
             int finalWId = wId;
@@ -315,8 +331,9 @@ public abstract class Loader {
                                 }
                             }
 
-                            loaded += Arrays.stream(jdbcTemplate.batchUpdate(dml.insertOrderLines(finalWId),
-                                    SqlParameterSourceUtils.createBatch(orderLines))).sum();
+                            jdbcTemplate.batchUpdate(dml.insertOrderLines(finalWId),
+                                    SqlParameterSourceUtils.createBatch(orderLines));
+                            loaded += orderLines.size();
                         }
                         return loaded;
                     });
@@ -341,7 +358,7 @@ public abstract class Loader {
             int loaded = loader.call();
 
             if (loaded > 0) {
-                log.info("{} rows loaded for table {}", loaded, table);
+                log.info("{} rows loaded for {}", loaded, table);
             }
         } else if (nullOrUltimateSizeBeforeInit && existingSize != ultimateSize) {
             throw new RuntimeException("Unexpected number of %s rows before init".formatted(table));
@@ -362,7 +379,7 @@ public abstract class Loader {
             int loaded = loader.call();
 
             if (loaded > 0) {
-                log.info("{} rows loaded for table {}", loaded, table);
+                log.info("{} rows loaded for {}", loaded, table);
             }
         } else if (nullOrUltimateSizeBeforeInit &&
                    (existingSize < ultimateSizeLow || existingSize > ultimateSizeHigh)) {
