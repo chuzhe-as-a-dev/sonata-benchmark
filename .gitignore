@@ -32,3 +32,6 @@ build/
 .vscode/
 
 .mvn/
+
+# DB dump files
+dumps/*.sql
