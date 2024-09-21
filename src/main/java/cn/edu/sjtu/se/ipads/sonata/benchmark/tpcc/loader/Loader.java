@@ -14,6 +14,10 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionCallbackWithoutResult;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.sql.DataSource;
 import java.util.ArrayList;
@@ -23,14 +27,20 @@ import java.util.concurrent.ThreadLocalRandom;
 @Slf4j
 public abstract class Loader {
     protected final JdbcClient jdbcClient;
-    protected final NamedParameterJdbcTemplate jdbcTemplate;
-    protected final Tables tables;
+    private final NamedParameterJdbcTemplate jdbcTemplate;
+    private final TransactionTemplate transactionTemplate;
+
+    private final Tables tables;
     protected final Ddl ddl;
     private final Dml dml;
 
-    public Loader(DataSource DataSource, Tables tables, Ddl ddl, Dml dml) {
-        this.jdbcClient = JdbcClient.create(DataSource);
-        this.jdbcTemplate = new NamedParameterJdbcTemplate(DataSource);
+    public Loader(PlatformTransactionManager transactionManager, DataSource DataSource, Tables tables, Ddl ddl,
+            Dml dml) {
+        jdbcClient = JdbcClient.create(DataSource);
+        jdbcTemplate = new NamedParameterJdbcTemplate(DataSource);
+        transactionTemplate = new TransactionTemplate(transactionManager);
+        transactionTemplate.setTimeout(60);
+
         this.ddl = ddl;
         this.tables = tables;
         this.dml = dml;
@@ -352,45 +362,64 @@ public abstract class Loader {
     }
 
     private void loadForWarehouse(String table, String pk, int ultimateSize, boolean nullOrUltimateSizeBeforeInit,
-            boolean ultimateSizeAfterInit, Callable<Integer> loader) throws Exception {
-        int existingSize = jdbcClient.sql(dml.countTable(table, pk)).query(Integer.class).single();
-        if (existingSize == 0) {
-            int loaded = loader.call();
+            boolean ultimateSizeAfterInit, Callable<Integer> loader) {
+        transactionTemplate.execute(new TransactionCallbackWithoutResult() {
 
-            if (loaded > 0) {
-                log.info("{} rows loaded for {}", loaded, table);
+            @Override
+            protected void doInTransactionWithoutResult(TransactionStatus status) {
+                int existingSize = jdbcClient.sql(dml.countTable(table, pk)).query(Integer.class).single();
+                if (existingSize == 0) {
+                    try {
+                        int loaded = loader.call();
+                        if (loaded > 0) {
+                            log.info("{} rows loaded for {}", loaded, table);
+                        }
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                } else if (nullOrUltimateSizeBeforeInit && existingSize != ultimateSize) {
+                    throw new RuntimeException("Unexpected number of %s rows before init".formatted(table));
+                }
+
+                if (ultimateSizeAfterInit) {
+                    checkTableRowCount(table, pk, ultimateSize);
+                }
+
+                intermediateClean();
             }
-        } else if (nullOrUltimateSizeBeforeInit && existingSize != ultimateSize) {
-            throw new RuntimeException("Unexpected number of %s rows before init".formatted(table));
-        }
 
-        if (ultimateSizeAfterInit) {
-            checkTableRowCount(table, pk, ultimateSize);
-        }
-
-        intermediateClean();
+        });
     }
 
     private void loadForWarehouse(String table, String pk, int ultimateSizeLow, int ultimateSizeHigh,
-            boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit,
-            Callable<Integer> loader) throws Exception {
-        int existingSize = jdbcClient.sql(dml.countTable(table, pk)).query(Integer.class).single();
-        if (existingSize == 0) {
-            int loaded = loader.call();
+            boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit, Callable<Integer> loader) {
+        transactionTemplate.execute(new TransactionCallbackWithoutResult() {
 
-            if (loaded > 0) {
-                log.info("{} rows loaded for {}", loaded, table);
+            @Override
+            protected void doInTransactionWithoutResult(TransactionStatus status) {
+                int existingSize = jdbcClient.sql(dml.countTable(table, pk)).query(Integer.class).single();
+                if (existingSize == 0) {
+                    try {
+                        int loaded = loader.call();
+                        if (loaded > 0) {
+                            log.info("{} rows loaded for {}", loaded, table);
+                        }
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                } else if (nullOrUltimateSizeBeforeInit &&
+                           (existingSize < ultimateSizeLow || existingSize > ultimateSizeHigh)) {
+                    throw new RuntimeException("Unexpected number of %s rows before init".formatted(table));
+                }
+
+                if (ultimateSizeAfterInit) {
+                    checkTableRowCount(table, pk, ultimateSizeLow, ultimateSizeHigh);
+                }
+
+                intermediateClean();
             }
-        } else if (nullOrUltimateSizeBeforeInit &&
-                   (existingSize < ultimateSizeLow || existingSize > ultimateSizeHigh)) {
-            throw new RuntimeException("Unexpected number of %s rows before init".formatted(table));
-        }
 
-        if (ultimateSizeAfterInit) {
-            checkTableRowCount(table, pk, ultimateSizeLow, ultimateSizeHigh);
-        }
-
-        intermediateClean();
+        });
     }
 
     private void checkTableRowCount(String table, String pk, int expected) {
@@ -413,9 +442,9 @@ public abstract class Loader {
     @Component
     public static class MysqlOrdinary extends Loader {
 
-        public MysqlOrdinary(@Qualifier("mysqlSeataDataSource") DataSource dataSource, MysqlTables tables,
-                MysqlDdl ddl) {
-            super(dataSource, tables, ddl, new OrdinaryDml(tables));
+        public MysqlOrdinary(@Qualifier("mysqlSeataTxManager") PlatformTransactionManager transactionManager,
+                @Qualifier("mysqlSeataDataSource") DataSource dataSource, MysqlTables tables, MysqlDdl ddl) {
+            super(transactionManager, dataSource, tables, ddl, new OrdinaryDml(tables));
         }
 
         @Override
@@ -428,9 +457,9 @@ public abstract class Loader {
     @Component
     public static class MysqlEpoxy extends Loader {
 
-        public MysqlEpoxy(@Qualifier("mysqlDataSource") DataSource dataSource, MysqlEpoxyTables tables,
-                MysqlEpoxyDdl ddl) {
-            super(dataSource, tables, ddl, new EpoxyDml(tables));
+        public MysqlEpoxy(@Qualifier("mysqlTxManager") PlatformTransactionManager transactionManager,
+                @Qualifier("mysqlDataSource") DataSource dataSource, MysqlEpoxyTables tables, MysqlEpoxyDdl ddl) {
+            super(transactionManager, dataSource, tables, ddl, new EpoxyDml(tables));
         }
 
         @Override
@@ -443,8 +472,9 @@ public abstract class Loader {
     @Component
     public static class PgOrdinary extends Loader {
 
-        public PgOrdinary(@Qualifier("pgSeataDataSource") DataSource dataSource, PgTables tables, PgDdl ddl) {
-            super(dataSource, tables, ddl, new OrdinaryDml(tables));
+        public PgOrdinary(@Qualifier("pgSeataTxManager") PlatformTransactionManager transactionManager,
+                @Qualifier("pgSeataDataSource") DataSource dataSource, PgTables tables, PgDdl ddl) {
+            super(transactionManager, dataSource, tables, ddl, new OrdinaryDml(tables));
         }
 
         @Override
@@ -457,8 +487,9 @@ public abstract class Loader {
     @Component
     public static class PgEpoxy extends Loader {
 
-        public PgEpoxy(@Qualifier("pgDataSource") DataSource dataSource, PgEpoxyTables tables, PgEpoxyDdl ddl) {
-            super(dataSource, tables, ddl, new EpoxyDml(tables));
+        public PgEpoxy(@Qualifier("pgTxManager") PlatformTransactionManager transactionManager,
+                @Qualifier("pgDataSource") DataSource dataSource, PgEpoxyTables tables, PgEpoxyDdl ddl) {
+            super(transactionManager, dataSource, tables, ddl, new EpoxyDml(tables));
         }
 
         @Override

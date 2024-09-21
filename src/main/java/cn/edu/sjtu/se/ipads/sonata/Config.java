@@ -31,6 +31,10 @@ public class Config {
 
     private static final Logger log = LoggerFactory.getLogger(Config.class);
 
+    /*
+    Data sources
+     */
+
     @Bean
     @Primary
     @ConfigurationProperties("sonata.datasource.mysql")
@@ -67,8 +71,17 @@ public class Config {
         return new DataSourceProxyXA(dataSource);
     }
 
+    /*
+    Transaction managers
+     */
+
     @Bean
     @Primary
+    public PlatformTransactionManager mysqlTxManager(@Qualifier("mysqlDataSource") DataSource dataSource) {
+        return new JdbcTransactionManager(dataSource);
+    }
+
+    @Bean
     public PlatformTransactionManager pgTxManager(@Qualifier("pgDataSource") DataSource dataSource) {
         return new JdbcTransactionManager(dataSource);
     }
