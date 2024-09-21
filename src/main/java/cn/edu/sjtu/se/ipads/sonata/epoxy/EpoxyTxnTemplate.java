@@ -16,6 +16,7 @@ import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallbackWithoutResult;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.annotation.Nullable;
 import javax.sql.DataSource;
 
 @Component
@@ -34,7 +35,7 @@ public class EpoxyTxnTemplate extends OutboundService {
         transactionTemplate.execute(new TransactionCallbackWithoutResult() {
 
             @Override
-            protected void doInTransactionWithoutResult(TransactionStatus status) {
+            protected void doInTransactionWithoutResult(@Nullable TransactionStatus status) {
                 PrimaryTxnContext context = callback.begin(jdbcClient);
 
                 try {

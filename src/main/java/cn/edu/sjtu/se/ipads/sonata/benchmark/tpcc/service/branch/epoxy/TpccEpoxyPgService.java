@@ -111,7 +111,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected WithBranchResult<DbType> doNext() throws Exception {
+            protected WithBranchResult<DbType> doNext() {
                 switch (nextStage) {
                     case PROLOGUE -> {
                         boolean callPg = atPg(partitionId, numPartitions, pgPercentage);
@@ -242,7 +242,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected WithBranchResult<DbType> doNext() throws Exception {
+            protected WithBranchResult<DbType> doNext() {
                 switch (nextStage) {
                     case PROLOGUE -> {
                         boolean callPg = atPg(partitionId, numPartitions, pgPercentage);
@@ -349,7 +349,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected WithBranchResult<DbType> doNext() throws Exception {
+            protected WithBranchResult<DbType> doNext() {
                 if (done) {
                     throw new RuntimeException("Business logic already finished");
                 }
@@ -388,7 +388,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected WithBranchResult<DbType> doNext() throws Exception {
+            protected WithBranchResult<DbType> doNext() {
                 if (done) {
                     throw new RuntimeException("Business logic already finished");
                 }
@@ -427,7 +427,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
 
             @Override
-            protected WithBranchResult<DbType> doNext() throws Exception {
+            protected WithBranchResult<DbType> doNext() {
                 if (done) {
                     throw new RuntimeException("Business logic already finished");
                 }

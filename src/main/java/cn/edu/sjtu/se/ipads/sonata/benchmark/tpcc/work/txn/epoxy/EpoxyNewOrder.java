@@ -151,7 +151,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
             newQuantity += -ol_quantity + 91;
         }
 
-        String ol_dist_info = getDistInfo(secondaryTxnContext, d_id, s);
+        String ol_dist_info = getDistInfo(d_id, s);
 
         orderLines.add(new OrderLine(o_id, d_id, w_id, ol_number, ol_i_id, ol_supply_w_id, ol_quantity, null, ol_amount,
                 ol_dist_info));
@@ -161,7 +161,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
                 s.s_dist_08(), s.s_dist_09(), s.s_dist_10());
     }
 
-    private String getDistInfo(SecondaryTxnContext secondaryTxnContext, int d_id, Stock s) {
+    private String getDistInfo(int d_id, Stock s) {
         return switch (d_id) {
             case 1 -> s.s_dist_01();
             case 2 -> s.s_dist_02();
