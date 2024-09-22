@@ -89,7 +89,15 @@ public class Config {
     @Bean
     public PlatformTransactionManager mysqlSeataTxManager(@Qualifier("mysqlSeataDataSource") DataSource dataSource) {
         var manager = new JdbcTransactionManager(dataSource);
-        manager.setDefaultTimeout(5);
+
+        // This timeout is set slightly larger than DB lock-wait timeout, so that the server side is unlikely to
+        // actively cancel outstanding statements. This avoids triggering MySQL QueryTimeoutException exception, which
+        // would cause spring to early close the connection when handling this exception, and consequently later
+        // rollback would fail as connection is already closed. Though this behavior ultimately does not affect
+        // correctness, as the QueryTimeoutException exception is re-thrown and caught by us, the rollback failure error
+        // message is nevertheless annoying. Therefore, we try to avoid this from happening.
+        // This timeout is also set smaller than global transaction timeout, in hope to not trigger that code path.
+        manager.setDefaultTimeout(8);
         return manager;
     }
 

@@ -31,7 +31,7 @@ public class MindfulController {
                  | TransactionSystemException  // PG prepare time failures
                  | GlobalTransactionRollbackException // Failure of nested branch
                  | TicketSerializationException // Failure due to ticket methods
-                 | QueryTimeoutException  // MySQL timeout
+                 | QueryTimeoutException  // MySQL timeout (see timeout setting in Config.java if curious)
                  | TransactionTimedOutException // MySQL timeout
                 e) {
 //            log(e);
