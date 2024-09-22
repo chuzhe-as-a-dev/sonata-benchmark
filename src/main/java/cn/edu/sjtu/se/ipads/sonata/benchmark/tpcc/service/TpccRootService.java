@@ -12,10 +12,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Service
@@ -28,8 +25,11 @@ public class TpccRootService extends RootService {
         params.add("warehouses", String.valueOf(warehouses));
         params.add("clearHistories", String.valueOf(clearHistories));
 
-        Map<RestClient, String> targets = Map.of(mysqlRestClient, "/tpcc/mysql/init", mysqlRestClient,
-                "/tpcc/epoxy/mysql/init", pgRestClient, "/tpcc/pg/init", pgRestClient, "/tpcc/epoxy/pg/init");
+        List<Map.Entry<RestClient, String>> targets = new ArrayList<>();
+        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/mysql/init"));
+        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/epoxy/mysql/init"));
+        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/init"));
+        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/epoxy/pg/init"));
 
         parallelPost(params, targets, "loading TPC-C databases");
     }
@@ -38,8 +38,11 @@ public class TpccRootService extends RootService {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("warehouses", String.valueOf(warehouses));
 
-        Map<RestClient, String> targets = Map.of(mysqlRestClient, "/tpcc/mysql/restore", mysqlRestClient,
-                "/tpcc/epoxy/mysql/restore", pgRestClient, "/tpcc/pg/restore", pgRestClient, "/tpcc/epoxy/pg/restore");
+        List<Map.Entry<RestClient, String>> targets = new ArrayList<>();
+        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/mysql/restore"));
+        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/epoxy/mysql/restore"));
+        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/restore"));
+        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/epoxy/pg/restore"));
 
         parallelPost(params, targets, "restoring TPC-C databases");
     }
@@ -48,8 +51,11 @@ public class TpccRootService extends RootService {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("warehouses", String.valueOf(warehouses));
 
-        Map<RestClient, String> targets = Map.of(mysqlRestClient, "/tpcc/mysql/dump", mysqlRestClient,
-                "/tpcc/epoxy/mysql/dump", pgRestClient, "/tpcc/pg/dump", pgRestClient, "/tpcc/epoxy/pg/dump");
+        List<Map.Entry<RestClient, String>> targets = new ArrayList<>();
+        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/mysql/dump"));
+        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/epoxy/mysql/dump"));
+        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/dump"));
+        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/epoxy/pg/dump"));
 
         parallelPost(params, targets, "dumping TPC-C databases");
     }
@@ -68,9 +74,11 @@ public class TpccRootService extends RootService {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("warehouses", String.valueOf(warehouses));
 
-        Map<RestClient, String> targets = Map.of(mysqlRestClient, "/tpcc/mysql/reset-and-dump", mysqlRestClient,
-                "/tpcc/epoxy/mysql/reset-and-dump", pgRestClient, "/tpcc/pg/reset-and-dump", pgRestClient,
-                "/tpcc/epoxy/pg/reset-and-dump");
+        List<Map.Entry<RestClient, String>> targets = new ArrayList<>();
+        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/mysql/reset-and-dump"));
+        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/epoxy/mysql/reset-and-dump"));
+        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/reset-and-dump"));
+        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/epoxy/pg/reset-and-dump"));
 
         parallelPost(params, targets, "resetting and dumping TPC-C databases");
     }
@@ -133,11 +141,11 @@ public class TpccRootService extends RootService {
         return ok;
     }
 
-    private void parallelPost(MultiValueMap<String, String> params, Map<RestClient, String> targets,
+    private void parallelPost(MultiValueMap<String, String> params, List<Map.Entry<RestClient, String>> targets,
             String taskName) throws Exception {
         Routines.timeIt(() -> {
             List<Thread> threads = new ArrayList<>();
-            for (Map.Entry<RestClient, String> entry : targets.entrySet()) {
+            for (Map.Entry<RestClient, String> entry : targets) {
                 RestClient restClient = entry.getKey();
                 String url = entry.getValue();
                 threads.add(new Thread(() -> restClient.post().uri(url).body(params).retrieve().toBodilessEntity()));
