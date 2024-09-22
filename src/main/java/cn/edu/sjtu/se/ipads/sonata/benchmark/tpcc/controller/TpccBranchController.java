@@ -3,6 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.MindfulController;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.TpccBranchService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.TpccGlobalTxnService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.TpccMysqlService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.TpccPgService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
@@ -19,36 +20,38 @@ import java.util.Optional;
 
 @SuppressWarnings("unused")
 public class TpccBranchController extends MindfulController {
-    private final TpccBranchService service;
+    private final TpccBranchService branchService;
+    private final TpccGlobalTxnService globalTxnService;
 
     public TpccBranchController(TpccBranchService service) {
-        this.service = service;
+        this.branchService = service;
+        this.globalTxnService = new TpccGlobalTxnService(service);
     }
 
     @PostMapping("/init")
     public void init(int warehouses, boolean clearHistories) throws Exception {
-        service.init(warehouses, clearHistories);
+        branchService.init(warehouses, clearHistories);
     }
 
     @PostMapping("/restore")
     public void restore(int warehouses) throws Exception {
-        service.dropTables(warehouses);
-        service.restore(warehouses);
+        branchService.dropTables(warehouses);
+        branchService.restore(warehouses);
     }
 
     @PostMapping("/reset-and-dump")
     public void resetAndDump(int warehouses) throws Exception {
-        service.resetAndDump(warehouses);
+        branchService.resetAndDump(warehouses);
     }
 
     @PostMapping("/dump")
     public void dump(int warehouses) throws Exception {
-        service.dump(warehouses);
+        branchService.dump(warehouses);
     }
 
     @PostMapping("/drop-tables")
     public void dropTables(int warehouses) {
-        service.dropTables(warehouses);
+        branchService.dropTables(warehouses);
     }
 
     /*
@@ -57,37 +60,37 @@ public class TpccBranchController extends MindfulController {
 
     @PostMapping("/new-order")
     public boolean newOrder(@RequestBody Setup setup) {
-        return invoke(() -> service.doNewOrder(setup, false, null));
+        return invoke(() -> branchService.doNewOrder(setup, false, null));
     }
 
     @PostMapping("/new-order-remote")
     public Optional<List<OrderLine>> newOrderRemote(@RequestBody NewOrder.PartitionWork work) throws Exception {
-        return invoke(() -> service.doNewOrderRemote(work, null));
+        return invoke(() -> branchService.doNewOrderRemote(work, null));
     }
 
     @PostMapping("/payment")
     public boolean payment(@RequestBody Setup setup) {
-        return invoke(() -> service.doPayment(setup, false, null));
+        return invoke(() -> branchService.doPayment(setup, false, null));
     }
 
     @PostMapping("/payment-remote")
     public Optional<CustomerFinder.Customer> paymentRemote(@RequestBody Payment.RemoteWork work) throws Exception {
-        return invoke(() -> service.doPaymentRemote(work, null));
+        return invoke(() -> branchService.doPaymentRemote(work, null));
     }
 
     @PostMapping("/order-status")
     public boolean orderStatus(@RequestBody Setup setup) {
-        return invoke(() -> service.doOrderStatus(setup));
+        return invoke(() -> branchService.doOrderStatus(setup));
     }
 
     @PostMapping("/delivery")
     public boolean delivery(@RequestBody Setup setup) {
-        return invoke(() -> service.doDelivery(setup));
+        return invoke(() -> branchService.doDelivery(setup));
     }
 
     @PostMapping("/stock-level")
     public boolean stockLevel(@RequestBody Setup setup) {
-        return invoke(() -> service.doStockLevel(setup));
+        return invoke(() -> branchService.doStockLevel(setup));
     }
 
     /*
@@ -95,39 +98,53 @@ public class TpccBranchController extends MindfulController {
     XA-based multi-DB transactions.
      */
 
-    @PostMapping("/new-order-txn")
+    @PostMapping("/new-order-local-txn")
     public boolean newOrderTxn(@RequestBody Setup setup) {
-        return invoke(() -> service.doNewOrderTxn(setup, null));
+        return invoke(() -> branchService.doNewOrderTxn(setup, null));
     }
 
-    @PostMapping("/new-order-remote-txn")
+    @PostMapping("/new-order-remote-local-txn")
     public Optional<List<OrderLine>> newOrderRemoteTxn(@RequestBody NewOrder.PartitionWork work) throws Exception {
-        return invoke(() -> service.doNewOrderRemoteTxn(work, null));
+        return invoke(() -> branchService.doNewOrderRemoteTxn(work, null));
     }
 
-    @PostMapping("/payment-txn")
+    @PostMapping("/payment-local-txn")
     public boolean paymentTxn(@RequestBody Setup setup) {
-        return invoke(() -> service.doPaymentTxn(setup, null));
+        return invoke(() -> branchService.doPaymentTxn(setup, null));
     }
 
-    @PostMapping("/payment-remote-txn")
+    @PostMapping("/payment-remote-local-txn")
     public Optional<CustomerFinder.Customer> paymentRemoteTxn(@RequestBody Payment.RemoteWork work) throws Exception {
-        return invoke(() -> service.doPaymentRemoteTxn(work, null));
+        return invoke(() -> branchService.doPaymentRemoteTxn(work, null));
     }
 
-    @PostMapping("/order-status-txn")
+    @PostMapping("/order-status-local-txn")
     public boolean orderStatusTxn(@RequestBody Setup setup) {
-        return invoke(() -> service.doOrderStatusTxn(setup));
+        return invoke(() -> branchService.doOrderStatusTxn(setup));
     }
 
-    @PostMapping("/delivery-txn")
+    @PostMapping("/delivery-local-txn")
     public boolean deliveryTxn(@RequestBody Setup setup) {
-        return invoke(() -> service.doDeliveryTxn(setup));
+        return invoke(() -> branchService.doDeliveryTxn(setup));
     }
 
-    @PostMapping("/stock-level-txn")
+    @PostMapping("/stock-level-local-txn")
     public boolean stockLevelTxn(@RequestBody Setup setup) {
-        return invoke(() -> service.doStockLevelTxn(setup));
+        return invoke(() -> branchService.doStockLevelTxn(setup));
+    }
+
+    /*
+    APIs for XA-based transactions (vanilla XA and Sonata)
+     */
+
+    @PostMapping("/new-order-global-txn")
+    public boolean newOrderGlobalTxn(@RequestBody Setup setup) {
+        return invoke(() -> globalTxnService.newOrder(setup, null));
+    }
+
+    @PostMapping("/payment-global-txn")
+    public boolean paymentGlobalTxn(@RequestBody Setup setup) {
+        return invoke(() -> globalTxnService.payment(setup, null));
     }
 
     /*
@@ -137,31 +154,35 @@ public class TpccBranchController extends MindfulController {
 
     @PostMapping("/new-order-ticket")
     public boolean newOrderTicket(@RequestBody TpccBranchService.WithTicket<Setup> dist) {
-        return invoke(() -> service.doNewOrderTxn(dist.wrapped(), dist.ticket()));
+        return invoke(() -> globalTxnService.newOrder(dist.wrapped(), dist.ticket()));
     }
 
     @PostMapping("/new-order-remote-ticket")
     public Optional<List<OrderLine>> newOrderRemoteTicket(
             @RequestBody TpccBranchService.WithTicket<NewOrder.PartitionWork> workWithTicket) throws Exception {
-        return invoke(() -> service.doNewOrderRemoteTxn(workWithTicket.wrapped(), workWithTicket.ticket()));
+        return invoke(() -> branchService.doNewOrderRemoteTxn(workWithTicket.wrapped(), workWithTicket.ticket()));
     }
 
     @PostMapping("/payment-ticket")
     public boolean paymentTicket(@RequestBody TpccBranchService.WithTicket<Setup> dist) {
-        return invoke(() -> service.doPaymentTxn(dist.wrapped(), dist.ticket()));
+        return invoke(() -> globalTxnService.payment(dist.wrapped(), dist.ticket()));
     }
 
     @PostMapping("/payment-remote-ticket")
     public Optional<CustomerFinder.Customer> paymentRemoteTicket(
             @RequestBody TpccBranchService.WithTicket<Payment.RemoteWork> work) throws Exception {
-        return invoke(() -> service.doPaymentRemoteTxn(work.wrapped(), work.ticket()));
+        return invoke(() -> branchService.doPaymentRemoteTxn(work.wrapped(), work.ticket()));
     }
+
+    /*
+    Actual controllers
+     */
 
     @RestController
     @RequestMapping("/tpcc/mysql")
     public static class TpccMysqlController extends TpccBranchController {
-        public TpccMysqlController(TpccMysqlService ordinary) {
-            super(ordinary);
+        public TpccMysqlController(TpccMysqlService service) {
+            super(service);
         }
     }
 

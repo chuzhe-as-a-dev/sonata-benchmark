@@ -1,12 +1,11 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.RootService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.TpccBranchService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Transaction;
-import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import cn.edu.sjtu.se.ipads.sonata.util.Routines;
-import io.seata.spring.annotation.GlobalTransactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
@@ -76,16 +75,7 @@ public class TpccRootService extends RootService {
         parallelPost(params, targets, "resetting and dumping TPC-C databases");
     }
 
-    @GlobalTransactional(timeoutMills = 10000)
-    public void doWorkGlobalTxn(Setup setup, Transaction.TxnType type, boolean callTicket) {
-        boolean ok = doWork(setup, type, true, callTicket);
-        if (!ok) {
-            // In declarative transaction management, we use exceptions to abort transaction.
-            throw new GlobalTransactionRollbackException();
-        }
-    }
-
-    public boolean doWork(Setup setup, Transaction.TxnType type, boolean localTxn, boolean callTicket) {
+    public boolean doWork(Setup setup, Transaction.TxnType type, Mode mode) {
         int warehouseId = setup.worker().warehouseId();
         int numPartitions = setup.workload().numPartitions();
         int pgPercentage = setup.workload().pgPercentage();
@@ -94,8 +84,8 @@ public class TpccRootService extends RootService {
 
         boolean callPg = cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines.atPg(partitionId, numPartitions,
                 pgPercentage);
-        String url;
 
+        String url;
         switch (type) {
             case NO -> url = callPg ? "/tpcc/pg/new-order" : "/tpcc/mysql/new-order";
             case PAY -> url = callPg ? "/tpcc/pg/payment" : "/tpcc/mysql/payment";
@@ -104,14 +94,25 @@ public class TpccRootService extends RootService {
             case SL -> url = callPg ? "/tpcc/pg/stock-level" : "/tpcc/mysql/stock-level";
             default -> throw new IllegalStateException("Unexpected value: " + type);
         }
-
-        if (callTicket) {
-            url += "-ticket";  // ticket implies local transaction, so we don't need another suffix.
-        } else if (localTxn) {
-            url += "-txn";
+        switch (mode) {
+            case LOCAL_TXN -> url += "-local-txn";
+            case GLOBAL_TXN -> {
+                switch (type) {
+                    case NO, PAY -> url += "-global-txn";
+                    case OS, SL, DEL -> url += "-local-txn";
+                }
+            }
+            case TICKET -> {
+                switch (type) {
+                    case NO, PAY -> url += "-ticket";
+                    case OS, SL, DEL -> url += "-local-txn";
+                }
+            }
+            case NO_TXN -> { /* do nothing */ }
+            default -> throw new IllegalStateException("Unexpected value: " + mode);
         }
 
-        return call(setup, callPg, callTicket, url);
+        return call(setup, callPg, mode == Mode.TICKET, url);
     }
 
     private boolean call(Setup setup, boolean callPg, boolean callTicket, String url) {

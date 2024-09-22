@@ -101,7 +101,7 @@ public abstract class TpccBranchService extends OutboundService {
             if (ts != null) {
                 url += "-ticket";
             } else if (localTxn) {
-                url += "-txn";
+                url += "-local-txn";
             }
 
             var typeRef = new ParameterizedTypeReference<Optional<List<OrderLine>>>() {
@@ -171,7 +171,7 @@ public abstract class TpccBranchService extends OutboundService {
             if (ts != null) {
                 url += "-ticket";
             } else if (localTxn) {
-                url += "-txn";
+                url += "-local-txn";
             }
 
             Optional<CustomerFinder.Customer> customerResult;
