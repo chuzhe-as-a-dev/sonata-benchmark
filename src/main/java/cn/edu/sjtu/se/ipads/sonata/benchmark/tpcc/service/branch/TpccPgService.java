@@ -80,13 +80,13 @@ public class TpccPgService extends TpccBranchService {
     }
 
     @GlobalTransactional(timeoutMills = 10000)
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void newOrderGlobalTxn(Setup setup, Long ts) {
         super.doNewOrder(setup, true, ts);
     }
 
     @GlobalTransactional(timeoutMills = 10000)
-    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
     public void paymentGlobalTxn(Setup setup, Long ts) {
         super.doPayment(setup, true, ts);
     }
