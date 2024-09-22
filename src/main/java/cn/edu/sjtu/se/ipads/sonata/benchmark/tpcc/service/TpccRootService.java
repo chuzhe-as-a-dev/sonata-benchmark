@@ -15,6 +15,7 @@ import org.springframework.web.client.RestClient;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -24,85 +25,34 @@ public class TpccRootService extends RootService {
     private final AtomicLong counter = new AtomicLong(0);
 
     public void init(int warehouses, boolean clearHistories) throws Exception {
-        Routines.timeIt(() -> {
-            MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-            params.add("warehouses", String.valueOf(warehouses));
-            params.add("clearHistories", String.valueOf(clearHistories));
+        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+        params.add("warehouses", String.valueOf(warehouses));
+        params.add("clearHistories", String.valueOf(clearHistories));
 
-            List<Thread> threads = new ArrayList<>();
-            threads.add(new Thread(
-                    () -> mysqlRestClient.post().uri("/tpcc/mysql/init").body(params).retrieve().toBodilessEntity()));
-            threads.add(new Thread(() -> mysqlRestClient.post()
-                    .uri("/tpcc/epoxy/mysql/init")
-                    .body(params)
-                    .retrieve()
-                    .toBodilessEntity()));
-            threads.add(new Thread(
-                    () -> pgRestClient.post().uri("/tpcc/pg/init").body(params).retrieve().toBodilessEntity()));
-            threads.add(new Thread(
-                    () -> pgRestClient.post().uri("/tpcc/epoxy/pg/init").body(params).retrieve().toBodilessEntity()));
-            threads.forEach(Thread::start);
-            for (Thread thread : threads) {
-                thread.join();
-            }
-            return null;
-        }, "loading TPC-C databases", getClass());
+        Map<RestClient, String> targets = Map.of(mysqlRestClient, "/tpcc/mysql/init", mysqlRestClient,
+                "/tpcc/epoxy/mysql/init", pgRestClient, "/tpcc/pg/init", pgRestClient, "/tpcc/epoxy/pg/init");
+
+        parallelPost(params, targets, "loading TPC-C databases");
     }
 
     public void restore(int warehouses) throws Exception {
-        Routines.timeIt(() -> {
-            MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-            params.add("warehouses", String.valueOf(warehouses));
+        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+        params.add("warehouses", String.valueOf(warehouses));
 
-            List<Thread> threads = new ArrayList<>();
-            threads.add(new Thread(() -> mysqlRestClient.post()
-                    .uri("/tpcc/mysql/restore")
-                    .body(params)
-                    .retrieve()
-                    .toBodilessEntity()));
-            threads.add(new Thread(() -> mysqlRestClient.post()
-                    .uri("/tpcc/epoxy/mysql/restore")
-                    .body(params)
-                    .retrieve()
-                    .toBodilessEntity()));
-            threads.add(new Thread(
-                    () -> pgRestClient.post().uri("/tpcc/pg/restore").body(params).retrieve().toBodilessEntity()));
-            threads.add(new Thread(() -> pgRestClient.post()
-                    .uri("/tpcc/epoxy/pg/restore")
-                    .body(params)
-                    .retrieve()
-                    .toBodilessEntity()));
-            threads.forEach(Thread::start);
-            for (Thread thread : threads) {
-                thread.join();
-            }
-            return null;
-        }, "restoring TPC-C databases with %d-warehouse dump files".formatted(warehouses), getClass());
+        Map<RestClient, String> targets = Map.of(mysqlRestClient, "/tpcc/mysql/restore", mysqlRestClient,
+                "/tpcc/epoxy/mysql/restore", pgRestClient, "/tpcc/pg/restore", pgRestClient, "/tpcc/epoxy/pg/restore");
+
+        parallelPost(params, targets, "restoring TPC-C databases");
     }
 
     public void dump(int warehouses) throws Exception {
-        Routines.timeIt(() -> {
-            MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-            params.add("warehouses", String.valueOf(warehouses));
+        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+        params.add("warehouses", String.valueOf(warehouses));
 
-            List<Thread> threads = new ArrayList<>();
-            threads.add(new Thread(
-                    () -> mysqlRestClient.post().uri("/tpcc/mysql/dump").body(params).retrieve().toBodilessEntity()));
-            threads.add(new Thread(() -> mysqlRestClient.post()
-                    .uri("/tpcc/epoxy/mysql/dump")
-                    .body(params)
-                    .retrieve()
-                    .toBodilessEntity()));
-            threads.add(new Thread(
-                    () -> pgRestClient.post().uri("/tpcc/pg/dump").body(params).retrieve().toBodilessEntity()));
-            threads.add(new Thread(
-                    () -> pgRestClient.post().uri("/tpcc/epoxy/pg/dump").body(params).retrieve().toBodilessEntity()));
-            threads.forEach(Thread::start);
-            for (Thread thread : threads) {
-                thread.join();
-            }
-            return null;
-        }, "dump TPC-C databases", getClass());
+        Map<RestClient, String> targets = Map.of(mysqlRestClient, "/tpcc/mysql/dump", mysqlRestClient,
+                "/tpcc/epoxy/mysql/dump", pgRestClient, "/tpcc/pg/dump", pgRestClient, "/tpcc/epoxy/pg/dump");
+
+        parallelPost(params, targets, "dumping TPC-C databases");
     }
 
     public void dropTables(int warehouses) {
@@ -116,37 +66,14 @@ public class TpccRootService extends RootService {
     }
 
     public void resetAndDump(int warehouses) throws Exception {
-        Routines.timeIt(() -> {
-            MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-            params.add("warehouses", String.valueOf(warehouses));
+        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+        params.add("warehouses", String.valueOf(warehouses));
 
-            List<Thread> threads = new ArrayList<>();
-            threads.add(new Thread(() -> mysqlRestClient.post()
-                    .uri("/tpcc/mysql/reset-and-dump")
-                    .body(params)
-                    .retrieve()
-                    .toBodilessEntity()));
-            threads.add(new Thread(() -> mysqlRestClient.post()
-                    .uri("/tpcc/epoxy/mysql/reset-and-dump")
-                    .body(params)
-                    .retrieve()
-                    .toBodilessEntity()));
-            threads.add(new Thread(() -> pgRestClient.post()
-                    .uri("/tpcc/pg/reset-and-dump")
-                    .body(params)
-                    .retrieve()
-                    .toBodilessEntity()));
-            threads.add(new Thread(() -> pgRestClient.post()
-                    .uri("/tpcc/epoxy/pg/reset-and-dump")
-                    .body(params)
-                    .retrieve()
-                    .toBodilessEntity()));
-            threads.forEach(Thread::start);
-            for (Thread thread : threads) {
-                thread.join();
-            }
-            return null;
-        }, "reset and dump TPC-C databases", getClass());
+        Map<RestClient, String> targets = Map.of(mysqlRestClient, "/tpcc/mysql/reset-and-dump", mysqlRestClient,
+                "/tpcc/epoxy/mysql/reset-and-dump", pgRestClient, "/tpcc/pg/reset-and-dump", pgRestClient,
+                "/tpcc/epoxy/pg/reset-and-dump");
+
+        parallelPost(params, targets, "resetting and dumping TPC-C databases");
     }
 
     @GlobalTransactional(timeoutMills = 10000)
@@ -203,6 +130,24 @@ public class TpccRootService extends RootService {
         Objects.requireNonNull(ok, "TPC-C %s call response body unavailable".formatted(url));
 
         return ok;
+    }
+
+    private void parallelPost(MultiValueMap<String, String> params, Map<RestClient, String> targets,
+            String taskName) throws Exception {
+        Routines.timeIt(() -> {
+            List<Thread> threads = new ArrayList<>();
+            for (Map.Entry<RestClient, String> entry : targets.entrySet()) {
+                RestClient restClient = entry.getKey();
+                String url = entry.getValue();
+                threads.add(new Thread(() -> restClient.post().uri(url).body(params).retrieve().toBodilessEntity()));
+            }
+
+            threads.forEach(Thread::start);
+            for (Thread thread : threads) {
+                thread.join();
+            }
+            return null;
+        }, taskName, getClass());
     }
 
 }
