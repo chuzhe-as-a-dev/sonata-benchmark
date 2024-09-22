@@ -10,6 +10,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.CustomerFinder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import cn.edu.sjtu.se.ipads.sonata.util.Routines;
+import io.seata.spring.annotation.GlobalTransactional;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -44,37 +45,50 @@ public class TpccPgService extends TpccBranchService {
      */
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doNewOrderTxn(Setup setup, Long ts) {
+    public void doNewOrderLocalTxn(Setup setup, Long ts) {
         super.doNewOrder(setup, true, ts);
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public List<OrderLine> doNewOrderRemoteTxn(NewOrder.PartitionWork work, Long ts) {
+    public List<OrderLine> doNewOrderRemoteLocalTxn(NewOrder.PartitionWork work, Long ts) {
         return super.doNewOrderRemote(work, ts);
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doPaymentTxn(Setup setup, Long ts) {
+    public void doPaymentLocalTxn(Setup setup, Long ts) {
         super.doPayment(setup, true, ts);
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public CustomerFinder.Customer doPaymentRemoteTxn(Payment.RemoteWork work, Long ts) {
+    public CustomerFinder.Customer doPaymentRemoteLocalTxn(Payment.RemoteWork work, Long ts) {
         return super.doPaymentRemote(work, ts);
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doOrderStatusTxn(Setup setup) {
+    public void doOrderStatusLocalTxn(Setup setup) {
         super.doOrderStatus(setup);
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doDeliveryTxn(Setup setup) {
+    public void doDeliveryLocalTxn(Setup setup) {
         super.doDelivery(setup);
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doStockLevelTxn(Setup setup) {
+    public void doStockLevelLocalTxn(Setup setup) {
         super.doStockLevel(setup);
     }
+
+    @GlobalTransactional(timeoutMills = 10000)
+    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
+    public void newOrderGlobalTxn(Setup setup, Long ts) {
+        super.doNewOrder(setup, true, ts);
+    }
+
+    @GlobalTransactional(timeoutMills = 10000)
+    @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
+    public void paymentGlobalTxn(Setup setup, Long ts) {
+        super.doPayment(setup, true, ts);
+    }
+
 }

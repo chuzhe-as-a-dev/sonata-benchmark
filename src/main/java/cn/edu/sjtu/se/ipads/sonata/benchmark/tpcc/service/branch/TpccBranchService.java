@@ -228,19 +228,31 @@ public abstract class TpccBranchService extends OutboundService {
         stockLevel.run(warehouseId, lowerDistrictId, upperDistrictId);
     }
 
-    public abstract void doNewOrderTxn(Setup setup, Long ts);
+    /*
+    Since difference DB branches use difference transaction managers, local txns are implemented by actual subclasses.
+     */
 
-    public abstract List<OrderLine> doNewOrderRemoteTxn(NewOrder.PartitionWork work, Long ts);
+    public abstract void doNewOrderLocalTxn(Setup setup, Long ts);
 
-    public abstract void doPaymentTxn(Setup setup, Long ts);
+    public abstract List<OrderLine> doNewOrderRemoteLocalTxn(NewOrder.PartitionWork work, Long ts);
 
-    public abstract CustomerFinder.Customer doPaymentRemoteTxn(Payment.RemoteWork work, Long ts);
+    public abstract void doPaymentLocalTxn(Setup setup, Long ts);
 
-    public abstract void doOrderStatusTxn(Setup setup);
+    public abstract CustomerFinder.Customer doPaymentRemoteLocalTxn(Payment.RemoteWork work, Long ts);
 
-    public abstract void doDeliveryTxn(Setup setup);
+    public abstract void doOrderStatusLocalTxn(Setup setup);
 
-    public abstract void doStockLevelTxn(Setup setup);
+    public abstract void doDeliveryLocalTxn(Setup setup);
+
+    public abstract void doStockLevelLocalTxn(Setup setup);
+
+    /*
+    For undocumented reasons, @GlobalTransactional must also be defined in concrete subclasses
+     */
+
+    public abstract void newOrderGlobalTxn(Setup setup, Long ts);
+
+    public abstract void paymentGlobalTxn(Setup setup, Long ts);
 
     public record WithTicket<T>(long ticket, T wrapped) {
     }
