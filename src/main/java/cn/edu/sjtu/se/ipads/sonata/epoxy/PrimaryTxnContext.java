@@ -11,6 +11,7 @@ import org.springframework.web.client.RestClient;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
@@ -22,9 +23,9 @@ public class PrimaryTxnContext {
     private static final ReadWriteLock ACTIVE_TRANSACTIONS_LOCK = new ReentrantReadWriteLock();
     private static final Set<TxnContext> ACTIVE_TRANSACTIONS = ConcurrentHashMap.newKeySet();
     private static final Set<TxnContext> ABORTED_TRANSACTIONS = ConcurrentHashMap.newKeySet();
-
+    @Getter
+    private static final AtomicReference<TxnContext> latestTransactionContext = new AtomicReference<>();
     private static long biggestxmin = Long.MIN_VALUE;
-
     @Getter
     private final TxnContext txc;
     private final Map<DbType, List<Map<String, List<String>>>> secondaryWrittenKeys = new HashMap<>(); // note: never GC-ed
@@ -49,6 +50,7 @@ public class PrimaryTxnContext {
         this.txc = new TxnContext(txID, xmin, xmax, activeTxIDs, new AtomicInteger(0));
 
         ACTIVE_TRANSACTIONS.add(txc);
+        latestTransactionContext.set(txc);
         if (txc.xmin() > biggestxmin) {
             biggestxmin = txc.xmin();
         }
@@ -56,8 +58,18 @@ public class PrimaryTxnContext {
         ACTIVE_TRANSACTIONS_LOCK.readLock().unlock();
     }
 
+    public static Set<TxnContext> getActiveTransactions() {
+        ACTIVE_TRANSACTIONS_LOCK.writeLock().lock();
+        var txSnapshot = new HashSet<>(ACTIVE_TRANSACTIONS);
+        if (txSnapshot.isEmpty()) {
+            txSnapshot.add(new TxnContext(0, biggestxmin, biggestxmin, new ArrayList<>(), new AtomicInteger(0)));
+        }
+        ACTIVE_TRANSACTIONS_LOCK.writeLock().unlock();
+        return txSnapshot;
+    }
+
     public <T> WithTxnContext<T> wrap(T toWrap) {
-        return new WithTxnContext<>(toWrap, txc);
+        return txc.wrap(toWrap);
     }
 
     public void addWrittenKeys(DbType dbType, Map<String, List<String>> writtenKeys) {
@@ -156,16 +168,6 @@ public class PrimaryTxnContext {
 
         ABORTED_TRANSACTIONS.remove(txc);
         ACTIVE_TRANSACTIONS.remove(txc);
-    }
-
-    public static Set<TxnContext> getActiveTransactions() {
-        ACTIVE_TRANSACTIONS_LOCK.writeLock().lock();
-        var txSnapshot = new HashSet<>(ACTIVE_TRANSACTIONS);
-        if (txSnapshot.isEmpty()) {
-            txSnapshot.add(new TxnContext(0, biggestxmin, biggestxmin, new ArrayList<>(), new AtomicInteger(0)));
-        }
-        ACTIVE_TRANSACTIONS_LOCK.writeLock().unlock();
-        return txSnapshot;
     }
 
 }

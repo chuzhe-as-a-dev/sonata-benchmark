@@ -75,4 +75,14 @@ public class EpoxyTxnTemplate extends OutboundService {
         });
     }
 
+    public void execute(EpoxyTxnRoCallback callback) {
+        while (callback.hasNext()) {
+            var result = callback.doNext();
+
+            if (!result.result().success()) {
+                throw new GlobalTransactionRollbackException("A read-only Epoxy transaction failed");
+            }
+        }
+    }
+
 }

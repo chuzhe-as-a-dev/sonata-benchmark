@@ -10,7 +10,10 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.PgTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.*;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnCallback;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnRoCallback;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnTemplate;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.PrimaryTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.Routines;
@@ -63,11 +66,27 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
     }
 
     public void doWork(Setup setup, Transaction.TxnType type) {
-        EpoxyTxnCallback callback = genTemplate(setup, type);
-        epoxyTxnTemplate.execute(callback);
+        switch (type) {
+            case NO, DEL, PAY -> {
+                EpoxyTxnCallback callback = genCallback(setup, type);
+                epoxyTxnTemplate.execute(callback);
+            }
+            case OS, SL -> {
+                TxnContext latest = PrimaryTxnContext.getLatestTransactionContext().get();
+                if (latest != null) {
+                    EpoxyTxnRoCallback callback = genRoCallback(setup, type, latest);
+                    epoxyTxnTemplate.execute(callback);
+                } else {
+                    EpoxyTxnCallback callback = genCallback(setup, type);
+                    epoxyTxnTemplate.execute(callback);
+                }
+            }
+            default -> throw new IllegalStateException("Unexpected value: " + type);
+        }
+
     }
 
-    public EpoxyTxnCallback genTemplate(Setup setup, Transaction.TxnType type) {
+    public EpoxyTxnCallback genCallback(Setup setup, Transaction.TxnType type) {
         switch (type) {
             case NO -> {
                 return genNewOrder(setup);
@@ -83,6 +102,18 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
             case SL -> {
                 return genStockLevel(setup);
+            }
+            default -> throw new IllegalStateException("Unexpected value: " + type);
+        }
+    }
+
+    public EpoxyTxnRoCallback genRoCallback(Setup setup, Transaction.TxnType type, TxnContext latest) {
+        switch (type) {
+            case OS -> {
+                return genRoOrderStatus(setup, latest);
+            }
+            case SL -> {
+                return genRoStockLevel(setup, latest);
             }
             default -> throw new IllegalStateException("Unexpected value: " + type);
         }
@@ -453,4 +484,86 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
             }
         };
     }
+
+    public EpoxyTxnRoCallback genRoOrderStatus(Setup setup, TxnContext latest) {
+        int warehouseId = setup.worker().warehouseId();
+        int numPartitions = setup.workload().numPartitions();
+        int pgPercentage = setup.workload().pgPercentage();
+        int partitionId = getPartitionId(warehouseId, numPartitions);
+
+        return new EpoxyTxnRoCallback(latest) {
+            boolean done = false;
+
+            @Override
+            protected boolean hasNext() {
+                return !done;
+            }
+
+            @Override
+            protected WithBranchResult<DbType> doNext() {
+                if (done) {
+                    throw new RuntimeException("Business logic already finished");
+                }
+                boolean callPg = atPg(partitionId, numPartitions, pgPercentage);
+                String url = callPg ? "/tpcc/epoxy/pg/order-status" : "/tpcc/epoxy/mysql/order-status";
+                RestClient client = callPg ? pgRestClient : mysqlRestClient;
+
+                WithBranchResult<Void> result;
+                if (callPg && primaryColocatedPartition(partitionId)) {
+                    orderStatus.run(warehouseId);
+                    result = WithBranchResult.Result.EMPTY_SUCCESS.wrap(null);
+                } else {
+                    var req = txnContext.wrap(warehouseId);
+                    result = client.post().uri(url).body(req).retrieve().body(WithBranchResult.voidTypeRef);
+                    Objects.requireNonNull(result, "TPC-C epoxy order-status response body unavailable");
+                }
+
+                done = true;
+                return result.result().wrap(callPg ? DbType.PG : DbType.MySQL);
+            }
+        };
+    }
+
+    public EpoxyTxnRoCallback genRoStockLevel(Setup setup, TxnContext latest) {
+        int warehouseId = setup.worker().warehouseId();
+        int numPartitions = setup.workload().numPartitions();
+        int pgPercentage = setup.workload().pgPercentage();
+        int partitionId = getPartitionId(warehouseId, numPartitions);
+
+        return new EpoxyTxnRoCallback(latest) {
+            boolean done = false;
+
+            @Override
+            protected boolean hasNext() {
+                return !done;
+            }
+
+            @Override
+            protected WithBranchResult<DbType> doNext() {
+                if (done) {
+                    throw new RuntimeException("Business logic already finished");
+                }
+
+                boolean callPg = atPg(partitionId, numPartitions, pgPercentage);
+                String url = callPg ? "/tpcc/epoxy/pg/stock-level" : "/tpcc/epoxy/mysql/stock-level";
+                RestClient client = callPg ? pgRestClient : mysqlRestClient;
+
+                WithBranchResult<Void> result;
+                if (callPg && primaryColocatedPartition(partitionId)) {
+                    int lowerDistrictId = setup.worker().lowerDistrictId();
+                    int upperDistrictId = setup.worker().upperDistrictId();
+                    stockLevel.run(warehouseId, lowerDistrictId, upperDistrictId);
+                    result = WithBranchResult.Result.EMPTY_SUCCESS.wrap(null);
+                } else {
+                    var req = latest.wrap(setup.worker());
+                    result = client.post().uri(url).body(req).retrieve().body(WithBranchResult.voidTypeRef);
+                    Objects.requireNonNull(result, "TPC-C epoxy stock-level response body unavailable");
+                }
+
+                done = true;
+                return result.result().wrap(callPg ? DbType.PG : DbType.MySQL);
+            }
+        };
+    }
+
 }
