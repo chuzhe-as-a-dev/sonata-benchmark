@@ -84,10 +84,10 @@ public class OrdinaryDml implements Dml {
             with ol_sum as (select ol_w_id, ol_d_id, ol_o_id, count(*) as ol_cnt
                             from %s
                             group by ol_w_id, ol_d_id, ol_o_id)
-            select count(*)=0
-            from %s
-            join ol_sum on ol_w_id = o_w_id and ol_d_id = o_d_id and ol_o_id = o_id
-            where o_ol_cnt != ol_cnt""";
+               select count(*)=0
+                 from %s
+            left join ol_sum on ol_w_id = o_w_id and ol_d_id = o_d_id and ol_o_id = o_id
+                where ol_cnt is null or o_ol_cnt != ol_cnt""";
 
     // language=GenericSQL
     private final String deleteBenchmarkTimeHistories = """
