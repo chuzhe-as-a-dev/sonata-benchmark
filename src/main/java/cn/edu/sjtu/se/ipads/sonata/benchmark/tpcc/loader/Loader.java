@@ -8,6 +8,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.OrdinaryDml;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.*;
 import cn.edu.sjtu.se.ipads.sonata.util.Routines;
+import jakarta.annotation.Nullable;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -121,7 +122,7 @@ public abstract class Loader {
     protected void preInit() {
     }
 
-    final protected void initItems(int whCount) throws Exception {
+    final protected void initItems(int whCount) {
         // The item details are not exactly the same across databases. They have the same IDs though, so txn
         // behavior-wise it's not distinguishable, so we are not "fixing" it.
 
@@ -142,7 +143,7 @@ public abstract class Loader {
         }
     }
 
-    final protected void initWarehouses(int whCount) throws Exception {
+    final protected void initWarehouses(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
             int finalWId = wId;
             loadForWarehouse(tables.warehouse(wId), "w_id", 1, () -> jdbcClient.sql(dml.insertWarehouses(finalWId))
@@ -151,7 +152,7 @@ public abstract class Loader {
         }
     }
 
-    final protected void initStocks(int whCount) throws Exception {
+    final protected void initStocks(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
             int finalWId = wId;
             loadForWarehouse(tables.stock(wId), "s_w_id, s_i_id", Constants.ITEM_COUNT, () -> {
@@ -165,7 +166,7 @@ public abstract class Loader {
         }
     }
 
-    final protected void initDistricts(int whCount, boolean clearHistories) throws Exception {
+    final protected void initDistricts(int whCount, boolean clearHistories) {
         for (int wId = 1; wId <= whCount; wId++) {
             int finalWId = wId;
             loadForWarehouse(tables.district(wId), "d_w_id, d_id", Constants.DIST_PER_WH, () -> {
@@ -188,7 +189,7 @@ public abstract class Loader {
         }
     }
 
-    final protected void initCustomers(int whCount) throws Exception {
+    final protected void initCustomers(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
             int finalWId = wId;
             loadForWarehouse(tables.customer(wId), "c_w_id, c_d_id, c_id",
@@ -206,7 +207,7 @@ public abstract class Loader {
         }
     }
 
-    final protected void initHistories(int whCount) throws Exception {
+    final protected void initHistories(int whCount) {
         for (int wId = 1; wId <= whCount; wId++) {
             // for each customer, keep only 1 earliest history entry
             int removed = jdbcClient.sql(dml.deleteExcessiveHistories(wId)).param("home_w_id", wId).update();
@@ -230,7 +231,7 @@ public abstract class Loader {
         }
     }
 
-    final protected void initOrders(int whCount, boolean clearHistories) throws Exception {
+    final protected void initOrders(int whCount, boolean clearHistories) {
         for (int wId = 1; wId <= whCount; wId++) {
             // Remove orders added during benchmarking
             if (clearHistories) {
@@ -277,7 +278,7 @@ public abstract class Loader {
         }
     }
 
-    final protected void initNewOrders(int whCount, boolean clearHistories) throws Exception {
+    final protected void initNewOrders(int whCount, boolean clearHistories) {
         for (int wId = 1; wId <= whCount; wId++) {
             // Remove orders added during benchmarking
             if (clearHistories) {
@@ -309,7 +310,7 @@ public abstract class Loader {
         }
     }
 
-    final protected void initOrderLines(int whCount, boolean clearHistories) throws Exception {
+    final protected void initOrderLines(int whCount, boolean clearHistories) {
         for (int wId = 1; wId <= whCount; wId++) {
             if (clearHistories) {
                 int removed = jdbcClient.sql(dml.deleteBenchmarkTimeOrderLines(wId))
@@ -356,8 +357,7 @@ public abstract class Loader {
         }
     }
 
-    private void loadForWarehouse(String table, String pk, int ultimateSize,
-            Callable<Integer> loader) throws Exception {
+    private void loadForWarehouse(String table, String pk, int ultimateSize, Callable<Integer> loader) {
         loadForWarehouse(table, pk, ultimateSize, true, true, loader);
     }
 
@@ -366,7 +366,7 @@ public abstract class Loader {
         transactionTemplate.execute(new TransactionCallbackWithoutResult() {
 
             @Override
-            protected void doInTransactionWithoutResult(TransactionStatus status) {
+            protected void doInTransactionWithoutResult(@Nullable TransactionStatus status) {
                 int existingSize = jdbcClient.sql(dml.countTable(table, pk)).query(Integer.class).single();
                 if (existingSize == 0) {
                     try {
@@ -396,7 +396,7 @@ public abstract class Loader {
         transactionTemplate.execute(new TransactionCallbackWithoutResult() {
 
             @Override
-            protected void doInTransactionWithoutResult(TransactionStatus status) {
+            protected void doInTransactionWithoutResult(@Nullable TransactionStatus status) {
                 int existingSize = jdbcClient.sql(dml.countTable(table, pk)).query(Integer.class).single();
                 if (existingSize == 0) {
                     try {

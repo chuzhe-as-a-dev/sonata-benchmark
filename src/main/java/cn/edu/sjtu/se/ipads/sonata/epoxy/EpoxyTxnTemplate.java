@@ -79,7 +79,7 @@ public class EpoxyTxnTemplate extends OutboundService {
         transactionTemplate.execute(new TransactionCallbackWithoutResult() {
 
             @Override
-            protected void doInTransactionWithoutResult(TransactionStatus status) {
+            protected void doInTransactionWithoutResult(@Nullable TransactionStatus status) {
                 while (callback.hasNext()) {
                     var result = callback.doNext();
 
