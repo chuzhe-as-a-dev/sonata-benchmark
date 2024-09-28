@@ -13,10 +13,7 @@ import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Slf4j
 public class NewOrder extends Transaction {
@@ -96,8 +93,15 @@ public class NewOrder extends Transaction {
         Map<Integer, List<Item>> partitionLocalItems = new HashMap<>();
         Map<Integer, Map<Integer, List<Item>>> partitionRemoteItems = new HashMap<>();
 
+        Set<Integer> picked = new HashSet<>();
+
         for (int orderLineNumber = 1; orderLineNumber <= numItems; orderLineNumber++) {
             int itemId = Routines.getItemId();
+            while (picked.contains(itemId)) {
+                itemId = Routines.getItemId();
+            }
+            picked.add(itemId);
+
             int orderQuantity = Routines.randomNumber(1, 10);
 
             // we need to cause 1% of the new orders to be rolled back.
