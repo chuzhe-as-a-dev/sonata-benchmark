@@ -442,8 +442,8 @@ public abstract class Loader {
     @Component
     public static class MysqlOrdinary extends Loader {
 
-        public MysqlOrdinary(@Qualifier("mysqlSeataTxManager") PlatformTransactionManager transactionManager,
-                @Qualifier("mysqlSeataDataSource") DataSource dataSource, MysqlTables tables, MysqlDdl ddl) {
+        public MysqlOrdinary(@Qualifier("mysqlTxManager") PlatformTransactionManager transactionManager,
+                @Qualifier("mysqlDataSource") DataSource dataSource, MysqlTables tables, MysqlDdl ddl) {
             super(transactionManager, dataSource, tables, ddl, new OrdinaryDml(tables));
         }
 
@@ -472,8 +472,8 @@ public abstract class Loader {
     @Component
     public static class PgOrdinary extends Loader {
 
-        public PgOrdinary(@Qualifier("pgSeataTxManager") PlatformTransactionManager transactionManager,
-                @Qualifier("pgSeataDataSource") DataSource dataSource, PgTables tables, PgDdl ddl) {
+        public PgOrdinary(@Qualifier("pgTxManager") PlatformTransactionManager transactionManager,
+                @Qualifier("pgDataSource") DataSource dataSource, PgTables tables, PgDdl ddl) {
             super(transactionManager, dataSource, tables, ddl, new OrdinaryDml(tables));
         }
 
