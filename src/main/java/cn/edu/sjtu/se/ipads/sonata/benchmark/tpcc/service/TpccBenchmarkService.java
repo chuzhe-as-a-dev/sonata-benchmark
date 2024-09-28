@@ -31,6 +31,7 @@ public class TpccBenchmarkService extends BenchmarkService {
             int warehouses, int partitions, int remoteItemChance, boolean clearHistories, int newOrderPercentage,
             int paymentPercentage, int orderStatusPercentage, int deliveryPercentage, int stockLevelPercentage,
             boolean initDb) {
+        init(warmUp, measure, coolDown, concurrency, pgPercentage, mode);
 
         if (remoteItemChance < 0 || remoteItemChance > 100) {
             throw new IllegalArgumentException(
@@ -43,8 +44,11 @@ public class TpccBenchmarkService extends BenchmarkService {
             throw new IllegalArgumentException("Transaction percentages do not add up to 100");
         }
 
-        init(warmUp, measure, coolDown, concurrency, pgPercentage, mode);
         this.mix = mix;
+
+        if (partitions == 0) {
+            partitions = warehouses;
+        }
 
         if (warehouses < partitions) {
             throw new IllegalArgumentException(
