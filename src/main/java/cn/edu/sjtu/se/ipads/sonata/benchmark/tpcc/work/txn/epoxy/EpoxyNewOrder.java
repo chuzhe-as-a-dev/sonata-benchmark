@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 
 import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder.Item;
-import static cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext.repeatUntilSuccess;
 
 @Slf4j
 public class EpoxyNewOrder extends EpoxyTransaction {
@@ -60,7 +59,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
     }
 
     public NewOrder.PrologueResult prologue(SecondaryTxnContext secondaryTxnContext,
-            NewOrder.Context context) throws Exception {
+            NewOrder.Context context) {
         var warehouseId = context.warehouseId();
         var districtId = context.districtId();
         var customerId = context.customerId();
@@ -86,7 +85,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
     }
 
     public void epilogue(SecondaryTxnContext secondaryTxnContext, NewOrder.Context context,
-            List<OrderLine> orderLines) throws Exception {
+            List<OrderLine> orderLines) {
         var warehouseId = context.warehouseId();
 
         for (OrderLine orderLine : orderLines) {
@@ -104,7 +103,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
     }
 
     public List<OrderLine> handlePartitionItems(SecondaryTxnContext secondaryTxnContext, int orderWarehouseId,
-            int orderDistrictId, int orderId, Map<Integer, List<Item>> warehouseItems) throws Exception {
+            int orderDistrictId, int orderId, Map<Integer, List<Item>> warehouseItems) {
 
         var orderLines = new ArrayList<OrderLine>();
 
@@ -139,7 +138,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
 
     private Stock getStockQuantityAndMakeOrderLine(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id,
             int o_id, int ol_supply_w_id, List<OrderLine> orderLines, int ol_i_id, int ol_quantity,
-            int ol_number) throws Exception {
+            int ol_number) {
         float i_price = getItemPrice(secondaryTxnContext, ol_supply_w_id, ol_i_id);
         float ol_amount = ol_quantity * i_price;
 
@@ -177,25 +176,25 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         };
     }
 
-    private Stock getStock(SecondaryTxnContext secondaryTxnContext, int ol_supply_w_id, int ol_i_id) throws Exception {
+    private Stock getStock(SecondaryTxnContext secondaryTxnContext, int ol_supply_w_id, int ol_i_id) {
         var stmt = getStock.formatted(tables.stock(ol_supply_w_id)) + secondaryTxnContext.getFilterClause();
-        return repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+        return jdbcClient.sql(stmt)
                 .param(ol_i_id)
                 .param(ol_supply_w_id)
                 .params(secondaryTxnContext.getFilterParams())
                 .query(Stock.class)
-                .single());
+                .single();
     }
 
     private float getItemPrice(SecondaryTxnContext secondaryTxnContext, int read_from_w_id,
-            int ol_i_id) throws Exception {
+            int ol_i_id) {
         try {
             var stmt = getItem.formatted(tables.item(read_from_w_id)) + secondaryTxnContext.getFilterClause();
-            var row = repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+            var row = jdbcClient.sql(stmt)
                     .param(ol_i_id)
                     .params(secondaryTxnContext.getFilterParams())
                     .query()
-                    .singleRow());
+                    .singleRow();
             return ((BigDecimal) row.get("i_price")).floatValue();
         } catch (IncorrectResultSizeDataAccessException e) {
             throw new ItemNotFoundException(ol_i_id, e);
@@ -203,7 +202,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
     }
 
     private void insertNewOrder(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id,
-            int o_id) throws Exception {
+            int o_id) {
         int result = secondaryTxnContext.upsert(dbType, tables.newOrder(w_id), w_id + "|" + d_id + "|" + o_id, w_id,
                 d_id, o_id);
         if (result == 1) {
@@ -213,7 +212,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
     }
 
     private void insertOrder(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id, int c_id, int o_ol_cnt,
-            int o_all_local, int o_id) throws Exception {
+            int o_all_local, int o_id) {
         int result = secondaryTxnContext.upsert(dbType, tables.order(w_id), w_id + "|" + d_id + "|" + o_id, w_id, d_id,
                 o_id, c_id, null, o_ol_cnt, o_all_local, new Timestamp(System.currentTimeMillis()));
         if (result == 1) {
@@ -222,7 +221,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         }
     }
 
-    private void updateDistrict(SecondaryTxnContext secondaryTxnContext, District old) throws Exception {
+    private void updateDistrict(SecondaryTxnContext secondaryTxnContext, District old) {
         int w_id = old.d_w_id();
         int d_id = old.d_id();
 
@@ -235,34 +234,30 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         }
     }
 
-    private District getDistrict(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id) throws Exception {
+    private District getDistrict(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id) {
         var stmt = getDistrict.formatted(tables.district(w_id)) + secondaryTxnContext.getFilterClause();
-        return repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+        return jdbcClient.sql(stmt)
                 .param(w_id)
                 .param(d_id)
                 .params(secondaryTxnContext.getFilterParams())
                 .query(District.class)
-                .single());
+                .single();
     }
 
     private void getWarehouse(SecondaryTxnContext secondaryTxnContext, int w_id) {
         String stmt = getWarehouse.formatted(tables.warehouse(w_id)) + secondaryTxnContext.getFilterClause();
-        repeatUntilSuccess(() -> {
-            jdbcClient.sql(stmt).param(w_id).params(secondaryTxnContext.getFilterParams()).query().singleValue();
-        });
+        jdbcClient.sql(stmt).param(w_id).params(secondaryTxnContext.getFilterParams()).query().singleValue();
     }
 
     private void getCustomer(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id, int c_id) {
         String stmt = getCustomer.formatted(tables.customer(w_id)) + secondaryTxnContext.getFilterClause();
-        repeatUntilSuccess(() -> {
-            jdbcClient.sql(stmt)
-                    .param(w_id)
-                    .param(d_id)
-                    .param(c_id)
-                    .params(secondaryTxnContext.getFilterParams())
-                    .query()
-                    .singleRow();
-        });
+        jdbcClient.sql(stmt)
+                .param(w_id)
+                .param(d_id)
+                .param(c_id)
+                .params(secondaryTxnContext.getFilterParams())
+                .query()
+                .singleRow();
     }
 
 }

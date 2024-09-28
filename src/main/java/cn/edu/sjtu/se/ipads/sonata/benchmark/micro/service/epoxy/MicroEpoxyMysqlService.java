@@ -11,24 +11,26 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.sql.DataSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
-import static cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext.repeatUntilSuccess;
-
 @Service
 public class MicroEpoxyMysqlService {
     private final JdbcClient jdbcClient;
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
+    private final PlatformTransactionManager transactionManager;
 
     private int numTable;
 
-    public MicroEpoxyMysqlService(@Qualifier("mysqlDataSource") DataSource mysqlDataSource) {
+    public MicroEpoxyMysqlService(@Qualifier("mysqlDataSource") DataSource mysqlDataSource,
+            @Qualifier("mysqlTxManager") PlatformTransactionManager transactionManager) {
         this.jdbcClient = JdbcClient.create(mysqlDataSource);
         this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(mysqlDataSource);
+        this.transactionManager = transactionManager;
     }
 
     public void init(int tables, int tableSize) {
@@ -71,20 +73,18 @@ public class MicroEpoxyMysqlService {
     }
 
     public WithBranchResult<Void> doEpoxyBranch(int tableId, List<Integer> readSet, List<Integer> writeSet,
-            TxnContext context) throws Exception {
-        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, context);
+            TxnContext context) {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, context, transactionManager);
         return secondaryTxnContext.doBranch(() -> {
             // Do read first
             for (int key : readSet) {
                 String sql = "select value from `micro-epoxy-" + tableId + "` where `key`=?" +
                              secondaryTxnContext.getFilterClause();
-                repeatUntilSuccess(() -> {
-                    jdbcClient.sql(sql)
-                            .param(key)
-                            .params(secondaryTxnContext.getFilterParams())
-                            .query(Integer.class)
-                            .single();
-                });
+                jdbcClient.sql(sql)
+                        .param(key)
+                        .params(secondaryTxnContext.getFilterParams())
+                        .query(Integer.class)
+                        .single();
             }
 
             // Do write then

@@ -18,6 +18,7 @@ import cn.edu.sjtu.se.ipads.sonata.exception.UserAbortException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.sql.DataSource;
 import java.io.IOException;
@@ -25,6 +26,8 @@ import java.util.List;
 
 @Slf4j
 public class TpccEpoxyBranchService extends OutboundService {
+
+    protected final PlatformTransactionManager transactionManager;
 
     protected final EpoxyNewOrder newOrder;
     protected final EpoxyPayment payment;
@@ -36,8 +39,9 @@ public class TpccEpoxyBranchService extends OutboundService {
     private final EpoxyDelivery delivery;
     private final EpoxyStockLevel stockLevel;
 
-    public TpccEpoxyBranchService(Loader loader, Dumper dumper, Restorer restorer, DataSource dataSource, Tables tables,
-            DbType dbType) {
+    public TpccEpoxyBranchService(PlatformTransactionManager transactionManager, Loader loader, Dumper dumper,
+            Restorer restorer, DataSource dataSource, Tables tables, DbType dbType) {
+        this.transactionManager = transactionManager;
         this.loader = loader;
         this.dumper = dumper;
         this.restorer = restorer;
@@ -74,8 +78,9 @@ public class TpccEpoxyBranchService extends OutboundService {
     }
 
     public WithBranchResult<NewOrder.PrologueResult> newOrderPrologue(
-            WithTxnContext<NewOrder.Context> req) throws Exception {
-        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
+            WithTxnContext<NewOrder.Context> req) {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext(),
+                transactionManager);
         return secondaryTxnContext.doBranch(() -> {
             var context = req.wrapped();
             NewOrder.PrologueResult result;
@@ -94,8 +99,9 @@ public class TpccEpoxyBranchService extends OutboundService {
     }
 
     public WithBranchResult<List<OrderLine>> newOrderRemote(
-            WithTxnContext<NewOrder.PartitionWork> req) throws Exception {
-        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
+            WithTxnContext<NewOrder.PartitionWork> req) {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext(),
+                transactionManager);
         return secondaryTxnContext.doBranch(() -> {
             int orderWarehouseId = req.wrapped().orderWarehouseId();
             int orderDistrictId = req.wrapped().orderDistrictId();
@@ -111,17 +117,18 @@ public class TpccEpoxyBranchService extends OutboundService {
         });
     }
 
-    public WithBranchResult<Void> newOrderEpilogue(WithTxnContext<NewOrderEndRequest> req) throws Exception {
-        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
+    public WithBranchResult<Void> newOrderEpilogue(WithTxnContext<NewOrderEndRequest> req) {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext(),
+                transactionManager);
         return secondaryTxnContext.doBranch(() -> {
             newOrder.epilogue(secondaryTxnContext, req.wrapped().context(), req.wrapped().orderLines);
             return null;
         });
     }
 
-    public WithBranchResult<Payment.Context> paymentPrologue(
-            WithTxnContext<Payment.Context> req) throws Exception {
-        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
+    public WithBranchResult<Payment.Context> paymentPrologue(WithTxnContext<Payment.Context> req) {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext(),
+                transactionManager);
         return secondaryTxnContext.doBranch(() -> {
             var context = req.wrapped();
             context = payment.prologue(secondaryTxnContext, context);
@@ -135,38 +142,42 @@ public class TpccEpoxyBranchService extends OutboundService {
         });
     }
 
-    public WithBranchResult<Payment.Context> paymentRemote(
-            WithTxnContext<Payment.Context> req) throws Exception {
-        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
+    public WithBranchResult<Payment.Context> paymentRemote(WithTxnContext<Payment.Context> req) {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext(),
+                transactionManager);
         return secondaryTxnContext.doBranch(() -> payment.handleCustomer(secondaryTxnContext, req.wrapped()));
     }
 
-    public WithBranchResult<Void> paymentEpilogue(WithTxnContext<Payment.Context> req) throws Exception {
-        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
+    public WithBranchResult<Void> paymentEpilogue(WithTxnContext<Payment.Context> req) {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext(),
+                transactionManager);
         return secondaryTxnContext.doBranch(() -> {
             payment.epilogue(secondaryTxnContext, req.wrapped());
             return null;
         });
     }
 
-    public WithBranchResult<Void> orderStatus(WithTxnContext<Integer> req) throws Exception {
-        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
+    public WithBranchResult<Void> orderStatus(WithTxnContext<Integer> req) {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext(),
+                transactionManager);
         return secondaryTxnContext.doBranch(() -> {
             orderStatus.run(secondaryTxnContext, req.wrapped());
             return null;
         });
     }
 
-    public WithBranchResult<Void> delivery(WithTxnContext<Integer> req) throws Exception {
-        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
+    public WithBranchResult<Void> delivery(WithTxnContext<Integer> req) {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext(),
+                transactionManager);
         return secondaryTxnContext.doBranch(() -> {
             delivery.run(secondaryTxnContext, req.wrapped());
             return null;
         });
     }
 
-    public WithBranchResult<Void> stockLevel(WithTxnContext<Setup.Worker> req) throws Exception {
-        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext());
+    public WithBranchResult<Void> stockLevel(WithTxnContext<Setup.Worker> req) {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext(),
+                transactionManager);
         return secondaryTxnContext.doBranch(() -> {
             stockLevel.run(secondaryTxnContext, req.wrapped());
             return null;

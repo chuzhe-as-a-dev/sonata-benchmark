@@ -36,7 +36,7 @@ public class EpoxyCustomerFinder {
     }
 
     public Customer getCustomer(SecondaryTxnContext secondaryTxnContext, int customerDistrictId,
-            int customerWarehouseId) throws Exception {
+            int customerWarehouseId) {
         int y = Routines.randomNumber(1, 100);
 
         Customer c;
@@ -54,16 +54,16 @@ public class EpoxyCustomerFinder {
     }
 
     private Customer getCustomerByName(SecondaryTxnContext secondaryTxnContext, int c_w_id, int c_d_id,
-            String customerLastName) throws Exception {
+            String customerLastName) {
         var stmt = getCustomerByName.formatted(tables.customer(c_w_id)) + secondaryTxnContext.getFilterClause() +
                    "order by c_first";
-        var customers = SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+        var customers = jdbcClient.sql(stmt)
                 .param(c_w_id)
                 .param(c_d_id)
                 .param(customerLastName)
                 .params(secondaryTxnContext.getFilterParams())
                 .query(Customer.class)
-                .list());
+                .list();
         if (customers.isEmpty()) {
             throw new RuntimeException(
                     "Customer c_last=" + customerLastName + " c_d_id=" + c_d_id + " c_w_id=" + c_w_id + " not found!");
@@ -78,15 +78,15 @@ public class EpoxyCustomerFinder {
     }
 
     private Customer getCustomerById(SecondaryTxnContext secondaryTxnContext, int c_w_id, int c_d_id,
-            int c_id) throws Exception {
+            int c_id) {
         var stmt = getCustomerById.formatted(tables.customer(c_w_id)) + secondaryTxnContext.getFilterClause();
-        return SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+        return jdbcClient.sql(stmt)
                 .param(c_w_id)
                 .param(c_d_id)
                 .param(c_id)
                 .params(secondaryTxnContext.getFilterParams())
                 .query(Customer.class)
-                .single());
+                .single();
     }
 
 }

@@ -5,6 +5,7 @@ import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.service.EpoxySecondaryService;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,8 +22,9 @@ import java.util.Map;
 public class EpoxyMysqlController {
     private final EpoxySecondaryService secondaryService;
 
-    public EpoxyMysqlController(@Qualifier("mysqlDataSource") DataSource dataSource) {
-        secondaryService = new EpoxySecondaryService(dataSource, DbType.MySQL);
+    public EpoxyMysqlController(@Qualifier("mysqlDataSource") DataSource dataSource,
+            @Qualifier("mysqlTxManager") PlatformTransactionManager transactionManager) {
+        secondaryService = new EpoxySecondaryService(DbType.MySQL, dataSource, transactionManager);
     }
 
     @PostMapping("/validate")

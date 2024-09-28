@@ -33,7 +33,7 @@ public class EpoxyPayment extends EpoxyTransaction {
         customerFinder = new EpoxyCustomerFinder(tables, dataSource);
     }
 
-    public Payment.Context prologue(SecondaryTxnContext secondaryTxnContext, Payment.Context context) throws Exception {
+    public Payment.Context prologue(SecondaryTxnContext secondaryTxnContext, Payment.Context context) {
         int warehouseId = context.warehouseId;
         int districtId = context.districtId;
         float paymentAmount = context.paymentAmount;
@@ -50,7 +50,7 @@ public class EpoxyPayment extends EpoxyTransaction {
     }
 
     public Payment.Context handleCustomer(SecondaryTxnContext secondaryTxnContext,
-            Payment.Context context) throws Exception {
+            Payment.Context context) {
         int warehouseId = context.warehouseId;
         int districtId = context.districtId;
         float paymentAmount = context.paymentAmount;
@@ -63,7 +63,7 @@ public class EpoxyPayment extends EpoxyTransaction {
         return context;
     }
 
-    public void epilogue(SecondaryTxnContext secondaryTxnContext, Payment.Context context) throws Exception {
+    public void epilogue(SecondaryTxnContext secondaryTxnContext, Payment.Context context) {
         int warehouseId = context.warehouseId;
         int districtId = context.districtId;
         float paymentAmount = context.paymentAmount;
@@ -78,7 +78,7 @@ public class EpoxyPayment extends EpoxyTransaction {
     }
 
     private int handleCustomer(SecondaryTxnContext secondaryTxnContext, int customerWarehouseId, int customerDistrictId,
-            float paymentAmount, int paymentWarehouseId, int paymentDistrictId) throws Exception {
+            float paymentAmount, int paymentWarehouseId, int paymentDistrictId) {
         Customer customer = customerFinder.getCustomer(secondaryTxnContext, customerDistrictId, customerWarehouseId);
 
         if (customer.c_credit().equals("BC")) {
@@ -92,17 +92,17 @@ public class EpoxyPayment extends EpoxyTransaction {
         return customer.c_id();
     }
 
-    private Warehouse getWarehouse(SecondaryTxnContext secondaryTxnContext, int w_id) throws Exception {
+    private Warehouse getWarehouse(SecondaryTxnContext secondaryTxnContext, int w_id) {
         var stmt = getWarehouse.formatted(tables.warehouse(w_id)) + secondaryTxnContext.getFilterClause();
-        return SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+        return jdbcClient.sql(stmt)
                 .param(w_id)
                 .params(secondaryTxnContext.getFilterParams())
                 .query(Warehouse.class)
-                .single());
+                .single();
     }
 
     private void updateWarehouse(SecondaryTxnContext secondaryTxnContext, Warehouse warehouse,
-            float paymentAmount) throws Exception {
+            float paymentAmount) {
         int result = secondaryTxnContext.upsert(dbType, tables.warehouse(warehouse.w_id()),
                 String.valueOf(warehouse.w_id()), warehouse.w_id(), warehouse.w_ytd() + paymentAmount,
                 warehouse.w_tax(), warehouse.w_name(), warehouse.w_street_1(), warehouse.w_street_2(),
@@ -113,18 +113,18 @@ public class EpoxyPayment extends EpoxyTransaction {
         }
     }
 
-    private District getDistrict(SecondaryTxnContext secondaryTxnContext, int w_id, int districtId) throws Exception {
+    private District getDistrict(SecondaryTxnContext secondaryTxnContext, int w_id, int districtId) {
         var stmt = getDistrict.formatted(tables.district(w_id)) + secondaryTxnContext.getFilterClause();
-        return SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+        return jdbcClient.sql(stmt)
                 .param(w_id)
                 .param(districtId)
                 .params(secondaryTxnContext.getFilterParams())
                 .query(District.class)
-                .single());
+                .single();
     }
 
     private void updateDistrict(SecondaryTxnContext secondaryTxnContext, District district,
-            float paymentAmount) throws Exception {
+            float paymentAmount) {
         int result = secondaryTxnContext.upsert(dbType, tables.district(district.d_w_id()),
                 district.d_w_id() + "|" + district.d_id(), district.d_w_id(), district.d_id(),
                 district.d_ytd() + paymentAmount, district.d_tax(), district.d_next_o_id(), district.d_name(),
@@ -136,7 +136,7 @@ public class EpoxyPayment extends EpoxyTransaction {
     }
 
     private void updateBalanceCData(SecondaryTxnContext secondaryTxnContext, int warehouseId, int districtId,
-            Customer c, float paymentAmount) throws Exception {
+            Customer c, float paymentAmount) {
         String c_data = c.c_id() + " " + c.c_d_id() + " " + c.c_w_id() + " " + districtId + " " + warehouseId + " " +
                         paymentAmount + " | " + c.c_data();
         if (c_data.length() > 500) {
@@ -155,7 +155,7 @@ public class EpoxyPayment extends EpoxyTransaction {
     }
 
     private void updateBalance(SecondaryTxnContext secondaryTxnContext, Customer c,
-            float paymentAmount) throws Exception {
+            float paymentAmount) {
         int result = secondaryTxnContext.upsert(dbType, tables.customer(c.c_w_id()),
                 c.c_w_id() + "|" + c.c_d_id() + "|" + c.c_id(), c.c_w_id(), c.c_d_id(), c.c_id(), c.c_discount(),
                 c.c_credit(), c.c_last(), c.c_first(), c.c_credit_lim(), c.c_balance() - paymentAmount,
@@ -169,7 +169,7 @@ public class EpoxyPayment extends EpoxyTransaction {
 
     private void insertHistory(SecondaryTxnContext secondaryTxnContext, int w_id, int districtId,
             int customerDistrictId, int customerWarehouseId, float paymentAmount, String w_name, String d_name,
-            int customerId) throws Exception {
+            int customerId) {
         var h_date = new Timestamp(System.currentTimeMillis());
         String h_data;
         if (w_name.length() > 10) {

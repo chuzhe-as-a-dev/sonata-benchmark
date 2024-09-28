@@ -83,15 +83,15 @@ public class EpoxyDelivery extends EpoxyTransaction {
         }
     }
 
-    private Integer getOrderId(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id) throws Exception {
+    private Integer getOrderId(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id) {
         var stmt = getOrderId.formatted(tables.newOrder(w_id)) + secondaryTxnContext.getFilterClause() +
                    "order by no_o_id asc limit 1";
-        var id = SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+        var id = jdbcClient.sql(stmt)
                 .param(d_id)
                 .param(w_id)
                 .params(secondaryTxnContext.getFilterParams())
                 .query(Integer.class)
-                .optional());
+                .optional();
         if (id.isEmpty()) {
             log.warn("District has no new orders [w_id={}, d_id={}]", w_id, d_id);
         }
@@ -100,7 +100,7 @@ public class EpoxyDelivery extends EpoxyTransaction {
     }
 
     private void deleteOrder(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id,
-            int no_o_id) throws Exception {
+            int no_o_id) {
         int result = secondaryTxnContext.delete(dbType, tables.newOrder(w_id), w_id + "|" + d_id + "|" + no_o_id);
         if (result == 0) {
             throw new EpoxySnapshotIsolationAnomalyException(
@@ -109,27 +109,27 @@ public class EpoxyDelivery extends EpoxyTransaction {
     }
 
     private int getCustomerId(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id,
-            int no_o_id) throws Exception {
+            int no_o_id) {
         var stmt = getCustomerId.formatted(tables.order(w_id)) + secondaryTxnContext.getFilterClause();
-        return SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+        return jdbcClient.sql(stmt)
                 .param(no_o_id)
                 .param(d_id)
                 .param(w_id)
                 .params(secondaryTxnContext.getFilterParams())
                 .query(Integer.class)
-                .single());
+                .single();
     }
 
     private void updateCarrierId(SecondaryTxnContext secondaryTxnContext, int w_id, int o_carrier_id, int d_id,
-            int no_o_id) throws Exception {
+            int no_o_id) {
         var stmt = getOrder.formatted(tables.order(w_id)) + secondaryTxnContext.getFilterClause();
-        var order = SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+        var order = jdbcClient.sql(stmt)
                 .param(no_o_id)
                 .param(d_id)
                 .param(w_id)
                 .params(secondaryTxnContext.getFilterParams())
                 .query(Order.class)
-                .single());
+                .single();
         int result = secondaryTxnContext.upsert(dbType, tables.order(w_id),
                 order.o_w_id() + "|" + order.o_d_id() + "|" + order.o_id(), order.o_w_id(), order.o_d_id(),
                 order.o_id(), order.o_c_id(), o_carrier_id, order.o_ol_cnt(), order.o_all_local(), order.o_entry_d());
@@ -141,15 +141,15 @@ public class EpoxyDelivery extends EpoxyTransaction {
     }
 
     private List<OrderLine> updateDeliveryDate(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id,
-            int no_o_id) throws Exception {
+            int no_o_id) {
         var stmt = getOrderLines.formatted(tables.orderLine(w_id)) + secondaryTxnContext.getFilterClause();
-        var orderLines = SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+        var orderLines = jdbcClient.sql(stmt)
                 .param(no_o_id)
                 .param(d_id)
                 .param(w_id)
                 .params(secondaryTxnContext.getFilterParams())
                 .query(OrderLine.class)
-                .list());
+                .list();
         for (OrderLine orderLine : orderLines) {
             String id = orderLine.ol_w_id() + "|" + orderLine.ol_d_id() + "|" + orderLine.ol_o_id() + "|" +
                         orderLine.ol_number();
@@ -168,15 +168,15 @@ public class EpoxyDelivery extends EpoxyTransaction {
     }
 
     private void updateBalanceAndDelivery(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id, int c_id,
-            float orderLineTotal) throws Exception {
+            float orderLineTotal) {
         var stmt = getCustomer.formatted(tables.customer(w_id)) + secondaryTxnContext.getFilterClause();
-        Customer c = SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+        Customer c = jdbcClient.sql(stmt)
                 .param(w_id)
                 .param(d_id)
                 .param(c_id)
                 .params(secondaryTxnContext.getFilterParams())
                 .query(Customer.class)
-                .single());
+                .single();
         int result = secondaryTxnContext.upsert(dbType, tables.customer(w_id),
                 c.c_w_id() + "|" + c.c_d_id() + "|" + c.c_id(), c.c_w_id(), c.c_d_id(), c.c_id(), c.c_discount(),
                 c.c_credit(), c.c_last(), c.c_first(), c.c_credit_lim(),

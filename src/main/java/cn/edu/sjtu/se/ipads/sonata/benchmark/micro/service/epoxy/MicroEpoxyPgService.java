@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.client.RestClient;
 
 import javax.sql.DataSource;
@@ -23,19 +24,22 @@ import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService.makeWorkingSet;
-import static cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext.repeatUntilSuccess;
 
 @Service
 public class MicroEpoxyPgService extends OutboundService {
     private final JdbcClient jdbcClient;
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
+    private final PlatformTransactionManager transactionManager;
     private final EpoxyTxnTemplate epoxyTxnTemplate;
 
     private int numTable;
 
-    public MicroEpoxyPgService(@Qualifier("pgDataSource") DataSource pgDataSource, EpoxyTxnTemplate epoxyTxnTemplate) {
+    public MicroEpoxyPgService(@Qualifier("pgDataSource") DataSource pgDataSource,
+            @Qualifier("pgTxManager") PlatformTransactionManager transactionManager,
+            EpoxyTxnTemplate epoxyTxnTemplate) {
         this.jdbcClient = JdbcClient.create(pgDataSource);
         this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(pgDataSource);
+        this.transactionManager = transactionManager;
         this.epoxyTxnTemplate = epoxyTxnTemplate;
 
         // Aborting uncommitted prepared only here (not every time init is called), due to sharing helpers whose life
@@ -124,20 +128,18 @@ public class MicroEpoxyPgService extends OutboundService {
     }
 
     public WithBranchResult<Void> doEpoxyBranch(int tableId, List<Integer> readSet, List<Integer> writeSet,
-            TxnContext context) throws Exception {
-        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, context);
+            TxnContext context) {
+        SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, context, transactionManager);
         return secondaryTxnContext.doBranch(() -> {
             // Do read first
             for (int key : readSet) {
                 String sql = "select value from micro.\"micro-epoxy-" + tableId + "\" where key=?" +
                              secondaryTxnContext.getFilterClause();
-                repeatUntilSuccess(() -> {
-                    jdbcClient.sql(sql)
-                            .param(key)
-                            .params(secondaryTxnContext.getFilterParams())
-                            .query(Integer.class)
-                            .single();
-                });
+                jdbcClient.sql(sql)
+                        .param(key)
+                        .params(secondaryTxnContext.getFilterParams())
+                        .query(Integer.class)
+                        .single();
             }
 
             // Do write then

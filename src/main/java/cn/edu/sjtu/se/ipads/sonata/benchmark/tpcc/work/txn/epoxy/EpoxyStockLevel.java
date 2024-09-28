@@ -49,41 +49,40 @@ public class EpoxyStockLevel extends EpoxyTransaction {
         getStockCount(secondaryTxnContext, warehouseId, threshold, d_id, o_id);
     }
 
-    private int getOrderId(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id) throws Exception {
+    private int getOrderId(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id) {
         var stmt = getDistOrderId.formatted(tables.district(w_id)) + secondaryTxnContext.getFilterClause();
-        return SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+        return jdbcClient.sql(stmt)
                 .param(w_id)
                 .param(d_id)
                 .params(secondaryTxnContext.getFilterParams())
                 .query(Integer.class)
-                .single());
+                .single();
     }
 
     private void getStockCount(SecondaryTxnContext secondaryTxnContext, int w_id, int threshold, int d_id,
-            int o_id) throws Exception {
+            int o_id) {
         var stmt_1 = getOrderLines.formatted(tables.orderLine(w_id)) + secondaryTxnContext.getFilterClause();
-        var itemIds = SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt_1)
+        var itemIds = jdbcClient.sql(stmt_1)
                 .param(w_id)
                 .param(d_id)
                 .param(o_id)
                 .param(o_id - 20)
                 .params(secondaryTxnContext.getFilterParams())
                 .query(Integer.class)
-                .list());
+                .list();
         if (itemIds.isEmpty()) {
             throw new RuntimeException("Stock level gets no item ID");
         }
 
         var stmt_2 =
                 getStockCount.formatted(tables.stock(w_id)) + " and s_i_id in (" + "?,".repeat(itemIds.size() - 1) +
-                "?) " +
-                secondaryTxnContext.getFilterClause();
-        SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt_2)
+                "?) " + secondaryTxnContext.getFilterClause();
+        jdbcClient.sql(stmt_2)
                 .param(w_id)
                 .param(threshold)
                 .params(itemIds)
                 .params(secondaryTxnContext.getFilterParams())
                 .query()
-                .singleRow());
+                .singleRow();
     }
 }

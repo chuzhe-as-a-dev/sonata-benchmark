@@ -10,6 +10,8 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.*;
 import java.util.concurrent.Callable;
@@ -38,15 +40,18 @@ public class SecondaryTxnContext {
     private final List<Object> filterParams;
 
     private final JdbcClient jdbcClient;
+    private final TransactionTemplate transactionTemplate;
+
     private final Map<String, Set<String>> currentLockedKeys = new HashMap<>();  // TODO: remove since we don't retry
     @Getter
     private final Map<String, List<String>> writtenKeys = new HashMap<>();
 
-    public SecondaryTxnContext(JdbcClient jdbcClient, TxnContext txc) {
+    public SecondaryTxnContext(JdbcClient jdbcClient, TxnContext txc, PlatformTransactionManager transactionManager) {
         this.txc = txc;
         this.filterClause = buildFilterClause();
         this.filterParams = buildFilterParams();
         this.jdbcClient = jdbcClient;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     public static void gc(DbType dbType, Set<TxnContext> activeTransactions, JdbcClient jdbcClient) {
@@ -59,18 +64,35 @@ public class SecondaryTxnContext {
         // Retry until success.
         for (String tableName : LOCK_MANAGER.getOrDefault(dbType, Collections.emptyMap()).keySet()) {
             var query = String.format("delete from %s where %s < ?", tableName, endVersion);
-            repeatUntilSuccess(() -> {
-                jdbcClient.sql(query).param(globalxmin).update();
-            });
+            while (true) {
+                try {
+                    jdbcClient.sql(query).param(globalxmin).update();
+                    break;
+                } catch (PessimisticLockingFailureException ignored) {
+                }
+            }
         }
     }
 
-    public <T> WithBranchResult<T> doBranch(Callable<T> callable) throws Exception {
-        try {
-            var result = callable.call();
-            return new Result(true, getWrittenKeys()).wrap(result);
-        } catch (EpoxyWriteLockUnavailableException | EpoxySnapshotIsolationAnomalyException | UserAbortException e) {
-            return new Result(false, getWrittenKeys()).wrap(null);
+    public <T> WithBranchResult<T> doBranch(Callable<T> callable) {
+        while (true) {
+            try {
+                return transactionTemplate.execute(status -> {
+                    try {
+                        var result = callable.call();
+                        return new Result(true, getWrittenKeys()).wrap(result);
+                    } catch (EpoxyWriteLockUnavailableException | EpoxySnapshotIsolationAnomalyException |
+                             UserAbortException e) {
+                        return new Result(false, getWrittenKeys()).wrap(null);
+                    } catch (PessimisticLockingFailureException e) {
+                        throw e;  // let outer loop retry
+                    } catch (Throwable e) {
+                        log.warn("Unexpected exception during epoxy branch: {}", e.getMessage(), e);
+                        throw new RuntimeException(e);
+                    }
+                });
+            } catch (PessimisticLockingFailureException ignored) {
+            }
         }
     }
 
@@ -83,8 +105,6 @@ public class SecondaryTxnContext {
         // Add filters to the end.
         // Query would be <user query> AND ((beginVersion < txc.xmax? AND beginVersion NOT IN (?, ?..)) OR beginVersion = txID?) AND (endVersion > xmax? OR endVersion IN (?, ?) ) AND endVersion != txID?.
         // Number of prepared parameters: input + xmax + numActiveTxn + txid + xmax + numActiveTxn + txid.
-        int numParams = 4 + (2 * txc.activeTransactions().size());
-
         filterQuery.append(String.format(" AND (( %s < ? ", beginVersion));
         if (!activeTxnString.isEmpty()) {
             filterQuery.append(String.format(" AND %s NOT IN ( %s ))", beginVersion, activeTxnString));
@@ -121,12 +141,12 @@ public class SecondaryTxnContext {
         for (int i = 0; i < txc.activeTransactions().size(); i++) {
             apiaryInput[inputIdx++] = txc.activeTransactions().get(i);
         }
-        apiaryInput[inputIdx++] = txc.txID();
+        apiaryInput[inputIdx] = txc.txID();
 
         return Arrays.stream(apiaryInput).toList();
     }
 
-    public int upsert(DbType dbType, String tableName, String id, Object... input) throws Exception {
+    public int upsert(DbType dbType, String tableName, String id, Object... input) {
 
         // Grab write lock for the upsert.
         // Remember which locks are grabbed because we do not want to re-grab the lock during local retries.
@@ -152,26 +172,18 @@ public class SecondaryTxnContext {
         apiaryInput[2] = Long.MAX_VALUE;
         System.arraycopy(input, 0, apiaryInput, 3, input.length);
 
-        repeatUntilSuccess(() -> {
-            int result = jdbcClient.sql(insert).params(Arrays.stream(apiaryInput).toList()).update();
-            if (result != 1) {
-                throw new RuntimeException(
-                        "Inserting new version to table %s (id: %s) affected %d row(s)".formatted(tableName, id,
-                                result));
-            }
-        });
+        int result = jdbcClient.sql(insert).params(Arrays.stream(apiaryInput).toList()).update();
+        if (result != 1) {
+            throw new RuntimeException(
+                    "Inserting new version to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
+        }
 
         // make writes visible
         // UPDATE table SET __endVersion__ = ? WHERE __apiaryID__ = ? and __beginVersion__ < ? and __endVersion__ == infinity
         String update = "update " + tableName + " set " + SecondaryTxnContext.endVersion + " = ? where " +
                         SecondaryTxnContext.apiaryID + " = ? and " + SecondaryTxnContext.beginVersion + " < ? and " +
                         SecondaryTxnContext.endVersion + " = ?";
-        int result = repeatUntilSuccess(() -> jdbcClient.sql(update)
-                .param(txc.txID())
-                .param(id)
-                .param(txc.txID())
-                .param(Long.MAX_VALUE)
-                .update());
+        result = jdbcClient.sql(update).param(txc.txID()).param(id).param(txc.txID()).param(Long.MAX_VALUE).update();
         if (result > 1) {
             throw new RuntimeException(
                     "Visibility update to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
@@ -180,7 +192,7 @@ public class SecondaryTxnContext {
         return result;
     }
 
-    public int delete(DbType dbType, String tableName, String id) throws Exception {
+    public int delete(DbType dbType, String tableName, String id) {
 
         // Grab write lock for the upsert.
         // Remember which locks are grabbed because we do not want to re-grab the lock during local retries.
@@ -203,12 +215,12 @@ public class SecondaryTxnContext {
         String update = "update " + tableName + " set " + SecondaryTxnContext.endVersion + " = ? where " +
                         SecondaryTxnContext.apiaryID + " = ? and " + SecondaryTxnContext.beginVersion + " < ? and " +
                         SecondaryTxnContext.endVersion + " = ?";
-        int result = repeatUntilSuccess(() -> jdbcClient.sql(update)
+        int result = jdbcClient.sql(update)
                 .param(txc.txID())
                 .param(id)
                 .param(txc.txID())
                 .param(Long.MAX_VALUE)
-                .update());
+                .update();
         if (result > 1) {
             throw new RuntimeException(
                     "Visibility update to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
@@ -265,45 +277,53 @@ public class SecondaryTxnContext {
     }
 
     public void rollback(DbType dbType, Map<String, List<String>> writtenKeys) {
-        // Seems that we need to remove the txn ID from COMMITTED_WRITES, but the original implementation does not. It's
-        // not a correctness issue but might rather cause future false validation failures.
-
-        for (String table : writtenKeys.keySet()) {
-            repeatUntilSuccess(() -> {
-                jdbcClient.sql("delete from " + table + " where " + beginVersion + " = ?").param(txc.txID()).update();
-            });
-            repeatUntilSuccess(() -> {
-                jdbcClient.sql("update " + table + " set " + endVersion + " = ? where " + endVersion + " = ?")
-                        .param(Long.MAX_VALUE)
-                        .param(txc.txID())
-                        .update();
-            });
-
-            for (String key : writtenKeys.get(table)) {
-                var ok = LOCK_MANAGER.get(dbType).get(table).get(key).compareAndSet(true, false);
-                if (!ok) {
-                    throw new RuntimeException("Key %s:%s is already unlocked when commit".formatted(table, key));
-                }
-            }
-        }
-    }
-
-    public static void repeatUntilSuccess(Runnable runnable) {
         while (true) {
             try {
-                runnable.run();
+                transactionTemplate.executeWithoutResult(status -> {
+                    // Seems that we need to remove the txn ID from COMMITTED_WRITES, but the original implementation does not. It's
+                    // not a correctness issue but might rather cause future false validation failures.
+
+                    for (String table : writtenKeys.keySet()) {
+                        jdbcClient.sql("delete from " + table + " where " + beginVersion + " = ?")
+                                .param(txc.txID())
+                                .update();
+
+                        jdbcClient.sql("update " + table + " set " + endVersion + " = ? where " + endVersion + " = ?")
+                                .param(Long.MAX_VALUE)
+                                .param(txc.txID())
+                                .update();
+
+                        for (String key : writtenKeys.get(table)) {
+                            var ok = LOCK_MANAGER.get(dbType).get(table).get(key).compareAndSet(true, false);
+                            if (!ok) {
+                                throw new RuntimeException(
+                                        "Key %s:%s is already unlocked when commit".formatted(table, key));
+                            }
+                        }
+                    }
+                });
                 break;
             } catch (PessimisticLockingFailureException ignored) {
             }
         }
     }
 
-    public static <T> T repeatUntilSuccess(Callable<T> callable) throws Exception {
-        while (true) {
-            try {
-                return callable.call();
-            } catch (PessimisticLockingFailureException ignored) {
-            }
-        }
-    }
+//    public static void repeatUntilSuccess(Runnable runnable) {
+//        while (true) {
+//            try {
+//                runnable.run();
+//                break;
+//            } catch (PessimisticLockingFailureException ignored) {
+//            }
+//        }
+//    }
+
+//    public static <T> T repeatUntilSuccess(Callable<T> callable) throws Exception {
+//        while (true) {
+//            try {
+//                return callable.call();
+//            } catch (PessimisticLockingFailureException ignored) {
+//            }
+//        }
+//    }
 }

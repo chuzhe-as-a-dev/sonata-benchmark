@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.client.RestClient;
 
 import javax.sql.DataSource;
@@ -42,9 +43,10 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
     private final EpoxyTxnTemplate epoxyTxnTemplate;
 
     public TpccEpoxyPgService(Loader.PgEpoxy loader, PgDumper.Epoxy dumper, PgRestorer.Epoxy restorer,
-            @Qualifier("pgDataSource") DataSource dataSource, PgEpoxyTables epoxyTables,
+            @Qualifier("pgDataSource") DataSource dataSource,
+            @Qualifier("pgTxManager") PlatformTransactionManager transactionManager, PgEpoxyTables epoxyTables,
             EpoxyTxnTemplate epoxyTxnTemplate, PgTables ordinaryTables) {
-        super(loader, dumper, restorer, dataSource, epoxyTables, DbType.PG);
+        super(transactionManager, loader, dumper, restorer, dataSource, epoxyTables, DbType.PG);
 
         // for local colocated branches
         this.newOrder = new NewOrder(ordinaryTables, dataSource);

@@ -9,6 +9,7 @@ import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.sql.DataSource;
 import java.io.IOException;
@@ -19,8 +20,9 @@ public class TpccEpoxyMysqlService extends TpccEpoxyBranchService {
     private final JdbcClient jdbcClient;
 
     public TpccEpoxyMysqlService(Loader.MysqlEpoxy loader, MysqlDumper.Epoxy dumper, MysqlRestorer.Epoxy restorer,
-            @Qualifier("mysqlDataSource") DataSource dataSource, MysqlEpoxyTables tables) {
-        super(loader, dumper, restorer, dataSource, tables, DbType.MySQL);
+            @Qualifier("mysqlDataSource") DataSource dataSource,
+            @Qualifier("mysqlTxManager") PlatformTransactionManager transactionManager, MysqlEpoxyTables tables) {
+        super(transactionManager, loader, dumper, restorer, dataSource, tables, DbType.MySQL);
         jdbcClient = JdbcClient.create(dataSource);
     }
 

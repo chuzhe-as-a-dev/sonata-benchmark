@@ -39,31 +39,27 @@ public class EpoxyOrderStatus extends EpoxyTransaction {
     }
 
     private int getOrderDetails(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id,
-            int c_id) throws Exception {
-        var stmt =
-                getNewestOrder.formatted(tables.order(w_id)) + secondaryTxnContext.getFilterClause() +
-                "order by o_id desc limit 1";
-        return (int) SecondaryTxnContext.repeatUntilSuccess(() -> jdbcClient.sql(stmt)
+            int c_id) {
+        var stmt = getNewestOrder.formatted(tables.order(w_id)) + secondaryTxnContext.getFilterClause() +
+                   "order by o_id desc limit 1";
+        return (int) jdbcClient.sql(stmt)
                 .param(w_id)
                 .param(d_id)
                 .param(c_id)
                 .params(secondaryTxnContext.getFilterParams())
                 .query()
                 .singleRow()
-                .get("o_id"));
+                .get("o_id");
     }
 
     private void getOrderLines(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id, int o_id) {
         var stmt = getOrderLines.formatted(tables.orderLine(w_id)) + secondaryTxnContext.getFilterClause();
-        SecondaryTxnContext.repeatUntilSuccess(() -> {
-            jdbcClient.sql(stmt)
-                    .param(o_id)
-                    .param(d_id)
-                    .param(w_id)
-                    .params(secondaryTxnContext.getFilterParams())
-                    .query()
-                    .listOfRows();
-        });
-
+        jdbcClient.sql(stmt)
+                .param(o_id)
+                .param(d_id)
+                .param(w_id)
+                .params(secondaryTxnContext.getFilterParams())
+                .query()
+                .listOfRows();
     }
 }

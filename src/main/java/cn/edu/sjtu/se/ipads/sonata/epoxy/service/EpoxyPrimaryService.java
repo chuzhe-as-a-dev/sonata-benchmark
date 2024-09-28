@@ -4,6 +4,7 @@ import cn.edu.sjtu.se.ipads.sonata.epoxy.PrimaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.sql.DataSource;
 
@@ -13,8 +14,9 @@ public class EpoxyPrimaryService extends EpoxySecondaryService {
     public static final long GC_INTERVAL_MS = 1000;
     private static Thread gcThread;
 
-    public EpoxyPrimaryService(@Qualifier("pgDataSource") DataSource dataSource) {
-        super(dataSource, DbType.PG);
+    public EpoxyPrimaryService(@Qualifier("pgDataSource") DataSource dataSource,
+            @Qualifier("pgTxManager") PlatformTransactionManager transactionManager) {
+        super(DbType.PG, dataSource, transactionManager);
     }
 
     public void enableGc() {
