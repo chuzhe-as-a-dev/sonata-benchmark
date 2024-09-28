@@ -154,6 +154,9 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                             NewOrder.PrologueResult prologueResult;
                             try {
                                 prologueResult = newOrder.prologue(context);
+                                if (context.partitionRemoteItems().isEmpty()) {
+                                    newOrder.epilogue(context, prologueResult.partitionLocalOrderLines());
+                                }
                                 result = WithBranchResult.Result.EMPTY_SUCCESS.wrap(prologueResult);
                             } catch (ItemNotFoundException e) {
                                 // only handle app errors, db failures is handled by epoxy template
