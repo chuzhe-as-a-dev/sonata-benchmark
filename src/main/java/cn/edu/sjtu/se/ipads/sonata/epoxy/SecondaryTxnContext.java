@@ -42,7 +42,7 @@ public class SecondaryTxnContext {
     private final JdbcClient jdbcClient;
     private final TransactionTemplate transactionTemplate;
 
-    private final Map<String, Set<String>> currentLockedKeys = new HashMap<>();  // TODO: remove since we don't retry
+    private final Map<String, Set<String>> currentLockedKeys = new HashMap<>();
     @Getter
     private final Map<String, List<String>> writtenKeys = new HashMap<>();
 
@@ -55,7 +55,7 @@ public class SecondaryTxnContext {
     }
 
     public static void gc(DbType dbType, Set<TxnContext> activeTransactions, JdbcClient jdbcClient) {
-        long globalxmin = activeTransactions.stream().mapToLong(TxnContext::xmin).min().getAsLong();
+        long globalxmin = activeTransactions.stream().mapToLong(TxnContext::xmin).min().orElseThrow();
         // No need to keep track of writes that are visible to all active or future transactions.
         COMMITTED_WRITES.getOrDefault(dbType, Collections.emptyMap())
                 .values()
@@ -96,76 +96,13 @@ public class SecondaryTxnContext {
         }
     }
 
-    private String buildFilterClause() {
-        // TODO: This implementation assume predicates at the end. No more group by or others. May find a better solution.
-        // Also hard to use prepared statement because the number of active transactions varies.
-        StringBuilder filterQuery = new StringBuilder();
-        String activeTxnString = txc.activeTransactions().stream().map(v -> "?").collect(Collectors.joining(", "));
-
-        // Add filters to the end.
-        // Query would be <user query> AND ((beginVersion < txc.xmax? AND beginVersion NOT IN (?, ?..)) OR beginVersion = txID?) AND (endVersion > xmax? OR endVersion IN (?, ?) ) AND endVersion != txID?.
-        // Number of prepared parameters: input + xmax + numActiveTxn + txid + xmax + numActiveTxn + txid.
-        filterQuery.append(String.format(" AND (( %s < ? ", beginVersion));
-        if (!activeTxnString.isEmpty()) {
-            filterQuery.append(String.format(" AND %s NOT IN ( %s ))", beginVersion, activeTxnString));
-        } else {
-            filterQuery.append(" )");
-        }
-        // It needs to read its own writes.
-        filterQuery.append(String.format(" OR %s = ?)", beginVersion));
-
-        filterQuery.append(String.format(" AND ( %s >= ? ", endVersion));
-        if (!activeTxnString.isEmpty()) {
-            filterQuery.append(String.format(" OR %s IN ( %s ))", endVersion, activeTxnString));
-
-        } else {
-            filterQuery.append(" )");
-        }
-
-        // It needs to read its own writes.
-        filterQuery.append(String.format(" AND %s != ? ", endVersion));
-
-        return filterQuery.toString();
-    }
-
-    private List<Object> buildFilterParams() {
-        int inputIdx = 0;
-        int numParams = 4 + (2 * txc.activeTransactions().size());
-        Object[] apiaryInput = new Object[numParams];
-        apiaryInput[inputIdx++] = txc.xmax();
-        for (int i = 0; i < txc.activeTransactions().size(); i++) {
-            apiaryInput[inputIdx++] = txc.activeTransactions().get(i);
-        }
-        apiaryInput[inputIdx++] = txc.txID();
-        apiaryInput[inputIdx++] = txc.xmax();
-        for (int i = 0; i < txc.activeTransactions().size(); i++) {
-            apiaryInput[inputIdx++] = txc.activeTransactions().get(i);
-        }
-        apiaryInput[inputIdx] = txc.txID();
-
-        return Arrays.stream(apiaryInput).toList();
-    }
-
     public int upsert(DbType dbType, String tableName, String id, Object... input) {
 
-        // Grab write lock for the upsert.
-        // Remember which locks are grabbed because we do not want to re-grab the lock during local retries.
-        LOCK_MANAGER.putIfAbsent(dbType, new ConcurrentHashMap<>());
-        LOCK_MANAGER.get(dbType).putIfAbsent(tableName, new ConcurrentHashMap<>());
-        LOCK_MANAGER.get(dbType).get(tableName).putIfAbsent(id, new AtomicBoolean(false));
-        boolean available = LOCK_MANAGER.get(dbType).get(tableName).get(id).compareAndSet(false, true);
-        if (!available) {
-            throw new EpoxyWriteLockUnavailableException("MySQL tuple locked");
-        } else {
-            currentLockedKeys.putIfAbsent(tableName, new HashSet<>());
-            currentLockedKeys.get(tableName).add(id);
-        }
+        writePrologue(dbType, tableName, id);
 
         // TODO: This interface is not the natural SQL interface. Figure out a better one? E.g., can we support arbitrary update queries?
         String insert = "insert into %s values (?, ?, ?".formatted(tableName) + ", ?".repeat(input.length) + ");";
 
-        writtenKeys.putIfAbsent(tableName, new ArrayList<>());
-        writtenKeys.get(tableName).add(id);
         Object[] apiaryInput = new Object[input.length + 3];
         apiaryInput[0] = id;
         apiaryInput[1] = txc.txID();
@@ -194,21 +131,7 @@ public class SecondaryTxnContext {
 
     public int delete(DbType dbType, String tableName, String id) {
 
-        // Grab write lock for the upsert.
-        // Remember which locks are grabbed because we do not want to re-grab the lock during local retries.
-        LOCK_MANAGER.putIfAbsent(dbType, new ConcurrentHashMap<>());
-        LOCK_MANAGER.get(dbType).putIfAbsent(tableName, new ConcurrentHashMap<>());
-        LOCK_MANAGER.get(dbType).get(tableName).putIfAbsent(id, new AtomicBoolean(false));
-        boolean available = LOCK_MANAGER.get(dbType).get(tableName).get(id).compareAndSet(false, true);
-        if (!available) {
-            throw new EpoxyWriteLockUnavailableException("MySQL tuple locked");
-        } else {
-            currentLockedKeys.putIfAbsent(tableName, new HashSet<>());
-            currentLockedKeys.get(tableName).add(id);
-        }
-
-        writtenKeys.putIfAbsent(tableName, new ArrayList<>());
-        writtenKeys.get(tableName).add(id);
+        writePrologue(dbType, tableName, id);
 
         // make writes visible
         // UPDATE table SET __endVersion__ = ? WHERE __apiaryID__ = ? and __beginVersion__ < ? and __endVersion__ == infinity
@@ -297,7 +220,7 @@ public class SecondaryTxnContext {
                             var ok = LOCK_MANAGER.get(dbType).get(table).get(key).compareAndSet(true, false);
                             if (!ok) {
                                 throw new RuntimeException(
-                                        "Key %s:%s is already unlocked when commit".formatted(table, key));
+                                        "Key %s:%s is already unlocked when rollback".formatted(table, key));
                             }
                         }
                     }
@@ -308,22 +231,76 @@ public class SecondaryTxnContext {
         }
     }
 
-//    public static void repeatUntilSuccess(Runnable runnable) {
-//        while (true) {
-//            try {
-//                runnable.run();
-//                break;
-//            } catch (PessimisticLockingFailureException ignored) {
-//            }
-//        }
-//    }
+    private String buildFilterClause() {
+        // TODO: This implementation assume predicates at the end. No more group by or others. May find a better solution.
+        // Also hard to use prepared statement because the number of active transactions varies.
+        StringBuilder filterQuery = new StringBuilder();
+        String activeTxnString = txc.activeTransactions().stream().map(v -> "?").collect(Collectors.joining(", "));
 
-//    public static <T> T repeatUntilSuccess(Callable<T> callable) throws Exception {
-//        while (true) {
-//            try {
-//                return callable.call();
-//            } catch (PessimisticLockingFailureException ignored) {
-//            }
-//        }
-//    }
+        // Add filters to the end.
+        // Query would be <user query> AND ((beginVersion < txc.xmax? AND beginVersion NOT IN (?, ?..)) OR beginVersion = txID?) AND (endVersion > xmax? OR endVersion IN (?, ?) ) AND endVersion != txID?.
+        // Number of prepared parameters: input + xmax + numActiveTxn + txid + xmax + numActiveTxn + txid.
+        filterQuery.append(String.format(" AND (( %s < ? ", beginVersion));
+        if (!activeTxnString.isEmpty()) {
+            filterQuery.append(String.format(" AND %s NOT IN ( %s ))", beginVersion, activeTxnString));
+        } else {
+            filterQuery.append(" )");
+        }
+        // It needs to read its own writes.
+        filterQuery.append(String.format(" OR %s = ?)", beginVersion));
+
+        filterQuery.append(String.format(" AND ( %s >= ? ", endVersion));
+        if (!activeTxnString.isEmpty()) {
+            filterQuery.append(String.format(" OR %s IN ( %s ))", endVersion, activeTxnString));
+
+        } else {
+            filterQuery.append(" )");
+        }
+
+        // It needs to read its own writes.
+        filterQuery.append(String.format(" AND %s != ? ", endVersion));
+
+        return filterQuery.toString();
+    }
+
+    private List<Object> buildFilterParams() {
+        int inputIdx = 0;
+        int numParams = 4 + (2 * txc.activeTransactions().size());
+        Object[] apiaryInput = new Object[numParams];
+        apiaryInput[inputIdx++] = txc.xmax();
+        for (int i = 0; i < txc.activeTransactions().size(); i++) {
+            apiaryInput[inputIdx++] = txc.activeTransactions().get(i);
+        }
+        apiaryInput[inputIdx++] = txc.txID();
+        apiaryInput[inputIdx++] = txc.xmax();
+        for (int i = 0; i < txc.activeTransactions().size(); i++) {
+            apiaryInput[inputIdx++] = txc.activeTransactions().get(i);
+        }
+        apiaryInput[inputIdx] = txc.txID();
+
+        return Arrays.stream(apiaryInput).toList();
+    }
+
+    private void writePrologue(DbType dbType, String tableName, String id) {
+        // Grab write lock for the upsert.
+        // Remember which locks are grabbed because we do not want to re-grab the lock during local retries.
+        if (currentLockedKeys.containsKey(tableName) && currentLockedKeys.get(tableName).contains(id)) {
+            log.trace("Skip grabbing tuple lock during retries.");
+        } else {
+            LOCK_MANAGER.putIfAbsent(dbType, new ConcurrentHashMap<>());
+            LOCK_MANAGER.get(dbType).putIfAbsent(tableName, new ConcurrentHashMap<>());
+            LOCK_MANAGER.get(dbType).get(tableName).putIfAbsent(id, new AtomicBoolean(false));
+            boolean available = LOCK_MANAGER.get(dbType).get(tableName).get(id).compareAndSet(false, true);
+            if (!available) {
+                throw new EpoxyWriteLockUnavailableException("Tuple locked");
+            } else {
+                currentLockedKeys.putIfAbsent(tableName, new HashSet<>());
+                currentLockedKeys.get(tableName).add(id);
+            }
+        }
+
+        writtenKeys.putIfAbsent(tableName, new ArrayList<>());
+        writtenKeys.get(tableName).add(id);
+    }
+
 }
