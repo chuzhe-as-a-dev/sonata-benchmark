@@ -293,14 +293,14 @@ public class SecondaryTxnContext {
             boolean available = LOCK_MANAGER.get(dbType).get(tableName).get(id).compareAndSet(false, true);
             if (!available) {
                 throw new EpoxyWriteLockUnavailableException("Tuple locked");
-            } else {
-                currentLockedKeys.putIfAbsent(tableName, new HashSet<>());
-                currentLockedKeys.get(tableName).add(id);
             }
+
+            currentLockedKeys.putIfAbsent(tableName, new HashSet<>());
+            currentLockedKeys.get(tableName).add(id);
+            writtenKeys.putIfAbsent(tableName, new ArrayList<>());
+            writtenKeys.get(tableName).add(id);
         }
 
-        writtenKeys.putIfAbsent(tableName, new ArrayList<>());
-        writtenKeys.get(tableName).add(id);
     }
 
 }
