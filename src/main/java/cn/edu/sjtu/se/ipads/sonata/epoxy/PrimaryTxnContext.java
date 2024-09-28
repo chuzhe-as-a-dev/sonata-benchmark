@@ -50,7 +50,6 @@ public class PrimaryTxnContext {
         this.txc = new TxnContext(txID, xmin, xmax, activeTxIDs, new AtomicInteger(0));
 
         ACTIVE_TRANSACTIONS.add(txc);
-        latestTransactionContext.set(txc);
         if (txc.xmin() > biggestxmin) {
             biggestxmin = txc.xmin();
         }
@@ -82,6 +81,8 @@ public class PrimaryTxnContext {
     }
 
     public void commitSecondaries(RestClient mysqlRestClient, RestClient pgRestClient) {
+        // to avoid RO txns using an active changing snapshot
+        latestTransactionContext.set(txc);
         commitSecondaries((keysWithCtx) -> mysqlRestClient.post()
                 .uri("/epoxy/mysql/commit")
                 .body(keysWithCtx)

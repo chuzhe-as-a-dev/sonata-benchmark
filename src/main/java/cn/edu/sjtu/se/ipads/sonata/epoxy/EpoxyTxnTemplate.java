@@ -36,7 +36,8 @@ public class EpoxyTxnTemplate extends OutboundService {
 
             @Override
             protected void doInTransactionWithoutResult(@Nullable TransactionStatus status) {
-                PrimaryTxnContext context = callback.begin(jdbcClient);
+                callback.begin(jdbcClient);
+                PrimaryTxnContext context = callback.getPrimaryTxnContext();
 
                 try {
                     while (callback.hasNext()) {
@@ -68,11 +69,13 @@ public class EpoxyTxnTemplate extends OutboundService {
                     context.rollbackSecondaries(mysqlRestClient, pgRestClient);
                     throw new RuntimeException(e);
                 }
-
-                context.commitSecondaries(mysqlRestClient, pgRestClient);
             }
 
         });
+
+        // Transaction failures will cause exceptions, so these would not be executed.
+        PrimaryTxnContext context = callback.getPrimaryTxnContext();
+        context.commitSecondaries(mysqlRestClient, pgRestClient);
     }
 
     public void execute(EpoxyTxnRoCallback callback) {
