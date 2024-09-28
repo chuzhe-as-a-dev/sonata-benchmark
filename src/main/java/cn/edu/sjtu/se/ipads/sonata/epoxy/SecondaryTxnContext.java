@@ -215,18 +215,20 @@ public class SecondaryTxnContext {
                                 .param(Long.MAX_VALUE)
                                 .param(txc.txID())
                                 .update();
-
-                        for (String key : writtenKeys.get(table)) {
-                            var ok = LOCK_MANAGER.get(dbType).get(table).get(key).compareAndSet(true, false);
-                            if (!ok) {
-                                throw new RuntimeException(
-                                        "Key %s:%s is already unlocked when rollback".formatted(table, key));
-                            }
-                        }
                     }
                 });
                 break;
             } catch (PessimisticLockingFailureException ignored) {
+            }
+        }
+
+        // unlock outside, to avoid unlocking already release locks due to retry
+        for (String table : writtenKeys.keySet()) {
+            for (String key : writtenKeys.get(table)) {
+                var ok = LOCK_MANAGER.get(dbType).get(table).get(key).compareAndSet(true, false);
+                if (!ok) {
+                    throw new RuntimeException("Key %s:%s is already unlocked when rollback".formatted(table, key));
+                }
             }
         }
     }
