@@ -25,6 +25,8 @@ import java.util.ArrayList;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 
+import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants.*;
+
 @Slf4j
 public abstract class Loader {
     protected final JdbcClient jdbcClient;
@@ -146,8 +148,9 @@ public abstract class Loader {
         for (int wId = 1; wId <= whCount; wId++) {
             int finalWId = wId;
             loadForWarehouse(tables.warehouse(wId), "w_id", 1, () -> jdbcClient.sql(dml.insertWarehouses(finalWId))
-                    .paramSource(Warehouse.makeOne(finalWId))
-                    .update(), () -> jdbcClient.sql(dml.restoreWarehouses(finalWId)).update());
+                            .paramSource(Warehouse.makeOne(finalWId))
+                            .update(),
+                    () -> jdbcClient.sql(dml.restoreWarehouses(finalWId)).param("init_ytd", INITIAL_WH_YTD).update());
         }
     }
 
@@ -161,7 +164,7 @@ public abstract class Loader {
                 }
                 jdbcTemplate.batchUpdate(dml.insertStocks(finalWId), SqlParameterSourceUtils.createBatch(stocks));
                 return stocks.size();
-            }, () -> jdbcClient.sql(dml.restoreStocks(finalWId)).update());
+            }, () -> jdbcClient.sql(dml.restoreStocks(finalWId)).param("init_ytd", 0).param("init_cnt", 0).update());
         }
     }
 
@@ -175,7 +178,7 @@ public abstract class Loader {
                 }
                 jdbcTemplate.batchUpdate(dml.insertDistricts(finalWId), SqlParameterSourceUtils.createBatch(districts));
                 return districts.size();
-            }, () -> jdbcClient.sql(dml.restoreDistricts(finalWId)).update());
+            }, () -> jdbcClient.sql(dml.restoreDistricts(finalWId)).param("init_ytd", INITIAL_DIST_YTD).update());
 
             if (clearHistories) {
                 int removed = jdbcClient.sql(dml.resetDistrictOrderId(wId))
@@ -202,7 +205,11 @@ public abstract class Loader {
                         jdbcTemplate.batchUpdate(dml.insertCustomers(finalWId),
                                 SqlParameterSourceUtils.createBatch(customers));
                         return customers.size();
-                    }, () -> jdbcClient.sql(dml.restoreCustomers(finalWId)).update());
+                    }, () -> jdbcClient.sql(dml.restoreCustomers(finalWId))
+                            .param("init_bal", INITIAL_CUST_BALANCE)
+                            .param("init_ytd", INITIAL_CUST_YTD)
+                            .param("init_cnt", INITIAL_CUST_PAY_CNT)
+                            .update());
         }
     }
 

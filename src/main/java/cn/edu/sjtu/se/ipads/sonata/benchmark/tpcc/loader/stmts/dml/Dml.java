@@ -2,8 +2,6 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 
-import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants.*;
-
 public abstract class Dml {
     protected final Tables tables;
 
@@ -23,30 +21,30 @@ public abstract class Dml {
 
     public final String restoreWarehouses(int wId) {
         //language=GenericSQL
-        return "update %s set w_ytd = %f".formatted(tables.warehouse(wId), INITIAL_WH_YTD);
+        return "update %s set w_ytd = :init_ytd where w_ytd != :init_ytd".formatted(tables.warehouse(wId));
     }
 
     public final String restoreStocks(int wId) {
         //language=GenericSQL
         return """
                 update %s
-                   set s_ytd=0, s_order_cnt=0, s_remote_cnt=0
-                 where s_ytd!=0 or s_order_cnt!=0 or s_remote_cnt!=0""".formatted(tables.stock(wId));
+                   set s_ytd =:init_ytd,   s_order_cnt =:init_cnt,   s_remote_cnt =:init_cnt
+                 where s_ytd!=:init_ytd or s_order_cnt!=:init_cnt or s_remote_cnt!=:init_cnt""".formatted(
+                tables.stock(wId));
     }
 
     public final String restoreDistricts(int wId) {
         //language=GenericSQL
-        return "update %s set d_ytd=%f".formatted(tables.district(wId), INITIAL_DIST_YTD);
+        return "update %s set d_ytd=:init_ytd where d_ytd!=:init_ytd".formatted(tables.district(wId));
     }
 
     public final String restoreCustomers(int wId) {
         //language=GenericSQL
         return """
                 update %s
-                   set c_balance=%f, c_ytd_payment=%f, c_payment_cnt=%d
-                 where c_balance!=%f or c_ytd_payment!=%f or c_payment_cnt!=%d""".formatted(tables.customer(wId),
-                INITIAL_CUST_BALANCE, INITIAL_CUST_YTD, INITIAL_CUST_PAY_CNT, INITIAL_CUST_BALANCE, INITIAL_CUST_YTD,
-                INITIAL_CUST_PAY_CNT);
+                   set c_balance =:init_bal,   c_ytd_payment =:init_ytd,   c_payment_cnt =:init_cnt
+                 where c_balance!=:init_bal or c_ytd_payment!=:init_ytd or c_payment_cnt!=:init_cnt""".formatted(
+                tables.customer(wId));
     }
 
     public abstract String insertWarehouseOneItems();
