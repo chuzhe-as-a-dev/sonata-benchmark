@@ -98,18 +98,7 @@ public class SecondaryTxnContext {
 
     public int upsert(DbType dbType, String tableName, String id, Object... input) {
 
-        writePrologue(dbType, tableName, id);
-
-        // make writes visible
-        // UPDATE table SET __endVersion__ = ? WHERE __apiaryID__ = ? and __beginVersion__ < ? and __endVersion__ == infinity
-        String update = "update " + tableName + " set " + SecondaryTxnContext.endVersion + " = ? where " +
-                        SecondaryTxnContext.apiaryID + " = ? and " + SecondaryTxnContext.beginVersion + " < ? and " +
-                        SecondaryTxnContext.endVersion + " = ?";
-        int result = jdbcClient.sql(update).param(txc.txID()).param(id).param(txc.txID()).param(Long.MAX_VALUE).update();
-        if (result > 1) {
-            throw new RuntimeException(
-                    "Visibility update to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
-        }
+        delete(dbType, tableName, id);
 
         String insert = "insert into %s values (?, ?, ?".formatted(tableName) + ", ?".repeat(input.length) + ");";
         Object[] apiaryInput = new Object[input.length + 3];
@@ -118,7 +107,7 @@ public class SecondaryTxnContext {
         apiaryInput[2] = Long.MAX_VALUE;
         System.arraycopy(input, 0, apiaryInput, 3, input.length);
 
-        result = jdbcClient.sql(insert).params(Arrays.stream(apiaryInput).toList()).update();
+        int result = jdbcClient.sql(insert).params(Arrays.stream(apiaryInput).toList()).update();
         if (result != 1) {
             throw new RuntimeException(
                     "Inserting new version to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
