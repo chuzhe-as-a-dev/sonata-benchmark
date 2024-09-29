@@ -28,7 +28,10 @@ public abstract class Dml {
 
     public final String restoreStocks(int wId) {
         //language=GenericSQL
-        return "update %s set s_ytd=0, s_order_cnt=0, s_remote_cnt=0".formatted(tables.stock(wId));
+        return """
+                update %s
+                   set s_ytd=0, s_order_cnt=0, s_remote_cnt=0
+                 where s_ytd!=0 or s_order_cnt!=0 or s_remote_cnt!=0""".formatted(tables.stock(wId));
     }
 
     public final String restoreDistricts(int wId) {
@@ -38,8 +41,12 @@ public abstract class Dml {
 
     public final String restoreCustomers(int wId) {
         //language=GenericSQL
-        return "update %s set c_balance=%f, c_ytd_payment=%f, c_payment_cnt=%d".formatted(tables.customer(wId),
-                INITIAL_CUST_BALANCE, INITIAL_CUST_YTD, INITIAL_CUST_PAY_CNT);
+        return """
+                update %s
+                   set c_balance=%f, c_ytd_payment=%f, c_payment_cnt=%d
+                 where c_balance!=%f or c_ytd_payment!=%f or c_payment_cnt!=%d""".formatted(tables.customer(wId),
+                INITIAL_CUST_BALANCE, INITIAL_CUST_YTD, INITIAL_CUST_PAY_CNT, INITIAL_CUST_BALANCE, INITIAL_CUST_YTD,
+                INITIAL_CUST_PAY_CNT);
     }
 
     public abstract String insertWarehouseOneItems();
