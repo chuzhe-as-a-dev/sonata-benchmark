@@ -100,30 +100,28 @@ public class SecondaryTxnContext {
 
         writePrologue(dbType, tableName, id);
 
-        // TODO: This interface is not the natural SQL interface. Figure out a better one? E.g., can we support arbitrary update queries?
-        String insert = "insert into %s values (?, ?, ?".formatted(tableName) + ", ?".repeat(input.length) + ");";
+        // make writes visible
+        // UPDATE table SET __endVersion__ = ? WHERE __apiaryID__ = ? and __beginVersion__ < ? and __endVersion__ == infinity
+        String update = "update " + tableName + " set " + SecondaryTxnContext.endVersion + " = ? where " +
+                        SecondaryTxnContext.apiaryID + " = ? and " + SecondaryTxnContext.beginVersion + " < ? and " +
+                        SecondaryTxnContext.endVersion + " = ?";
+        int result = jdbcClient.sql(update).param(txc.txID()).param(id).param(txc.txID()).param(Long.MAX_VALUE).update();
+        if (result > 1) {
+            throw new RuntimeException(
+                    "Visibility update to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
+        }
 
+        String insert = "insert into %s values (?, ?, ?".formatted(tableName) + ", ?".repeat(input.length) + ");";
         Object[] apiaryInput = new Object[input.length + 3];
         apiaryInput[0] = id;
         apiaryInput[1] = txc.txID();
         apiaryInput[2] = Long.MAX_VALUE;
         System.arraycopy(input, 0, apiaryInput, 3, input.length);
 
-        int result = jdbcClient.sql(insert).params(Arrays.stream(apiaryInput).toList()).update();
+        result = jdbcClient.sql(insert).params(Arrays.stream(apiaryInput).toList()).update();
         if (result != 1) {
             throw new RuntimeException(
                     "Inserting new version to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
-        }
-
-        // make writes visible
-        // UPDATE table SET __endVersion__ = ? WHERE __apiaryID__ = ? and __beginVersion__ < ? and __endVersion__ == infinity
-        String update = "update " + tableName + " set " + SecondaryTxnContext.endVersion + " = ? where " +
-                        SecondaryTxnContext.apiaryID + " = ? and " + SecondaryTxnContext.beginVersion + " < ? and " +
-                        SecondaryTxnContext.endVersion + " = ?";
-        result = jdbcClient.sql(update).param(txc.txID()).param(id).param(txc.txID()).param(Long.MAX_VALUE).update();
-        if (result > 1) {
-            throw new RuntimeException(
-                    "Visibility update to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
         }
 
         return result;
