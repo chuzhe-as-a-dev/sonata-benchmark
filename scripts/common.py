@@ -114,3 +114,12 @@ def run_benchmark_suits(url, options):
         else:
             print("Non-200 response but no warning")
             print(response.text)
+
+def run_benchmark_suits_v2(url, base_options: dict, variants):
+    for variant in variants:
+        options = base_options
+        for param_name, value in variant.items():
+            options[param_name] = value
+
+        options = [(key, value[0], value[1]) for key, value in options.items()]
+        run_benchmark_suits(url, options)
