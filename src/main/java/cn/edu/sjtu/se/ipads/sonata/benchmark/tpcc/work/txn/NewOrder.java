@@ -20,21 +20,21 @@ public class NewOrder extends Transaction {
     //language=GenericSQL
     public final String getCustomer = """
             select c_discount, c_last, c_credit
-            from %s
-            where c_w_id = :c_w_id
-              and c_d_id = :c_d_id
-              and c_id = :c_id""";
+              from %s
+             where c_w_id = :c_w_id
+               and c_d_id = :c_d_id
+               and c_id = :c_id""";
     //language=GenericSQL
     public final String getWarehouse = """
             select w_tax
-            from %s
-            where w_id = :w_id""";
+              from %s
+             where w_id = :w_id""";
     //language=GenericSQL
     public final String getDistrict = """
             select d_next_o_id, d_tax
-            from %s
-            where d_w_id = :d_w_id
-              and d_id = :d_id
+              from %s
+             where d_w_id = :d_w_id
+               and d_id = :d_id
             for update""";
     //language=GenericSQL
     public final String insertNewOrder = """
@@ -43,9 +43,9 @@ public class NewOrder extends Transaction {
     //language=GenericSQL
     public final String updateDistrict = """
             update %s
-            set d_next_o_id = d_next_o_id + 1
-            where d_w_id = :d_w_id
-              and d_id = :d_id""";
+               set d_next_o_id = d_next_o_id + 1
+             where d_w_id = :d_w_id
+               and d_id = :d_id""";
     //language=GenericSQL
     public final String insertOrder = """
             insert into %s (o_id, o_d_id, o_w_id, o_c_id, o_entry_d, o_ol_cnt, o_all_local)
@@ -59,19 +59,19 @@ public class NewOrder extends Transaction {
     public final String getStock = """
             select s_quantity, s_data,
                    s_dist_01, s_dist_02, s_dist_03, s_dist_04, s_dist_05, s_dist_06, s_dist_07, s_dist_08, s_dist_09, s_dist_10
-            from %s
-            where s_i_id = :s_i_id
-              and s_w_id = :s_w_id
+              from %s
+             where s_i_id = :s_i_id
+               and s_w_id = :s_w_id
             for update""";
     //language=GenericSQL
     public final String updateStock = """
             update %s
-            set s_quantity   = :s_quantity,
-                s_ytd        = s_ytd + :ol_quantity,
-                s_order_cnt  = s_order_cnt + 1,
-                s_remote_cnt = s_remote_cnt + :s_remote_cnt_increment
-            where s_i_id = :ol_i_id
-              and s_w_id = :ol_supply_w_id""";
+               set s_quantity   = :s_quantity,
+                   s_ytd        = s_ytd + :ol_quantity,
+                   s_order_cnt  = s_order_cnt + 1,
+                   s_remote_cnt = s_remote_cnt + :s_remote_cnt_increment
+             where s_i_id = :ol_i_id
+               and s_w_id = :ol_supply_w_id""";
     //language=GenericSQL
     public final String insertOrderLine = """
             insert into %s (ol_w_id, ol_d_id, ol_o_id, ol_number, ol_i_id, ol_delivery_d, ol_amount, ol_supply_w_id, ol_quantity, ol_dist_info)
