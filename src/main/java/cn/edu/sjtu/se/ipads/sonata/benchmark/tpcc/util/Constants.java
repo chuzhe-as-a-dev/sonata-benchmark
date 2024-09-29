@@ -3,9 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util;
 import java.text.SimpleDateFormat;
 
 public class Constants {
-    public static final String[] NAME_TOKENS = {
-            "BAR", "OUGHT", "ABLE", "PRI", "PRES", "ESE", "ANTI", "CALLY", "ATION", "EING"
-    };
+    public static final String[] NAME_TOKENS = {"BAR", "OUGHT", "ABLE", "PRI", "PRES", "ESE", "ANTI", "CALLY", "ATION", "EING"};
 
     public static final String TERMINAL_PREFIX = "Term-";
 
@@ -21,4 +19,11 @@ public class Constants {
     public static final int INVALID_ITEM_ID = -12345;
 
     public static final int FIRST_UNPROCESSED_O_ID = 2101;
+
+    public static final float INITIAL_WH_YTD = 300000;
+    public static final float INITIAL_DIST_YTD = 30000;
+    public static final float INITIAL_CUST_BALANCE = -10;
+    public static final float INITIAL_CUST_YTD = 10;
+    public static final int INITIAL_CUST_PAY_CNT = 1;
+
 }

@@ -5,6 +5,8 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 
 import java.util.Objects;
 
+import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants.INITIAL_DIST_YTD;
+
 public class District {
     private final int d_id;
     private final int d_w_id;
@@ -33,34 +35,7 @@ public class District {
         this.d_zip = d_zip;
     }
 
-    public static class Epoxied extends District {
-        private final String __apiaryID__;
-        private final long __beginVersion__ = 0;
-        private final long __endVersion__ = Long.MAX_VALUE;
-
-        public Epoxied(int d_id, int d_w_id, int d_next_o_id, float d_ytd, float d_tax, String d_name,
-                String d_street_1, String d_street_2, String d_city, String d_state, String d_zip) {
-            super(d_id, d_w_id, d_next_o_id, d_ytd, d_tax, d_name, d_street_1, d_street_2, d_city, d_state, d_zip);
-            __apiaryID__ = d_w_id + "|" + d_id;
-        }
-
-
-        public String __apiaryID__() {
-            return __apiaryID__;
-        }
-
-        public long __beginVersion__() {
-            return __beginVersion__;
-        }
-
-        public long __endVersion__() {
-            return __endVersion__;
-        }
-
-    }
-
     public static District.Epoxied makeOne(int d_id, int d_w_id) {
-        int d_ytd = 30000;
 
         // random within [0.0000 ... 0.2000]
         float d_tax = (float) ((Routines.randomNumber(0, 2000)) / 10000.0);
@@ -73,7 +48,8 @@ public class District {
         String d_state = Routines.randomStr(3).toUpperCase();
         String d_zip = "123456789";
 
-        return new District.Epoxied(d_id, d_w_id, d_next_o_id, d_ytd, d_tax, d_name, d_street_1, d_street_2, d_city,
+        return new District.Epoxied(d_id, d_w_id, d_next_o_id, INITIAL_DIST_YTD, d_tax, d_name, d_street_1, d_street_2,
+                d_city,
                 d_state, d_zip);
     }
 
@@ -127,11 +103,11 @@ public class District {
         if (obj == null || obj.getClass() != this.getClass()) return false;
         var that = (District) obj;
         return this.d_id == that.d_id && this.d_w_id == that.d_w_id && this.d_next_o_id == that.d_next_o_id &&
-                Float.floatToIntBits(this.d_ytd) == Float.floatToIntBits(that.d_ytd) &&
-                Float.floatToIntBits(this.d_tax) == Float.floatToIntBits(that.d_tax) &&
-                Objects.equals(this.d_name, that.d_name) && Objects.equals(this.d_street_1, that.d_street_1) &&
-                Objects.equals(this.d_street_2, that.d_street_2) && Objects.equals(this.d_city, that.d_city) &&
-                Objects.equals(this.d_state, that.d_state) && Objects.equals(this.d_zip, that.d_zip);
+               Float.floatToIntBits(this.d_ytd) == Float.floatToIntBits(that.d_ytd) &&
+               Float.floatToIntBits(this.d_tax) == Float.floatToIntBits(that.d_tax) &&
+               Objects.equals(this.d_name, that.d_name) && Objects.equals(this.d_street_1, that.d_street_1) &&
+               Objects.equals(this.d_street_2, that.d_street_2) && Objects.equals(this.d_city, that.d_city) &&
+               Objects.equals(this.d_state, that.d_state) && Objects.equals(this.d_zip, that.d_zip);
     }
 
     @Override
@@ -143,9 +119,35 @@ public class District {
     @Override
     public String toString() {
         return "District[" + "d_id=" + d_id + ", " + "d_w_id=" + d_w_id + ", " + "d_next_o_id=" + d_next_o_id + ", " +
-                "d_ytd=" + d_ytd + ", " + "d_tax=" + d_tax + ", " + "d_name=" + d_name + ", " + "d_street_1=" +
-                d_street_1 + ", " + "d_street_2=" + d_street_2 + ", " + "d_city=" + d_city + ", " + "d_state=" +
-                d_state + ", " + "d_zip=" + d_zip + ']';
+               "d_ytd=" + d_ytd + ", " + "d_tax=" + d_tax + ", " + "d_name=" + d_name + ", " + "d_street_1=" +
+               d_street_1 + ", " + "d_street_2=" + d_street_2 + ", " + "d_city=" + d_city + ", " + "d_state=" +
+               d_state + ", " + "d_zip=" + d_zip + ']';
+    }
+
+    public static class Epoxied extends District {
+        private final String __apiaryID__;
+        private final long __beginVersion__ = 0;
+        private final long __endVersion__ = Long.MAX_VALUE;
+
+        public Epoxied(int d_id, int d_w_id, int d_next_o_id, float d_ytd, float d_tax, String d_name,
+                String d_street_1, String d_street_2, String d_city, String d_state, String d_zip) {
+            super(d_id, d_w_id, d_next_o_id, d_ytd, d_tax, d_name, d_street_1, d_street_2, d_city, d_state, d_zip);
+            __apiaryID__ = d_w_id + "|" + d_id;
+        }
+
+
+        public String __apiaryID__() {
+            return __apiaryID__;
+        }
+
+        public long __beginVersion__() {
+            return __beginVersion__;
+        }
+
+        public long __endVersion__() {
+            return __endVersion__;
+        }
+
     }
 
 }

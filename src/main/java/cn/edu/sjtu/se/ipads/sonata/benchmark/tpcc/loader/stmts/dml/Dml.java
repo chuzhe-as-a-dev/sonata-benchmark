@@ -1,45 +1,78 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml;
 
-public interface Dml {
-    default String dropTable(String table) {
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
+
+import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants.*;
+
+public abstract class Dml {
+    protected final Tables tables;
+
+    public Dml(Tables tables) {
+        this.tables = tables;
+    }
+
+    public final String dropTable(String table) {
+        //language=GenericSQL
         return "drop table if exists " + table;
     }
 
-    default String countTable(String table, String pk) {
+    public final String countTable(String table, String pk) {
+        //language=GenericSQL
         return "select count(*) from (select count(*) from %s group by %s) as deduped".formatted(table, pk);
     }
 
-    String insertWarehouseOneItems();
+    public final String restoreWarehouses(int wId) {
+        //language=GenericSQL
+        return "update %s set w_ytd = %f".formatted(tables.warehouse(wId), INITIAL_WH_YTD);
+    }
 
-    String insertOtherWarehouseItems(int wId);
+    public final String restoreStocks(int wId) {
+        //language=GenericSQL
+        return "update %s set s_ytd=0, s_order_cnt=0, s_remote_cnt=0".formatted(tables.stock(wId));
+    }
 
-    String insertWarehouses(int wId);
+    public final String restoreDistricts(int wId) {
+        //language=GenericSQL
+        return "update %s set d_ytd=%f".formatted(tables.district(wId), INITIAL_DIST_YTD);
+    }
 
-    String insertStocks(int wId);
+    public final String restoreCustomers(int wId) {
+        //language=GenericSQL
+        return "update %s set c_balance=%f, c_ytd_payment=%f, c_payment_cnt=%d".formatted(tables.customer(wId),
+                INITIAL_CUST_BALANCE, INITIAL_CUST_YTD, INITIAL_CUST_PAY_CNT);
+    }
 
-    String insertDistricts(int wId);
+    public abstract String insertWarehouseOneItems();
 
-    String resetDistrictOrderId(int wId);
+    public abstract String insertOtherWarehouseItems(int wId);
 
-    String insertCustomers(int wId);
+    public abstract String insertWarehouses(int wId);
 
-    String insertHistories(int wId);
+    public abstract String insertStocks(int wId);
 
-    String deleteBenchmarkTimeOrders(int wId);
+    public abstract String insertDistricts(int wId);
 
-    String insertOrders(int wId);
+    public abstract String resetDistrictOrderId(int wId);
 
-    String deleteAllNewOrders(int wId);
+    public abstract String insertCustomers(int wId);
 
-    String insertNewOrders(int wId);
+    public abstract String insertHistories(int wId);
 
-    String deleteBenchmarkTimeOrderLines(int wId);
+    public abstract String deleteBenchmarkTimeOrders(int wId);
 
-    String getOrderLineItemCounts(int wId);
+    public abstract String insertOrders(int wId);
 
-    String insertOrderLines(int wId);
+    public abstract String deleteAllNewOrders(int wId);
 
-    String checkOrderLineItemCounts(int wId);
+    public abstract String insertNewOrders(int wId);
 
-    String deleteExcessiveHistories(int wId);
+    public abstract String deleteBenchmarkTimeOrderLines(int wId);
+
+    public abstract String getOrderLineItemCounts(int wId);
+
+    public abstract String insertOrderLines(int wId);
+
+    public abstract String checkOrderLineItemCounts(int wId);
+
+    public abstract String deleteExcessiveHistories(int wId);
 }

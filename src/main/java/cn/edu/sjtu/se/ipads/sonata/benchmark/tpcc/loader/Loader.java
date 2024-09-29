@@ -22,17 +22,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.sql.DataSource;
 import java.util.ArrayList;
-import java.util.concurrent.Callable;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Supplier;
 
 @Slf4j
 public abstract class Loader {
     protected final JdbcClient jdbcClient;
+    protected final Ddl ddl;
     private final NamedParameterJdbcTemplate jdbcTemplate;
     private final TransactionTemplate transactionTemplate;
-
     private final Tables tables;
-    protected final Ddl ddl;
     private final Dml dml;
 
     public Loader(PlatformTransactionManager transactionManager, DataSource DataSource, Tables tables, Ddl ddl,
@@ -134,12 +133,12 @@ public abstract class Loader {
             }
             jdbcTemplate.batchUpdate(dml.insertWarehouseOneItems(), SqlParameterSourceUtils.createBatch(items));
             return items.size();
-        });
+        }, null);
 
         for (wId = 2; wId <= whCount; wId++) {
             int finalWId = wId;
             loadForWarehouse(tables.item(wId), "i_id", Constants.ITEM_COUNT,
-                    () -> jdbcClient.sql(dml.insertOtherWarehouseItems(finalWId)).update());
+                    () -> jdbcClient.sql(dml.insertOtherWarehouseItems(finalWId)).update(), null);
         }
     }
 
@@ -148,7 +147,7 @@ public abstract class Loader {
             int finalWId = wId;
             loadForWarehouse(tables.warehouse(wId), "w_id", 1, () -> jdbcClient.sql(dml.insertWarehouses(finalWId))
                     .paramSource(Warehouse.makeOne(finalWId))
-                    .update());
+                    .update(), () -> jdbcClient.sql(dml.restoreWarehouses(finalWId)).update());
         }
     }
 
@@ -162,7 +161,7 @@ public abstract class Loader {
                 }
                 jdbcTemplate.batchUpdate(dml.insertStocks(finalWId), SqlParameterSourceUtils.createBatch(stocks));
                 return stocks.size();
-            });
+            }, () -> jdbcClient.sql(dml.restoreStocks(finalWId)).update());
         }
     }
 
@@ -176,7 +175,7 @@ public abstract class Loader {
                 }
                 jdbcTemplate.batchUpdate(dml.insertDistricts(finalWId), SqlParameterSourceUtils.createBatch(districts));
                 return districts.size();
-            });
+            }, () -> jdbcClient.sql(dml.restoreDistricts(finalWId)).update());
 
             if (clearHistories) {
                 int removed = jdbcClient.sql(dml.resetDistrictOrderId(wId))
@@ -203,7 +202,7 @@ public abstract class Loader {
                         jdbcTemplate.batchUpdate(dml.insertCustomers(finalWId),
                                 SqlParameterSourceUtils.createBatch(customers));
                         return customers.size();
-                    });
+                    }, () -> jdbcClient.sql(dml.restoreCustomers(finalWId)).update());
         }
     }
 
@@ -227,7 +226,7 @@ public abstract class Loader {
                         jdbcTemplate.batchUpdate(dml.insertHistories(finalWId),
                                 SqlParameterSourceUtils.createBatch(histories));
                         return histories.size();
-                    });
+                    }, null);
         }
     }
 
@@ -274,7 +273,7 @@ public abstract class Loader {
                         jdbcTemplate.batchUpdate(dml.insertOrders(finalWId),
                                 SqlParameterSourceUtils.createBatch(orders));
                         return orders.size();
-                    });
+                    }, null);
         }
     }
 
@@ -306,7 +305,7 @@ public abstract class Loader {
                         jdbcTemplate.batchUpdate(dml.insertNewOrders(finalWId),
                                 SqlParameterSourceUtils.createBatch(newOrders));
                         return newOrders.size();
-                    });
+                    }, null);
         }
     }
 
@@ -357,28 +356,34 @@ public abstract class Loader {
         }
     }
 
-    private void loadForWarehouse(String table, String pk, int ultimateSize, Callable<Integer> loader) {
-        loadForWarehouse(table, pk, ultimateSize, true, true, loader);
+    private void loadForWarehouse(String table, String pk, int ultimateSize, Supplier<Integer> loader,
+            Supplier<Integer> restorer) {
+        loadForWarehouse(table, pk, ultimateSize, true, true, loader, restorer);
     }
 
     private void loadForWarehouse(String table, String pk, int ultimateSize, boolean nullOrUltimateSizeBeforeInit,
-            boolean ultimateSizeAfterInit, Callable<Integer> loader) {
+            boolean ultimateSizeAfterInit, Supplier<Integer> loader, Supplier<Integer> restorer) {
         transactionTemplate.execute(new TransactionCallbackWithoutResult() {
 
             @Override
             protected void doInTransactionWithoutResult(@Nullable TransactionStatus status) {
                 int existingSize = jdbcClient.sql(dml.countTable(table, pk)).query(Integer.class).single();
                 if (existingSize == 0) {
-                    try {
-                        int loaded = loader.call();
-                        if (loaded > 0) {
-                            log.info("{} rows loaded for {}", loaded, table);
-                        }
-                    } catch (Exception e) {
-                        throw new RuntimeException(e);
+                    int loaded = loader.get();
+                    if (loaded > 0) {
+                        log.info("{} rows loaded for {}", loaded, table);
                     }
-                } else if (nullOrUltimateSizeBeforeInit && existingSize != ultimateSize) {
-                    throw new RuntimeException("Unexpected number of %s rows before init".formatted(table));
+                } else {
+                    if (nullOrUltimateSizeBeforeInit && existingSize != ultimateSize) {
+                        throw new RuntimeException("Unexpected number of %s rows before init".formatted(table));
+                    }
+
+                    if (restorer != null) {
+                        int restored = restorer.get();
+                        if (restored > 0) {
+                            log.info("{} rows restored for {}", restored, table);
+                        }
+                    }
                 }
 
                 if (ultimateSizeAfterInit) {
@@ -392,7 +397,7 @@ public abstract class Loader {
     }
 
     private void loadForWarehouse(String table, String pk, int ultimateSizeLow, int ultimateSizeHigh,
-            boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit, Callable<Integer> loader) {
+            boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit, Supplier<Integer> loader) {
         transactionTemplate.execute(new TransactionCallbackWithoutResult() {
 
             @Override
@@ -400,16 +405,18 @@ public abstract class Loader {
                 int existingSize = jdbcClient.sql(dml.countTable(table, pk)).query(Integer.class).single();
                 if (existingSize == 0) {
                     try {
-                        int loaded = loader.call();
+                        int loaded = loader.get();
                         if (loaded > 0) {
                             log.info("{} rows loaded for {}", loaded, table);
                         }
                     } catch (Exception e) {
                         throw new RuntimeException(e);
                     }
-                } else if (nullOrUltimateSizeBeforeInit &&
-                           (existingSize < ultimateSizeLow || existingSize > ultimateSizeHigh)) {
-                    throw new RuntimeException("Unexpected number of %s rows before init".formatted(table));
+                } else {
+                    if (nullOrUltimateSizeBeforeInit &&
+                        (existingSize < ultimateSizeLow || existingSize > ultimateSizeHigh)) {
+                        throw new RuntimeException("Unexpected number of %s rows before init".formatted(table));
+                    }
                 }
 
                 if (ultimateSizeAfterInit) {

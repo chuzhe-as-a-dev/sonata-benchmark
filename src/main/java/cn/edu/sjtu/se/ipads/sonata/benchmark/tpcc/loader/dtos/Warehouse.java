@@ -4,6 +4,8 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 
 import java.util.Objects;
 
+import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants.INITIAL_WH_YTD;
+
 public class Warehouse {
     private final int w_id;
     private final float w_ytd;
@@ -28,34 +30,7 @@ public class Warehouse {
         this.w_zip = w_zip;
     }
 
-    public static class Epoxied extends Warehouse {
-        private final String __apiaryID__;
-        private final long __beginVersion__ = 0;
-        private final long __endVersion__ = Long.MAX_VALUE;
-
-        public Epoxied(int w_id, float w_ytd, double w_tax, String w_name, String w_street_1, String w_street_2,
-                String w_city, String w_state, String w_zip) {
-            super(w_id, w_ytd, w_tax, w_name, w_street_1, w_street_2, w_city, w_state, w_zip);
-            __apiaryID__ = String.valueOf(w_id);
-        }
-
-        public String __apiaryID__() {
-            return __apiaryID__;
-        }
-
-        public long __beginVersion__() {
-            return __beginVersion__;
-        }
-
-        public long __endVersion__() {
-            return __endVersion__;
-        }
-
-    }
-
     static public Warehouse.Epoxied makeOne(int w_id) {
-        float w_ytd = 300000;
-
         // random within [0.0000 ... 0.2000]
         double w_tax = (Routines.randomNumber(0, 2000)) / 10000.0;
         String w_name = Routines.randomStr(Routines.randomNumber(6, 10));
@@ -65,7 +40,8 @@ public class Warehouse {
         String w_state = Routines.randomStr(3).toUpperCase();
         String w_zip = "123456789";
 
-        return new Warehouse.Epoxied(w_id, w_ytd, w_tax, w_name, w_street_1, w_street_2, w_city, w_state, w_zip);
+        return new Warehouse.Epoxied(w_id, INITIAL_WH_YTD, w_tax, w_name, w_street_1, w_street_2, w_city, w_state,
+                w_zip);
     }
 
     public int w_id() {
@@ -110,10 +86,10 @@ public class Warehouse {
         if (obj == null || obj.getClass() != this.getClass()) return false;
         var that = (Warehouse) obj;
         return this.w_id == that.w_id && Float.floatToIntBits(this.w_ytd) == Float.floatToIntBits(that.w_ytd) &&
-                Double.doubleToLongBits(this.w_tax) == Double.doubleToLongBits(that.w_tax) &&
-                Objects.equals(this.w_name, that.w_name) && Objects.equals(this.w_street_1, that.w_street_1) &&
-                Objects.equals(this.w_street_2, that.w_street_2) && Objects.equals(this.w_city, that.w_city) &&
-                Objects.equals(this.w_state, that.w_state) && Objects.equals(this.w_zip, that.w_zip);
+               Double.doubleToLongBits(this.w_tax) == Double.doubleToLongBits(that.w_tax) &&
+               Objects.equals(this.w_name, that.w_name) && Objects.equals(this.w_street_1, that.w_street_1) &&
+               Objects.equals(this.w_street_2, that.w_street_2) && Objects.equals(this.w_city, that.w_city) &&
+               Objects.equals(this.w_state, that.w_state) && Objects.equals(this.w_zip, that.w_zip);
     }
 
     @Override
@@ -124,8 +100,33 @@ public class Warehouse {
     @Override
     public String toString() {
         return "Warehouse[" + "w_id=" + w_id + ", " + "w_ytd=" + w_ytd + ", " + "w_tax=" + w_tax + ", " + "w_name=" +
-                w_name + ", " + "w_street_1=" + w_street_1 + ", " + "w_street_2=" + w_street_2 + ", " + "w_city=" +
-                w_city + ", " + "w_state=" + w_state + ", " + "w_zip=" + w_zip + ']';
+               w_name + ", " + "w_street_1=" + w_street_1 + ", " + "w_street_2=" + w_street_2 + ", " + "w_city=" +
+               w_city + ", " + "w_state=" + w_state + ", " + "w_zip=" + w_zip + ']';
+    }
+
+    public static class Epoxied extends Warehouse {
+        private final String __apiaryID__;
+        private final long __beginVersion__ = 0;
+        private final long __endVersion__ = Long.MAX_VALUE;
+
+        public Epoxied(int w_id, float w_ytd, double w_tax, String w_name, String w_street_1, String w_street_2,
+                String w_city, String w_state, String w_zip) {
+            super(w_id, w_ytd, w_tax, w_name, w_street_1, w_street_2, w_city, w_state, w_zip);
+            __apiaryID__ = String.valueOf(w_id);
+        }
+
+        public String __apiaryID__() {
+            return __apiaryID__;
+        }
+
+        public long __beginVersion__() {
+            return __beginVersion__;
+        }
+
+        public long __endVersion__() {
+            return __endVersion__;
+        }
+
     }
 
 }
