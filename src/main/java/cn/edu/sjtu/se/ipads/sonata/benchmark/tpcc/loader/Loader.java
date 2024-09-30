@@ -286,6 +286,16 @@ public abstract class Loader {
 
     final protected void initNewOrders(int whCount, boolean clearHistories) {
         for (int wId = 1; wId <= whCount; wId++) {
+            // skip is this warehouse is not used
+            boolean changed = jdbcClient.sql(dml.checkAnyNewOrderChanged(wId))
+                    .param("min", FIRST_UNPROCESSED_O_ID)
+                    .param("max", CUST_PER_DIST)
+                    .query(Boolean.class)
+                    .single();
+            if (!changed) {
+                continue;
+            }
+
             // Remove orders added during benchmarking
             if (clearHistories) {
                 int removed = jdbcClient.sql(dml.deleteAllNewOrders(wId)).update();
@@ -403,6 +413,7 @@ public abstract class Loader {
         });
     }
 
+    @SuppressWarnings("SameParameterValue")
     private void loadForWarehouse(String table, String pk, int ultimateSizeLow, int ultimateSizeHigh,
             boolean nullOrUltimateSizeBeforeInit, boolean ultimateSizeAfterInit, Supplier<Integer> loader) {
         transactionTemplate.execute(new TransactionCallbackWithoutResult() {

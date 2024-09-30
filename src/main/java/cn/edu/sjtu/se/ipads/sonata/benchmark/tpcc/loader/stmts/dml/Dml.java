@@ -47,6 +47,11 @@ public abstract class Dml {
                 tables.customer(wId));
     }
 
+    public final String checkAnyNewOrderChanged(int wId) {
+        // language=GenericSQL
+        return "select min(no_o_id) != :min or max(no_o_id) != :max from %s".formatted(tables.newOrder(wId));
+    }
+
     public abstract String insertWarehouseOneItems();
 
     public abstract String insertOtherWarehouseItems(int wId);
