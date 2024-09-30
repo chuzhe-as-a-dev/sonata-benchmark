@@ -1,5 +1,6 @@
 import itertools
 import json
+
 import requests
 
 MEASUREMENT_FIELDS = [
@@ -87,7 +88,9 @@ def mysql_druid_warm_up(url):
         print("Done!")
 
 
-def run_benchmark_suits(url, options):
+def run_benchmark_suits(url, options, before_run):
+    before_run()
+
     names = [o[0] for o in options]
     aliases = [o[1] for o in options]
     value_seqs = [o[2] for o in options]
@@ -115,11 +118,12 @@ def run_benchmark_suits(url, options):
             print("Non-200 response but no warning")
             print(response.text)
 
+
 def run_benchmark_suits_v2(url, base_options: dict, variants):
     for variant in variants:
         options = base_options
-        for param_name, value in variant.items():
+        for param_name, value in variant[0].items():
             options[param_name] = value
 
         options = [(key, value[0], value[1]) for key, value in options.items()]
-        run_benchmark_suits(url, options)
+        run_benchmark_suits(url, options, variant[1])

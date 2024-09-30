@@ -26,6 +26,17 @@ def restore(warehouses: int):
         print("Done!")
 
 
+def init(warehouses: int, clear_histories: bool = True):
+    print("Initializing DB... ", end="")
+    response = requests.post("http://localhost:4778/tpcc/init",
+                             data={"warehouses": str(warehouses), "clearHistories": str(clear_histories)})
+    if response.status_code != 200:
+        print("Restore failed with status code", response.status_code)
+        print(response.text)
+    else:
+        print("Done!")
+
+
 if __name__ == '__main__':
     # A warm-up request to bypass Druid MySqlUtils concurrency bug...
     mysql_druid_warm_up("http://localhost:4778/micro/run")
@@ -52,23 +63,22 @@ if __name__ == '__main__':
     }
 
     variants = [
-        {
-            "warehouses": ("WH#", [2]),
-            "concurrency": ("Concurrency", [2, 4]),#, 8, 12, 16, 20, 24, 32, 48, 64, 80]),
-        },
-        {
-            "warehouses": ("WH#", [4]),
-            "concurrency": ("Concurrency", [4, 8]),#, 12, 16, 20, 24, 32, 48, 64, 80]),
-        },
-        {
-            "warehouses": ("WH#", [10]),
-            "concurrency": ("Concurrency", [10, 20, 30, 40, 50, 60, 70, 80]),
-        },
-        {
-            "warehouses": ("WH#", [40]),
-            "concurrency": ("Concurrency", [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]),
-        }
+        ({
+             "warehouses": ("WH#", [2]),
+             "concurrency": ("Concurrency", [2, 4]),#, 8, 12, 16, 20, 24, 32, 48, 64, 80]),
+         }, lambda: init(2)),
+        ({
+             "warehouses": ("WH#", [4]),
+             "concurrency": ("Concurrency", [4, 8]),#, 12, 16, 20, 24, 32, 48, 64, 80]),
+         }, lambda: init(4)),
+        ({
+             "warehouses": ("WH#", [10]),
+             "concurrency": ("Concurrency", [10, 20, 30, 40, 50, 60, 70, 80]),
+         }, lambda: init(10)),
+        ({
+             "warehouses": ("WH#", [40]),
+             "concurrency": ("Concurrency", [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]),
+         }, lambda: init(40))
     ]
 
-    # restore(2)
     run_benchmark_suits_v2(URL, base_options, variants)
