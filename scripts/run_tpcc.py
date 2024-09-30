@@ -1,45 +1,13 @@
 #!/usr/bin/env python3
 
-from common import *
+import common
+import tpcc
 
-REQUEST_DATA_TEMPLATE = {
-    "mode": "GLOBAL_TXN",
-    "warmUp": "PT0S",
-    "measure": "PT1S",
-    "coolDown": "PT0S",
-    "concurrency": "1",
-    # Must be 1 (we use this template to send an initial req to non-concurrently init Druid's MySqlUtils
-    "pgPercentage": "50",
-    "warehouses": "1",
-    "clearingHistories": "false",
-}
 URL = "http://localhost:4778/tpcc/run"
-
-
-def restore(warehouses: int):
-    print("Restoring DB... ", end="")
-    response = requests.post("http://localhost:4778/tpcc/restore", data={"warehouses": str(warehouses)})
-    if response.status_code != 200:
-        print("Restore failed with status code", response.status_code)
-        print(response.text)
-    else:
-        print("Done!")
-
-
-def init(warehouses: int, clear_histories: bool = True):
-    print("Initializing DB... ", end="")
-    response = requests.post("http://localhost:4778/tpcc/init",
-                             data={"warehouses": str(warehouses), "clearHistories": str(clear_histories)})
-    if response.status_code != 200:
-        print("Restore failed with status code", response.status_code)
-        print(response.text)
-    else:
-        print("Done!")
-
 
 if __name__ == '__main__':
     # A warm-up request to bypass Druid MySqlUtils concurrency bug...
-    mysql_druid_warm_up("http://localhost:4778/micro/run")
+    common.mysql_druid_warm_up("http://localhost:4778/micro/run")
 
     options = [
         ("mode", "Mode", ["TICKET"]),  # "GLOBAL_TXN", "TICKET", "EPOXY", "LOCAL_TXN", "NO_TXN"
@@ -62,6 +30,6 @@ if __name__ == '__main__':
         ("concurrency", "Concurrency", [10]),  # 1, 4,, 12, 16
     ]
 
-    run_benchmark_suits(URL, options, lambda: init(2))
-    # run_benchmark_suits(URL, options, lambda: restore(2))
-    # run_benchmark_suits(URL, options, lambda: None)
+    common.run_benchmark_suits(URL, options, lambda: tpcc.init(2))
+    # common.run_benchmark_suits(URL, options, lambda: restore(2))
+    # common.run_benchmark_suits(URL, options, lambda: None)

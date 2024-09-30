@@ -1,0 +1,22 @@
+import requests
+
+
+def restore(warehouses: int):
+    print("Restoring DB... ", end="")
+    response = requests.post("http://localhost:4778/tpcc/restore", data={"warehouses": str(warehouses)})
+    if response.status_code != 200:
+        print("Restore failed with status code", response.status_code)
+        print(response.text)
+    else:
+        print("Done!")
+
+
+def init(warehouses: int, clear_histories: bool = True):
+    print("Initializing DB... ", end="")
+    response = requests.post("http://localhost:4778/tpcc/init",
+                             data={"warehouses": str(warehouses), "clearHistories": str(clear_histories)})
+    if response.status_code != 200:
+        print("Restore failed with status code", response.status_code)
+        print(response.text)
+    else:
+        print("Done!")
