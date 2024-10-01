@@ -7,6 +7,7 @@ def restore(warehouses: int):
     if response.status_code != 200:
         print("Restore failed with status code", response.status_code)
         print(response.text)
+        exit(1)
     else:
         print("Done!")
 
@@ -18,5 +19,17 @@ def init(warehouses: int, clear_histories: bool = True):
     if response.status_code != 200:
         print("Restore failed with status code", response.status_code)
         print(response.text)
+        exit(1)
+    else:
+        print("Done!")
+
+
+def reset_and_dump(warehouses: int):
+    print("Resetting and dumping DB... ", end="")
+    response = requests.post("http://localhost:4778/tpcc/reset-and-dump", data={"warehouses": str(warehouses)})
+    if response.status_code != 200:
+        print("Restore failed with status code", response.status_code)
+        print(response.text)
+        exit(1)
     else:
         print("Done!")
