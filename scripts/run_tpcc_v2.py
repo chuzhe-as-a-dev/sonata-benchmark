@@ -25,7 +25,7 @@ if __name__ == '__main__':
         "deliveryPercentage": ("DEL%", [4]),
         "stockLevelPercentage": ("SL%", [4]),
         "pgPercentage": ("PG%", [50]),  # 0, 100, 50
-        "remoteItemChance": ("Remote Item Prob", [10]),  # 0, 100, 50
+        "remoteItemChance": ("Remote Item Prob", [1]),  # 0, 100, 50
 
         "concurrency": ("Concurrency", [2, 4, 8, 12, 16, 20, 24, 32, 40]),  # 1, 4,, 12, 16
     }
