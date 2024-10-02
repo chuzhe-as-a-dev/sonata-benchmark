@@ -127,6 +127,12 @@ public class TpccBenchmarkService extends BenchmarkService {
     }
 
     @Override
+    protected String runInfo() {
+        return "Mode: %s, PT: %d, WH: %d".formatted(mode, setups.getFirst().workload().numPartitions(),
+                setups.getFirst().workload().numWarehouses());
+    }
+
+    @Override
     protected Runnable makeWorker(int workerId, Collection<Long> successLatenciesInNs,
             Collection<Long> failureLatenciesInNs, AtomicBoolean stop, ConcurrentLinkedQueue<String> stopReasons) {
         return () -> {

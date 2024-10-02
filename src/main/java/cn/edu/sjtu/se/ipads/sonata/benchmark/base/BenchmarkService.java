@@ -2,6 +2,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.base;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;
 import java.util.Collection;
@@ -14,6 +15,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
+@Slf4j
 public abstract class BenchmarkService extends OutboundService {
     protected Duration warmUp;
     protected Duration measure;
@@ -23,7 +25,7 @@ public abstract class BenchmarkService extends OutboundService {
     protected Mode mode;
 
     protected void init(Duration warmUp, Duration measure, Duration coolDown, int concurrency, int pgPercentage,
-                        Mode mode) {
+            Mode mode) {
         if (mode == Mode.TICKET && coolDown.toSeconds() < 5) {
             throw new IllegalArgumentException(
                     "coolDown (currently %d) should be larger than or equal to 5, to give time for deadlock resolution (likely to happen in Ticket mode).".formatted(
@@ -47,6 +49,8 @@ public abstract class BenchmarkService extends OutboundService {
     }
 
     public RunResult run() {
+        log.info("Starting a new run: {}", runInfo());
+
         Collection<Long> successLatenciesInNs = new ConcurrentLinkedQueue<>();
         Collection<Long> failureLatenciesInNs = new ConcurrentLinkedQueue<>();
 
@@ -90,9 +94,12 @@ public abstract class BenchmarkService extends OutboundService {
         return new RunResult(null, totalRunTimeInSec, entries);
     }
 
+    protected String runInfo() {
+        return "BenchmarkService didn't implement runInfo() method";
+    }
+
     abstract protected Runnable makeWorker(int workerId, Collection<Long> successLatenciesInNs,
-                                           Collection<Long> failureLatenciesInNs, AtomicBoolean stop,
-                                           ConcurrentLinkedQueue<String> stopReasons);
+            Collection<Long> failureLatenciesInNs, AtomicBoolean stop, ConcurrentLinkedQueue<String> stopReasons);
 
     protected void postRun() {
         if (mode == Mode.EPOXY) {
