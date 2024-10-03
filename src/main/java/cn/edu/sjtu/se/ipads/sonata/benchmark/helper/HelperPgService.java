@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.helper;
 
+import cn.edu.sjtu.se.ipads.sonata.ticket.Routine;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,12 +19,14 @@ public class HelperPgService {
     private final String dummyTableName;
     private final int dummyTableSize;
 
+    private final Routine ticketRoutine;
 
     public HelperPgService(@Qualifier("pgSeataDataSource") DataSource pgDataSource, SonataProperties properties) {
         this.jdbcClient = JdbcClient.create(pgDataSource);
         this.jdbcTemplate = new JdbcTemplate(pgDataSource);
         this.dummyTableName = properties.getSonataPgDummyTable();
         this.dummyTableSize = properties.getSonataDummyTableSize();
+        this.ticketRoutine = new Routine(pgDataSource);
     }
 
     public void populateDummyTable() {
@@ -46,4 +49,9 @@ public class HelperPgService {
                     });
         }
     }
+
+    public void resetTickets() {
+        ticketRoutine.reset();
+    }
+
 }

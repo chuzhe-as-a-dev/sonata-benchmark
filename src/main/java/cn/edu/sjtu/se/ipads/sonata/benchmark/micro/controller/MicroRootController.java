@@ -22,7 +22,6 @@ public class MicroRootController {
     @PostMapping("/init")
     public void init(int tables, int tableSize) {
         workService.init(tables, tableSize);
-        workService.prepareDummyTable();
     }
 
     @PostMapping("/unit-of-work")

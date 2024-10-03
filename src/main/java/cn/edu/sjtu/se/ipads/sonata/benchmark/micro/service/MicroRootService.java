@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.base.RootService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.exception.BranchFailureException;
 import io.seata.spring.annotation.GlobalTransactional;
 import lombok.extern.slf4j.Slf4j;
@@ -14,7 +14,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 @Slf4j
-public class MicroRootService extends RootService {
+public class MicroRootService extends OutboundService {
     public record BranchRequest(int tableId, List<Integer> readSet, List<Integer> writeSet) {
     }
 

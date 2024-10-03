@@ -49,7 +49,6 @@ public abstract class TpccBranchService extends OutboundService {
 
     public void init(int whCount, boolean clearHistories) throws Exception {
         loader.init(whCount, clearHistories);
-        ticketRoutine.reset();
     }
 
     public void restore(int whCount) throws IOException, InterruptedException {

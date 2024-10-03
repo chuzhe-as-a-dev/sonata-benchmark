@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.base.RootService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.TpccBranchService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Transaction;
@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 @Slf4j
-public class TpccRootService extends RootService {
+public class TpccRootService extends OutboundService {
     private final AtomicLong counter = new AtomicLong(0);
 
     public void init(int warehouses, boolean clearHistories) throws Exception {

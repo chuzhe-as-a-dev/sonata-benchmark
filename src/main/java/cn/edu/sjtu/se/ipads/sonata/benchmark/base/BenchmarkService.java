@@ -2,6 +2,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.base;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
+import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;
@@ -50,6 +51,11 @@ public abstract class BenchmarkService extends OutboundService {
 
     public RunResult run() {
         log.info("Starting a new run: {}", runInfo());
+
+        if (mode == Mode.TICKET) {
+            resetTickets();
+        }
+        prepareDummyTable();
 
         Collection<Long> successLatenciesInNs = new ConcurrentLinkedQueue<>();
         Collection<Long> failureLatenciesInNs = new ConcurrentLinkedQueue<>();
@@ -100,6 +106,20 @@ public abstract class BenchmarkService extends OutboundService {
 
     abstract protected Runnable makeWorker(int workerId, Collection<Long> successLatenciesInNs,
             Collection<Long> failureLatenciesInNs, AtomicBoolean stop, ConcurrentLinkedQueue<String> stopReasons);
+
+    public void resetTickets() {
+        Routines.timeIt(() -> {
+            pgRestClient.post().uri("/helper/reset-tickets/mysql").retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/helper/reset-tickets/pg").retrieve().toBodilessEntity();
+        }, "resetting tickets", getClass());
+    }
+
+    public void prepareDummyTable() {
+        Routines.timeIt(() -> {
+            mysqlRestClient.post().uri("/helper/populate-dummy-table/mysql").retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/helper/populate-dummy-table/pg").retrieve().toBodilessEntity();
+        }, "populating dummy table", getClass());
+    }
 
     protected void postRun() {
         if (mode == Mode.EPOXY) {

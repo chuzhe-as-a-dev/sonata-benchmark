@@ -21,7 +21,6 @@ public class TpccRootController {
     @PostMapping("/init")
     public void init(int warehouses, boolean clearHistories) throws Exception {
         tpccRootService.init(warehouses, clearHistories);
-        tpccRootService.prepareDummyTable();
     }
 
     @PostMapping("/restore")

@@ -25,4 +25,15 @@ public class HelperController {
     public void populatePgDummyTable() {
         pgService.populateDummyTable();
     }
+
+    @PostMapping("/reset-tickets/mysql")
+    public void resetMysqlTickets() {
+        mysqlService.resetTickets();
+    }
+
+    @PostMapping("/reset-tickets/pg")
+    public void resetPgTickets() {
+        pgService.resetTickets();
+    }
+
 }
