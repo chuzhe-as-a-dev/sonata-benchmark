@@ -4,9 +4,10 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundExceptio
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import cn.edu.sjtu.se.ipads.sonata.ticket.TicketSerializationException;
 import com.mysql.cj.jdbc.exceptions.MySQLTimeoutException;
+import io.seata.core.exception.TmTransactionException;
+import io.seata.core.exception.TransactionExceptionCode;
 import lombok.extern.slf4j.Slf4j;
 import org.postgresql.util.PSQLException;
-import org.slf4j.Logger;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.dao.QueryTimeoutException;
@@ -34,26 +35,31 @@ public class MindfulController {
                  | QueryTimeoutException  // MySQL timeout (see timeout setting in Config.java if curious)
                  | TransactionTimedOutException // MySQL timeout
                 e) {
-//            log(e);
             return false;
         } catch (UncategorizedSQLException e) {
             if (e.getCause() instanceof BatchUpdateException &&
                 e.getCause().getCause() instanceof MySQLTimeoutException) {
-//                log(e);
+                return false;
+            } else if (e.getCause() instanceof TmTransactionException &&
+                       ((TmTransactionException) e.getCause()).getCode() ==
+                       TransactionExceptionCode.TransactionTimeout) {
+                // global transaction timeout detected at client side
                 return false;
             }
             throw e;
         } catch (DataAccessResourceFailureException e) {
             if (e.getCause() instanceof PSQLException && ((PSQLException) e.getCause()).getSQLState().equals("57014")) {
                 // PG timeout, manifested as statement canceled
-//                log(e);
                 return false;
             }
             throw e;
+        } catch (Exception e) {
+            log.error("Unexpected exception during invoke(): {}", e.getMessage(), e);
+            throw new RuntimeException(e);
         }
     }
 
-    public static <T> Optional<T> invoke(Callable<T> callable) throws Exception {
+    public static <T> Optional<T> invoke(Callable<T> callable) {
         try {
             return Optional.of(callable.call());
         } catch (ItemNotFoundException // Error by TPC-C spec
@@ -65,41 +71,28 @@ public class MindfulController {
                  | QueryTimeoutException  // MySQL timeout
                  | TransactionTimedOutException // MySQL timeout
                 e) {
-//            log(e);
             return Optional.empty();
         } catch (UncategorizedSQLException e) {
             if (e.getCause() instanceof BatchUpdateException &&
                 e.getCause().getCause() instanceof MySQLTimeoutException) {
-//                log(e);
+                return Optional.empty();
+            } else if (e.getCause() instanceof TmTransactionException &&
+                       ((TmTransactionException) e.getCause()).getCode() ==
+                       TransactionExceptionCode.TransactionTimeout) {
+                // global transaction timeout detected at client side
                 return Optional.empty();
             }
             throw e;
         } catch (DataAccessResourceFailureException e) {
             if (e.getCause() instanceof PSQLException && ((PSQLException) e.getCause()).getSQLState().equals("57014")) {
                 // PG timeout, manifested as statement canceled
-//                log(e);
                 return Optional.empty();
             }
             throw e;
+        } catch (Exception e) {
+            log.error("Unexpected exception during invoke(): {}", e.getMessage(), e);
+            throw new RuntimeException(e);
         }
     }
 
-    public static void log(Exception e) {
-        log(e, log);
-    }
-
-    public static void log(Exception e, Logger logger) {
-        StringBuilder builder = new StringBuilder();
-        builder.append(e.getClass().getName());
-        builder.append(": ");
-        builder.append(e.getMessage());
-        if (e.getCause() != null) {
-            builder.append("\n");
-            builder.append(e.getCause().getClass().getName());
-            builder.append(": ");
-            builder.append(e.getCause().getMessage());
-        }
-
-        logger.info(builder.toString());
-    }
 }
