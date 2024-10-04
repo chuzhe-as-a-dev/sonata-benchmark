@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.helper.SonataProperties;
+import cn.edu.sjtu.se.ipads.sonata.helper.SonataProperties;
 import com.zaxxer.hikari.HikariDataSource;
 import io.seata.rm.datasource.xa.ConnectionProxyXA;
 import io.seata.rm.datasource.xa.DataSourceProxyXA;

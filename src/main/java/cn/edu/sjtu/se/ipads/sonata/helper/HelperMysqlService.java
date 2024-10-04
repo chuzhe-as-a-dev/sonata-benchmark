@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.helper;
+package cn.edu.sjtu.se.ipads.sonata.helper;
 
 import cn.edu.sjtu.se.ipads.sonata.ticket.Routine;
 import org.springframework.beans.factory.annotation.Qualifier;

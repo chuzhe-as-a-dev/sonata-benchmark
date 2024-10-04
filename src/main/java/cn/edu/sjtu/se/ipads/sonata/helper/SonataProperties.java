@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.helper;
+package cn.edu.sjtu.se.ipads.sonata.helper;
 
 import lombok.Getter;
 import lombok.Setter;
