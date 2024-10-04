@@ -16,6 +16,7 @@ import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.TransactionTimedOutException;
 
+import java.lang.reflect.UndeclaredThrowableException;
 import java.sql.BatchUpdateException;
 import java.util.Optional;
 import java.util.concurrent.Callable;
@@ -40,16 +41,18 @@ public class MindfulController {
             if (e.getCause() instanceof BatchUpdateException &&
                 e.getCause().getCause() instanceof MySQLTimeoutException) {
                 return false;
-            } else if (e.getCause() instanceof TmTransactionException &&
-                       ((TmTransactionException) e.getCause()).getCode() ==
-                       TransactionExceptionCode.TransactionTimeout) {
-                // global transaction timeout detected at client side
-                return false;
             }
             throw e;
         } catch (DataAccessResourceFailureException e) {
             if (e.getCause() instanceof PSQLException && ((PSQLException) e.getCause()).getSQLState().equals("57014")) {
                 // PG timeout, manifested as statement canceled
+                return false;
+            }
+            throw e;
+        } catch (UndeclaredThrowableException e) {
+            if (e.getCause() instanceof TmTransactionException &&
+                ((TmTransactionException) e.getCause()).getCode() == TransactionExceptionCode.TransactionTimeout) {
+                // global transaction timeout detected at client side
                 return false;
             }
             throw e;
@@ -76,16 +79,18 @@ public class MindfulController {
             if (e.getCause() instanceof BatchUpdateException &&
                 e.getCause().getCause() instanceof MySQLTimeoutException) {
                 return Optional.empty();
-            } else if (e.getCause() instanceof TmTransactionException &&
-                       ((TmTransactionException) e.getCause()).getCode() ==
-                       TransactionExceptionCode.TransactionTimeout) {
-                // global transaction timeout detected at client side
-                return Optional.empty();
             }
             throw e;
         } catch (DataAccessResourceFailureException e) {
             if (e.getCause() instanceof PSQLException && ((PSQLException) e.getCause()).getSQLState().equals("57014")) {
                 // PG timeout, manifested as statement canceled
+                return Optional.empty();
+            }
+            throw e;
+        } catch (UndeclaredThrowableException e) {
+            if (e.getCause() instanceof TmTransactionException &&
+                ((TmTransactionException) e.getCause()).getCode() == TransactionExceptionCode.TransactionTimeout) {
+                // global transaction timeout detected at client side
                 return Optional.empty();
             }
             throw e;
