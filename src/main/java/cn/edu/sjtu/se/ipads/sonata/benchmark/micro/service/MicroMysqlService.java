@@ -1,6 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.Row;
+import cn.edu.sjtu.se.ipads.sonata.ticket.TicketRoutines;
 import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -19,10 +20,12 @@ import java.util.concurrent.ThreadLocalRandom;
 public class MicroMysqlService {
     private final JdbcClient jdbcClient;
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
+    private final TicketRoutines ticketRoutines;
 
-    public MicroMysqlService(@Qualifier("mysqlSeataDataSource") DataSource mysqlDataSource) {
-        this.jdbcClient = JdbcClient.create(mysqlDataSource);
-        this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(mysqlDataSource);
+    public MicroMysqlService(@Qualifier("mysqlSeataDataSource") DataSource dataSource) {
+        this.jdbcClient = JdbcClient.create(dataSource);
+        this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
+        this.ticketRoutines = new TicketRoutines(dataSource);
     }
 
     public void init(int tables, int tableSize) {
@@ -46,6 +49,7 @@ public class MicroMysqlService {
                 }
 
                 // language=MySQL
+                //noinspection SqlResolve
                 namedParameterJdbcTemplate.batchUpdate(
                         "insert into `micro-%d` (`key`, value) values (:key, :value)".formatted(i),
                         SqlParameterSourceUtils.createBatch(rows));
@@ -72,7 +76,11 @@ public class MicroMysqlService {
     }
 
     @Transactional(value = "mysqlSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doBranchTxn(int tableId, List<Integer> readSet, List<Integer> writeSet) {
+    public void doBranchTxn(int tableId, List<Integer> readSet, List<Integer> writeSet, Long ts) {
+        if (ts != null) {
+            ticketRoutines.takeTicket(tableId, ts);
+        }
+
         doBranch(tableId, readSet, writeSet);
     }
 

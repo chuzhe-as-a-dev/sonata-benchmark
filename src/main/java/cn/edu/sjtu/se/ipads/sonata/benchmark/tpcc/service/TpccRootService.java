@@ -2,9 +2,9 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.TpccBranchService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Transaction;
+import cn.edu.sjtu.se.ipads.sonata.ticket.WithTicket;
 import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -131,7 +131,7 @@ public class TpccRootService extends OutboundService {
             long ts = counter.incrementAndGet();
             ok = client.post()
                     .uri(url)
-                    .body(new TpccBranchService.WithTicket<>(ts, setup))
+                    .body(new WithTicket<>(ts, setup))
                     .retrieve()
                     .body(Boolean.class);
         } else {

@@ -5,10 +5,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import javax.sql.DataSource;
 import java.util.Optional;
 
-public class Routine {
+public class TicketRoutines {
     private final JdbcClient jdbcClient;
 
-    public Routine(DataSource dataSource) {
+    public TicketRoutines(DataSource dataSource) {
         jdbcClient = JdbcClient.create(dataSource);
     }
 

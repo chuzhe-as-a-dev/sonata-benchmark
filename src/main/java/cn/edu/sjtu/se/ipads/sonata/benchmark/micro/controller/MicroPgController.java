@@ -3,6 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.controller;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.MindfulController;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroPgService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService;
+import cn.edu.sjtu.se.ipads.sonata.ticket.WithTicket;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -38,7 +39,13 @@ public class MicroPgController extends MindfulController {
 
     @PostMapping("/branch-txn")
     public boolean branchTxn(@RequestBody MicroRootService.BranchRequest request) {
-        return invoke(() -> service.doBranchTxn(request.tableId(), request.readSet(), request.writeSet()));
+        return invoke(() -> service.doBranchTxn(request.tableId(), request.readSet(), request.writeSet(), null));
+    }
+
+    @PostMapping("/branch-ticket")
+    public boolean branchTicket(@RequestBody WithTicket<MicroRootService.BranchRequest> request) {
+        return invoke(() -> service.doBranchTxn(request.wrapped().tableId(), request.wrapped().readSet(),
+                request.wrapped().writeSet(), request.ticket()));
     }
 
 }

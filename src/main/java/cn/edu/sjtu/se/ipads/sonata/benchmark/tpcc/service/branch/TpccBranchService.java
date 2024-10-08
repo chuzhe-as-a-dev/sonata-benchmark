@@ -5,12 +5,12 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.Dumper;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.Restorer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.*;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
-import cn.edu.sjtu.se.ipads.sonata.ticket.Routine;
+import cn.edu.sjtu.se.ipads.sonata.ticket.TicketRoutines;
+import cn.edu.sjtu.se.ipads.sonata.ticket.WithTicket;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.RestClient;
@@ -33,7 +33,7 @@ public abstract class TpccBranchService extends OutboundService {
     private final OrderStatus orderStatus;
     private final StockLevel stockLevel;
 
-    private final Routine ticketRoutine;
+    private final TicketRoutines ticketRoutines;
 
     public TpccBranchService(Loader loader, Dumper dumper, Restorer restorer, DataSource dataSource, Tables tables) {
         this.loader = loader;
@@ -44,7 +44,7 @@ public abstract class TpccBranchService extends OutboundService {
         this.delivery = new Delivery(tables, dataSource);
         this.orderStatus = new OrderStatus(tables, dataSource);
         this.stockLevel = new StockLevel(tables, dataSource);
-        this.ticketRoutine = new Routine(dataSource);
+        this.ticketRoutines = new TicketRoutines(dataSource);
     }
 
     public void init(int whCount, boolean clearHistories) throws Exception {
@@ -75,10 +75,11 @@ public abstract class TpccBranchService extends OutboundService {
         int numPartitions = setup.workload().numPartitions();
         int pgPercentage = setup.workload().pgPercentage();
         int remoteItemChance = setup.workload().remoteItemChance();
-        int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
+        int partitionId = cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines.getPartitionId(warehouseId,
+                numPartitions);
 
         if (ts != null) {
-            ticketRoutine.takeTicket(partitionId, ts);
+            ticketRoutines.takeTicket(partitionId, ts);
         }
 
         var context = NewOrder.makeContext(warehouseId, numWarehouses, numPartitions, remoteItemChance);
@@ -94,7 +95,8 @@ public abstract class TpccBranchService extends OutboundService {
             var work = new NewOrder.PartitionWork(warehouseId, context.districtId(), prologueResult.orderId(),
                     entry.getKey(), entry.getValue());
 
-            boolean callPg = Routines.atPg(work.partitionId(), numPartitions, pgPercentage);
+            boolean callPg = cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines.atPg(work.partitionId(),
+                    numPartitions, pgPercentage);
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
             String url = callPg ? "/tpcc/pg/new-order-remote" : "/tpcc/mysql/new-order-remote";
             if (ts != null) {
@@ -131,7 +133,7 @@ public abstract class TpccBranchService extends OutboundService {
         var items = work.warehouseItems();
 
         if (ts != null) {
-            ticketRoutine.takeTicket(partitionId, ts);
+            ticketRoutines.takeTicket(partitionId, ts);
         }
 
         return newOrder.handlePartitionItems(orderWarehouseId, orderDistrictId, orderId, items);
@@ -142,10 +144,11 @@ public abstract class TpccBranchService extends OutboundService {
         int numWarehouses = setup.workload().numWarehouses();
         int numPartitions = setup.workload().numPartitions();
         int pgPercentage = setup.workload().pgPercentage();
-        int partitionId = Routines.getPartitionId(warehouseId, numPartitions);
+        int partitionId = cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines.getPartitionId(warehouseId,
+                numPartitions);
 
         if (ts != null) {
-            ticketRoutine.takeTicket(partitionId, ts);
+            ticketRoutines.takeTicket(partitionId, ts);
         }
 
         var context = Payment.makeContext(warehouseId, numWarehouses, numPartitions);
@@ -164,7 +167,8 @@ public abstract class TpccBranchService extends OutboundService {
         } else {
             var work = new Payment.RemoteWork(customerPartitionId, customerWarehouseId, customerDistrictId,
                     paymentAmount, warehouseId, districtId);
-            boolean callPg = Routines.atPg(work.customerPartitionId(), numPartitions, pgPercentage);
+            boolean callPg = cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines.atPg(work.customerPartitionId(),
+                    numPartitions, pgPercentage);
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
             String url = callPg ? "/tpcc/pg/payment-remote" : "/tpcc/mysql/payment-remote";
             if (ts != null) {
@@ -204,7 +208,7 @@ public abstract class TpccBranchService extends OutboundService {
         int paymentDistrictId = work.paymentDistrictId();
 
         if (ts != null) {
-            ticketRoutine.takeTicket(customerPartitionId, ts);
+            ticketRoutines.takeTicket(customerPartitionId, ts);
         }
 
         return payment.handleCustomer(customerWarehouseId, customerDistrictId, paymentAmount, paymentWarehouseId,
@@ -253,6 +257,4 @@ public abstract class TpccBranchService extends OutboundService {
 
     public abstract void paymentGlobalTxn(Setup setup, Long ts);
 
-    public record WithTicket<T>(long ticket, T wrapped) {
-    }
 }

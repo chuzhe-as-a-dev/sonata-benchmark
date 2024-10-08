@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.controller;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService;
 import cn.edu.sjtu.se.ipads.sonata.exception.BranchFailureException;
 import lombok.extern.slf4j.Slf4j;
@@ -27,7 +28,7 @@ public class MicroRootController {
     @PostMapping("/unit-of-work")
     public boolean workUnit(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
         try {
-            workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize, false);
+            workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize, Mode.NO_TXN);
             return true;
         } catch (BranchFailureException e) {
             return false;
@@ -38,7 +39,7 @@ public class MicroRootController {
     public boolean workUnitLocalTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
             int tableSize) {
         try {
-            workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize, true);
+            workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize, Mode.LOCAL_TXN);
             return true;
         } catch (BranchFailureException e) {
             return false;
@@ -46,12 +47,27 @@ public class MicroRootController {
     }
 
     @PostMapping("/unit-of-work-global-txn")
-    public boolean workUnitTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
+    public boolean workUnitGlobalTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
+            int tableSize) {
         try {
-            workService.doWorkGlobalTxn(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
+            workService.doWorkGlobalTxn(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize,
+                    Mode.GLOBAL_TXN);
             return true;
         } catch (BranchFailureException e) {
             return false;
         }
     }
+
+    @PostMapping("/unit-of-work-ticket")
+    public boolean workUnitTicket(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
+            int tableSize) {
+        try {
+            workService.doWorkGlobalTxn(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize,
+                    Mode.TICKET);
+            return true;
+        } catch (BranchFailureException e) {
+            return false;
+        }
+    }
+
 }

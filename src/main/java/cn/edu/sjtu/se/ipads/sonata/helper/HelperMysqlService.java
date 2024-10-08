@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.helper;
 
-import cn.edu.sjtu.se.ipads.sonata.ticket.Routine;
+import cn.edu.sjtu.se.ipads.sonata.ticket.TicketRoutines;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,7 +19,7 @@ public class HelperMysqlService {
     private final String dummyTableName;
     private final int dummyTableSize;
 
-    private final Routine ticketRoutine;
+    private final TicketRoutines ticketRoutines;
 
     public HelperMysqlService(@Qualifier("mysqlSeataDataSource") DataSource mysqlDataSource,
             SonataProperties properties) {
@@ -27,7 +27,7 @@ public class HelperMysqlService {
         this.jdbcTemplate = new JdbcTemplate(mysqlDataSource);
         this.dummyTableName = properties.getSonataMysqlDummyTable();
         this.dummyTableSize = properties.getSonataDummyTableSize();
-        this.ticketRoutine = new Routine(mysqlDataSource);
+        this.ticketRoutines = new TicketRoutines(mysqlDataSource);
     }
 
     public void populateDummyTable() {
@@ -52,7 +52,7 @@ public class HelperMysqlService {
     }
 
     public void resetTickets() {
-        ticketRoutine.reset();
+        ticketRoutines.reset();
     }
 
 }

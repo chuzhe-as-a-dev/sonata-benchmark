@@ -1,6 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.Row;
+import cn.edu.sjtu.se.ipads.sonata.ticket.TicketRoutines;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
@@ -18,10 +19,12 @@ import java.util.concurrent.ThreadLocalRandom;
 public class MicroPgService {
     private final JdbcClient jdbcClient;
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
+    private final TicketRoutines ticketRoutines;
 
-    public MicroPgService(@Qualifier("pgSeataDataSource") DataSource pgDataSource) {
-        this.jdbcClient = JdbcClient.create(pgDataSource);
-        this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(pgDataSource);
+    public MicroPgService(@Qualifier("pgSeataDataSource") DataSource dataSource) {
+        this.jdbcClient = JdbcClient.create(dataSource);
+        this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
+        this.ticketRoutines = new TicketRoutines(dataSource);
     }
 
     public void init(int tables, int tableSize) {
@@ -71,7 +74,11 @@ public class MicroPgService {
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
-    public void doBranchTxn(int tableId, List<Integer> readSet, List<Integer> writeSet) {
+    public void doBranchTxn(int tableId, List<Integer> readSet, List<Integer> writeSet, Long ts) {
+        if (ts != null) {
+            ticketRoutines.takeTicket(tableId, ts);
+        }
+
         doBranch(tableId, readSet, writeSet);
     }
 
