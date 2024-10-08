@@ -54,6 +54,29 @@ public class MicroEpoxyMysqlService {
                         key (__beginVersion__),
                         key (__endVersion__)
                     )""".formatted(i)).update();
+
+            // reset versions
+            // language=MySQL
+            jdbcClient.sql("""
+                    with numbered_micro as (select `key`                                  as k,
+                                                   __beginVersion__                       as b,
+                                                   row_number() over (partition by `key`) as rn
+                                            from `micro-epoxy-%d`)
+                    delete
+                    from `micro-epoxy-%d` m
+                    where exists(select 1
+                                 from numbered_micro n
+                                 where m.`key` = n.k
+                                   and m.__beginVersion__ = n.b
+                                   and n.rn > 1)""".formatted(i, i)).update();
+            jdbcClient.sql("""
+                    update `micro-epoxy-0`
+                    set __beginVersion__ = :begin,
+                        __endVersion__   = :end
+                    where __beginVersion__ != :begin
+                       or __endVersion__ != :end""").param("begin", 0).param("end", Long.MAX_VALUE).update();
+
+            // then add new rows if necessary
             int existingSize = jdbcClient.sql("select count(distinct `key`) from `micro-epoxy-" + i + "`")
                     .query(Integer.class)
                     .single();

@@ -78,6 +78,30 @@ public class MicroEpoxyPgService extends OutboundService {
             jdbcClient.sql(index2.formatted(tableName, tableName)).update();
             jdbcClient.sql(index3.formatted(tableName, tableName)).update();
 
+            // reset versions
+            // language=PostgreSQL
+            jdbcClient.sql("""
+                    with numbered_micro as (select key                                  as k,
+                                                   __beginVersion__                     as b,
+                                                   row_number() over (partition by key) as rn
+                                            from micro_epoxy.%s)
+                    delete
+                    from micro_epoxy.%s m
+                    where exists(select 1
+                                 from numbered_micro n
+                                 where m.key = n.k
+                                   and m.__beginVersion__ = n.b
+                                   and n.rn > 1)""".formatted(tableName, tableName)).update();
+            // language=PostgreSQL
+            String setter = """
+                    update micro_epoxy.%s
+                    set __beginVersion__ = :begin,
+                        __endVersion__   = :end
+                    where __beginVersion__ != :begin
+                       or __endVersion__ != :end""".formatted(tableName);
+            jdbcClient.sql(setter).param("begin", 0).param("end", Long.MAX_VALUE).update();
+
+            // then add new rows if necessary
             int existingSize = jdbcClient.sql("select count(distinct key) from micro_epoxy." + tableName)
                     .query(Integer.class)
                     .single();
