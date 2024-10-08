@@ -100,6 +100,12 @@ public class MicroBenchmarkService extends BenchmarkService {
         };
     }
 
+     @Override
+    protected String runInfo() {
+        return "SZ=%d, PG=%d, BR=%d, R=%d, W=%d".formatted(tableSize, pgPercentage, branchesPerTxn, readsPerBranch,
+                writesPerBranch);
+    }
+
     @Override
     protected void postRun() {
         super.postRun();
