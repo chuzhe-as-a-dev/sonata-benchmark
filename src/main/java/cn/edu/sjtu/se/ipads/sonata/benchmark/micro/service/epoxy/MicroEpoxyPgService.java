@@ -50,30 +50,35 @@ public class MicroEpoxyPgService extends OutboundService {
     public void init(int tables, int tableSize) {
         numTable = tables;
 
-        jdbcClient.sql("create schema if not exists micro").update();
+        jdbcClient.sql("create schema if not exists micro_epoxy").update();
 
         for (int i = 0; i < tables; i++) {
+            String tableName = "micro_" + i;
+
             // language=PostgreSQL
             var table = """
-                    create table if not exists micro."micro-epoxy-%d"
-                     (
-                         __apiaryID__     text not null,
-                         __beginVersion__ bigint not null,
-                         __endVersion__   bigint not null,
-                         key   integer not null,
-                         value integer not null,
-                         primary key (key, __beginVersion__)
-                     )""".formatted(i);
-            var index1 = "create index if not exists apiaryID on micro.\"micro-epoxy-" + i + "\" (__apiaryID__)";
-            var index2 =
-                    "create index if not exists beginVersion on micro.\"micro-epoxy-" + i + "\" (__beginVersion__)";
-            var index3 = "create index if not exists endVersion on micro.\"micro-epoxy-" + i + "\" (__endVersion__)";
-            jdbcClient.sql(table).update();
-            jdbcClient.sql(index1).update();
-            jdbcClient.sql(index2).update();
-            jdbcClient.sql(index3).update();
+                    create table if not exists micro_epoxy.%s
+                    (
+                        __apiaryID__     text not null,
+                        __beginVersion__ bigint not null,
+                        __endVersion__   bigint not null,
+                        key   integer not null,
+                        value integer not null,
+                        primary key (key, __beginVersion__)
+                    )""";
+            // language=PostgreSQL
+            var index1 = "create index if not exists %s_apiaryID_index on micro_epoxy.%s (__apiaryID__)";
+            // language=PostgreSQL
+            var index2 = "create index if not exists %s_beginVersion_index on micro_epoxy.%s (__beginVersion__)";
+            // language=PostgreSQL
+            var index3 = "create index if not exists %s_endVersion_index on micro_epoxy.%s (__endVersion__)";
 
-            int existingSize = jdbcClient.sql("select count(distinct key) from micro.\"micro-epoxy-" + i + "\"")
+            jdbcClient.sql(table.formatted(tableName)).update();
+            jdbcClient.sql(index1.formatted(tableName, tableName)).update();
+            jdbcClient.sql(index2.formatted(tableName, tableName)).update();
+            jdbcClient.sql(index3.formatted(tableName, tableName)).update();
+
+            int existingSize = jdbcClient.sql("select count(distinct key) from micro_epoxy." + tableName)
                     .query(Integer.class)
                     .single();
             if (existingSize < tableSize) {
@@ -82,11 +87,11 @@ public class MicroEpoxyPgService extends OutboundService {
                     rows.add(new EpoxyRow(String.valueOf(rowId), 0, Long.MAX_VALUE, rowId, 0));
                 }
 
-                // language=GenericSQL (to prevent table lookup with the unformatted name)
+                // language=PostgreSQL
                 namedParameterJdbcTemplate.batchUpdate("""
-                                insert into micro."micro-epoxy-%d" (__apiaryID__, __beginVersion__, __endVersion__, key, value)
-                                values (:__apiaryID__, :__beginVersion__, :__endVersion__, :key, :value)""".formatted(i),
-                        SqlParameterSourceUtils.createBatch(rows));
+                        insert into micro_epoxy.%s (__apiaryID__, __beginVersion__, __endVersion__, key, value)
+                        values (:__apiaryID__, :__beginVersion__, :__endVersion__, :key, :value)""".formatted(
+                        tableName), SqlParameterSourceUtils.createBatch(rows));
             }
         }
     }
@@ -133,7 +138,7 @@ public class MicroEpoxyPgService extends OutboundService {
         return secondaryTxnContext.doBranch(() -> {
             // Do read first
             for (int key : readSet) {
-                String sql = "select value from micro.\"micro-epoxy-" + tableId + "\" where key=?" +
+                String sql = "select value from micro_epoxy.micro_" + tableId + " where key=?" +
                              secondaryTxnContext.getFilterClause();
                 jdbcClient.sql(sql)
                         .param(key)
@@ -145,7 +150,7 @@ public class MicroEpoxyPgService extends OutboundService {
             // Do write then
             for (int key : writeSet) {
                 // Epoxy cannot do an increment without reading first, so we just set the value to a random integer.
-                secondaryTxnContext.upsert(DbType.PG, "micro.\"micro-epoxy-" + tableId + "\"", String.valueOf(key), key,
+                secondaryTxnContext.upsert(DbType.PG, "micro_epoxy.micro_" + tableId, String.valueOf(key), key,
                         ThreadLocalRandom.current().nextInt());
             }
             return null;
@@ -157,7 +162,7 @@ public class MicroEpoxyPgService extends OutboundService {
             // language=GenericSQL (to prevent table lookup with the unformatted name)
             var stmt = """
                     select exists(select 1
-                                  from micro."micro-epoxy-%d"
+                                  from micro_epoxy.micro_%d
                                   where __endVersion__ = :end
                                   group by __apiaryID__
                                   having count(*) > 1)""".formatted(i);

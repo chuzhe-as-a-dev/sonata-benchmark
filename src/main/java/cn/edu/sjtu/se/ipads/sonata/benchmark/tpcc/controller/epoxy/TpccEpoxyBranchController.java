@@ -47,52 +47,52 @@ public class TpccEpoxyBranchController {
 
     @PostMapping("/new-order-prologue")
     public WithBranchResult<NewOrder.PrologueResult> newOrderPrologue(
-            @RequestBody WithTxnContext<NewOrder.Context> req) throws Exception {
+            @RequestBody WithTxnContext<NewOrder.Context> req) {
         return service.newOrderPrologue(req);
     }
 
     @PostMapping("/new-order-remote")
     public WithBranchResult<List<OrderLine>> newOrderRemote(
-            @RequestBody WithTxnContext<NewOrder.PartitionWork> req) throws Exception {
+            @RequestBody WithTxnContext<NewOrder.PartitionWork> req) {
         return service.newOrderRemote(req);
     }
 
     @PostMapping("/new-order-epilogue")
     public WithBranchResult<Void> newOrderEpilogue(
-            @RequestBody WithTxnContext<TpccEpoxyBranchService.NewOrderEndRequest> req) throws Exception {
+            @RequestBody WithTxnContext<TpccEpoxyBranchService.NewOrderEndRequest> req) {
         return service.newOrderEpilogue(req);
     }
 
     @PostMapping("/payment-prologue")
     public WithBranchResult<Payment.Context> paymentPrologue(
-            @RequestBody WithTxnContext<Payment.Context> req) throws Exception {
+            @RequestBody WithTxnContext<Payment.Context> req) {
         return service.paymentPrologue(req);
     }
 
     @PostMapping("/payment-remote")
     public WithBranchResult<Payment.Context> paymentRemote(
-            @RequestBody WithTxnContext<Payment.Context> req) throws Exception {
+            @RequestBody WithTxnContext<Payment.Context> req) {
         return service.paymentRemote(req);
     }
 
     @PostMapping("/payment-epilogue")
     public WithBranchResult<Void> paymentEpilogue(
-            @RequestBody WithTxnContext<Payment.Context> req) throws Exception {
+            @RequestBody WithTxnContext<Payment.Context> req) {
         return service.paymentEpilogue(req);
     }
 
     @PostMapping("/order-status")
-    public WithBranchResult<Void> orderStatus(@RequestBody WithTxnContext<Integer> req) throws Exception {
+    public WithBranchResult<Void> orderStatus(@RequestBody WithTxnContext<Integer> req) {
         return service.orderStatus(req);
     }
 
     @PostMapping("/delivery")
-    public WithBranchResult<Void> delivery(@RequestBody WithTxnContext<Integer> req) throws Exception {
+    public WithBranchResult<Void> delivery(@RequestBody WithTxnContext<Integer> req) {
         return service.delivery(req);
     }
 
     @PostMapping("/stock-level")
-    public WithBranchResult<Void> stockLevel(@RequestBody WithTxnContext<Setup.Worker> req) throws Exception {
+    public WithBranchResult<Void> stockLevel(@RequestBody WithTxnContext<Setup.Worker> req) {
         return service.stockLevel(req);
     }
 

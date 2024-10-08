@@ -39,7 +39,7 @@ public class MicroEpoxyPgController extends MindfulController {
 
     @PostMapping("/branch")
     public WithBranchResult<Void> epoxyBranch(
-            @RequestBody WithTxnContext<MicroRootService.BranchRequest> requestWithTxnContext) throws Exception {
+            @RequestBody WithTxnContext<MicroRootService.BranchRequest> requestWithTxnContext) {
         var req = requestWithTxnContext.wrapped();
         var ctx = requestWithTxnContext.txnContext();
         return pgEpoxyService.doEpoxyBranch(req.tableId(), req.readSet(), req.writeSet(), ctx);
