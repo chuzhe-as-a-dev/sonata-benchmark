@@ -75,7 +75,8 @@ public class MicroBenchmarkService extends BenchmarkService {
                         default -> throw new IllegalStateException("Unexpected value: " + mode);
                     }
 
-                    var client = mode == Mode.EPOXY ? pgRestClient : aggregateClient;
+//                    var client = mode == Mode.EPOXY ? pgRestClient : aggregateClient;
+                    var client = pgRestClient;  // just to be in favor of Epoxy
                     ok = client.post().uri(url).body(params).retrieve().body(Boolean.class);
                     Objects.requireNonNull(ok, "Micro benchmark work unit response body unavailable");
                 } catch (Exception e) {
