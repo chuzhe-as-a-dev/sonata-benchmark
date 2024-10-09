@@ -31,6 +31,9 @@ public class MicroPgService {
         jdbcClient.sql("create schema if not exists micro").update();
 
         for (int i = 0; i < tables; i++) {
+
+            jdbcClient.sql("drop table if exists micro.\"micro-" + i + "\"").update();
+
             // language=PostgreSQL
             jdbcClient.sql("""
                     create table if not exists micro."micro-%d"

@@ -40,6 +40,9 @@ public class MicroEpoxyMysqlService {
         numTable = tables;
 
         for (int i = 0; i < tables; i++) {
+
+            jdbcClient.sql("drop table if exists `micro-epoxy-" + i + "`").update();
+
             // language=MySQL
             jdbcClient.sql("""
                     create table if not exists `micro-epoxy-%d`

@@ -53,6 +53,8 @@ public class MicroEpoxyPgService extends OutboundService {
         for (int i = 0; i < tables; i++) {
             String tableName = "micro_" + i;
 
+            jdbcClient.sql("drop table if exists micro_epoxy." + tableName).update();
+
             // language=PostgreSQL
             var table = """
                     create table if not exists micro_epoxy.%s

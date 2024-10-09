@@ -34,6 +34,9 @@ public class MicroMysqlService {
 
         // Normal tables
         for (int i = 0; i < tables; i++) {
+
+            jdbcClient.sql("drop table if exists `micro-" + i + "`").update();
+
             // language=MySQL
             jdbcClient.sql("""
                     create table if not exists `micro-%d`
