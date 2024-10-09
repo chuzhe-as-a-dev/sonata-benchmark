@@ -45,7 +45,7 @@ public class MicroEpoxyPgService extends OutboundService {
         Routines.cleanPgXaTxns(jdbcClient);
     }
 
-    public void init(int tables, int tableSize) {
+    public void init(int tables, int tableSize, boolean drop) {
         numTable = tables;
 
         jdbcClient.sql("create schema if not exists micro_epoxy").update();
@@ -53,7 +53,9 @@ public class MicroEpoxyPgService extends OutboundService {
         for (int i = 0; i < tables; i++) {
             String tableName = "micro_" + i;
 
-            jdbcClient.sql("drop table if exists micro_epoxy." + tableName).update();
+            if (drop) {
+                jdbcClient.sql("drop table if exists micro_epoxy." + tableName).update();
+            }
 
             // language=PostgreSQL
             var table = """

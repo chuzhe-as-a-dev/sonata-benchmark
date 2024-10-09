@@ -21,8 +21,8 @@ public class MicroEpoxyMysqlController extends MindfulController {
     }
 
     @PostMapping("/init")
-    public void init(int tables, int tableSize) {
-        mysqlEpoxyService.init(tables, tableSize);
+    public void init(int tables, int tableSize, boolean drop) {
+        mysqlEpoxyService.init(tables, tableSize, drop);
     }
 
     @PostMapping("/branch")

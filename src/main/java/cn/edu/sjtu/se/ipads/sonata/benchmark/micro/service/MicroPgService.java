@@ -27,12 +27,14 @@ public class MicroPgService {
         this.ticketRoutines = new TicketRoutines(dataSource);
     }
 
-    public void init(int tables, int tableSize) {
+    public void init(int tables, int tableSize, boolean drop) {
         jdbcClient.sql("create schema if not exists micro").update();
 
         for (int i = 0; i < tables; i++) {
 
-            jdbcClient.sql("drop table if exists micro.\"micro-" + i + "\"").update();
+            if (drop) {
+                jdbcClient.sql("drop table if exists micro.\"micro-" + i + "\"").update();
+            }
 
             // language=PostgreSQL
             jdbcClient.sql("""

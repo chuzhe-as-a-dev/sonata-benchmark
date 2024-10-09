@@ -39,6 +39,7 @@ public class MicroBenchmarkService extends BenchmarkService {
         MultiValueMap<String, String> initParams = new LinkedMultiValueMap<>();
         initParams.add("tables", String.valueOf(branchesPerTxn));
         initParams.add("tableSize", String.valueOf(tableSize));
+        initParams.add("drop", String.valueOf(false));
         aggregateClient.post().uri("/micro/init").body(initParams).retrieve().toBodilessEntity();
     }
 
@@ -101,7 +102,7 @@ public class MicroBenchmarkService extends BenchmarkService {
         };
     }
 
-     @Override
+    @Override
     protected String runInfo() {
         return "SZ=%d, PG=%d, BR=%d, R=%d, W=%d".formatted(tableSize, pgPercentage, branchesPerTxn, readsPerBranch,
                 writesPerBranch);

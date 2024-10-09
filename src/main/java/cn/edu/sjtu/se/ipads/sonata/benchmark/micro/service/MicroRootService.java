@@ -34,12 +34,13 @@ public class MicroRootService extends OutboundService {
         return workingSet;
     }
 
-    public void init(int tables, int tableSize) {
+    public void init(int tables, int tableSize, boolean drop) {
         long loadStart = System.currentTimeMillis();
 
-        MultiValueMap<String, Integer> params = new LinkedMultiValueMap<>();
-        params.add("tableSize", tableSize);
-        params.add("tables", tables);
+        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+        params.add("tableSize", String.valueOf(tableSize));
+        params.add("tables", String.valueOf(tables));
+        params.add("drop", String.valueOf(drop));
         mysqlRestClient.post().uri("/micro/mysql/init").body(params).retrieve().toBodilessEntity();
         mysqlRestClient.post().uri("/micro/epoxy/mysql/init").body(params).retrieve().toBodilessEntity();
         pgRestClient.post().uri("/micro/pg/init").body(params).retrieve().toBodilessEntity();

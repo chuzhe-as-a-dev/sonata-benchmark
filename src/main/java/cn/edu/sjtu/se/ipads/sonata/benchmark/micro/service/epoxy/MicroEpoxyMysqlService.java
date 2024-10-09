@@ -33,7 +33,7 @@ public class MicroEpoxyMysqlService {
         this.transactionManager = transactionManager;
     }
 
-    public void init(int tables, int tableSize) {
+    public void init(int tables, int tableSize, boolean drop) {
         Routines.cleanMysqlXaTxns(jdbcClient);
         Routines.cleanMysqlBinLogs(jdbcClient);
 
@@ -41,7 +41,9 @@ public class MicroEpoxyMysqlService {
 
         for (int i = 0; i < tables; i++) {
 
-            jdbcClient.sql("drop table if exists `micro-epoxy-" + i + "`").update();
+            if (drop) {
+                jdbcClient.sql("drop table if exists `micro-epoxy-" + i + "`").update();
+            }
 
             // language=MySQL
             jdbcClient.sql("""

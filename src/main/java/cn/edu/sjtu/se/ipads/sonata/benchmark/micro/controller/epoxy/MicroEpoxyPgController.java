@@ -22,8 +22,8 @@ public class MicroEpoxyPgController extends MindfulController {
     }
 
     @PostMapping("/init")
-    public void init(int tables, int tableSize) {
-        pgEpoxyService.init(tables, tableSize);
+    public void init(int tables, int tableSize, boolean drop) {
+        pgEpoxyService.init(tables, tableSize, drop);
     }
 
     @PostMapping("/unit-of-work")

@@ -22,8 +22,8 @@ public class MicroPgController extends MindfulController {
     }
 
     @PostMapping("/init")
-    public void init(int tables, int tableSize) {
-        service.init(tables, tableSize);
+    public void init(int tables, int tableSize, boolean drop) {
+        service.init(tables, tableSize, drop);
     }
 
     @PostMapping("/branch")

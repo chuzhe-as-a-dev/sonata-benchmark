@@ -28,14 +28,16 @@ public class MicroMysqlService {
         this.ticketRoutines = new TicketRoutines(dataSource);
     }
 
-    public void init(int tables, int tableSize) {
+    public void init(int tables, int tableSize, boolean drop) {
         Routines.cleanMysqlXaTxns(jdbcClient);
         Routines.cleanMysqlBinLogs(jdbcClient);
 
         // Normal tables
         for (int i = 0; i < tables; i++) {
 
-            jdbcClient.sql("drop table if exists `micro-" + i + "`").update();
+            if (drop) {
+                jdbcClient.sql("drop table if exists `micro-" + i + "`").update();
+            }
 
             // language=MySQL
             jdbcClient.sql("""
