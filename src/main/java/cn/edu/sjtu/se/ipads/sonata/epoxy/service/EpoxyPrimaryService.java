@@ -20,6 +20,10 @@ public class EpoxyPrimaryService extends EpoxySecondaryService {
     }
 
     public void enableGc() {
+        if (gcThread != null && gcThread.isAlive()) {
+            throw new IllegalStateException("GC thread is already running.");
+        }
+
         gcThread = new Thread(() -> {
             boolean stop = false;
             while (true) {
@@ -32,6 +36,7 @@ public class EpoxyPrimaryService extends EpoxySecondaryService {
                 }
 
                 try {
+                    //noinspection BusyWait
                     Thread.sleep(GC_INTERVAL_MS);
                 } catch (InterruptedException e) {
                     stop = true;  // don't exit immediately, one more GC to leave only 1 version in the DB
