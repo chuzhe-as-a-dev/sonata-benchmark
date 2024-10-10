@@ -80,12 +80,12 @@ public class MicroEpoxyPgService extends OutboundService {
             jdbcClient.sql(index2.formatted(tableName, tableName)).update();
             jdbcClient.sql(index3.formatted(tableName, tableName)).update();
 
-            // reset versions
+            // reset versions, we keep the newest version so that gc never deletes
             // language=PostgreSQL
             jdbcClient.sql("""
-                    with numbered_micro as (select key                                  as k,
-                                                   __beginVersion__                     as b,
-                                                   row_number() over (partition by key) as rn
+                    with numbered_micro as (select key                                                                 as k,
+                                                   __beginVersion__                                                    as b,
+                                                   row_number() over (partition by key order by __beginVersion__ desc) as rn
                                             from micro_epoxy.%s)
                     delete
                     from micro_epoxy.%s m

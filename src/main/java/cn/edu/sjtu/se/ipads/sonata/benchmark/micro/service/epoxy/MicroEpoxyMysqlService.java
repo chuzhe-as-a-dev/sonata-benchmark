@@ -60,12 +60,12 @@ public class MicroEpoxyMysqlService {
                         key (__endVersion__)
                     )""".formatted(i)).update();
 
-            // reset versions
+            // reset versions, we keep the newest version so that gc never deletes
             // language=MySQL
             jdbcClient.sql("""
-                    with numbered_micro as (select `key`                                  as k,
-                                                   __beginVersion__                       as b,
-                                                   row_number() over (partition by `key`) as rn
+                    with numbered_micro as (select `key`                                                                 as k,
+                                                   __beginVersion__                                                      as b,
+                                                   row_number() over (partition by `key` order by __beginVersion__ desc) as rn
                                             from `micro-epoxy-%d`)
                     delete
                     from `micro-epoxy-%d` m
