@@ -124,7 +124,7 @@ public class MicroEpoxyPgService extends OutboundService {
 
     public void doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
         // RO opt when RO and snapshot is cached
-        if (writesPerBranch == 0) {
+        if (writesPerBranch == 0 && false) {
             TxnContext latest = PrimaryTxnContext.getLatestTransactionContext().get();
             if (latest != null) {
                 EpoxyTxnRoCallback callback = genRoCallback(pgPercentage, branches, readsPerBranch, writesPerBranch,
