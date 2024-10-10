@@ -2,6 +2,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.EpoxyRow;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroPgService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.*;
 import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
@@ -124,7 +125,7 @@ public class MicroEpoxyPgService extends OutboundService {
 
     public void doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
         // RO opt when RO and snapshot is cached
-        if (writesPerBranch == 0 && false) {
+        if (false) {
             TxnContext latest = PrimaryTxnContext.getLatestTransactionContext().get();
             if (latest != null) {
                 EpoxyTxnRoCallback callback = genRoCallback(pgPercentage, branches, readsPerBranch, writesPerBranch,
@@ -143,6 +144,7 @@ public class MicroEpoxyPgService extends OutboundService {
         return new EpoxyTxnCallback() {
             private final Set<Integer> usedKeys = new HashSet<>();
             private int currentBranch = 0;
+            private boolean colocatedPgBranchDone = false;
 
             @Override
             protected boolean hasNext() {
@@ -155,19 +157,26 @@ public class MicroEpoxyPgService extends OutboundService {
                 var writeSet = makeWorkingSet(writesPerBranch, tableSize, usedKeys);
 
                 boolean callPg = ThreadLocalRandom.current().nextInt(100) < pgPercentage;
-                String url = callPg ? "/micro/epoxy/pg/branch" : "/micro/epoxy/mysql/branch";
-                RestClient client = callPg ? pgRestClient : mysqlRestClient;
+                WithBranchResult<Void> branchResult;
+                if (callPg && !colocatedPgBranchDone) {
+                    MicroPgService.doBranchImpl(currentBranch, readSet, writeSet, jdbcClient);
+                    branchResult = WithBranchResult.Result.EMPTY_SUCCESS.wrap(null);
+                    colocatedPgBranchDone = true;
+                } else {
+                    String url = callPg ? "/micro/epoxy/pg/branch" : "/micro/epoxy/mysql/branch";
+                    RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
-                var typeRef = new ParameterizedTypeReference<WithBranchResult<Void>>() {
-                };
-                var branchResult = client.post()
-                        .uri(url)
-                        .body(primaryTxnContext.wrap(
-                                new MicroRootService.BranchRequest(currentBranch, readSet, writeSet)))
-                        .retrieve()
-                        .body(typeRef);
-                Objects.requireNonNull(branchResult,
-                        "Micro benchmark %d-th epoxy branch response body unavailable".formatted(currentBranch));
+                    var typeRef = new ParameterizedTypeReference<WithBranchResult<Void>>() {
+                    };
+                    branchResult = client.post()
+                            .uri(url)
+                            .body(primaryTxnContext.wrap(
+                                    new MicroRootService.BranchRequest(currentBranch, readSet, writeSet)))
+                            .retrieve()
+                            .body(typeRef);
+                    Objects.requireNonNull(branchResult,
+                            "Micro benchmark %d-th epoxy branch response body unavailable".formatted(currentBranch));
+                }
 
                 currentBranch++;
                 return branchResult.result().wrap(callPg ? DbType.PG : DbType.MySQL);

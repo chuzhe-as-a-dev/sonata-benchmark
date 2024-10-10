@@ -27,6 +27,25 @@ public class MicroPgService {
         this.ticketRoutines = new TicketRoutines(dataSource);
     }
 
+    // for use in epoxy pg service for colocated branches. it needs to use a jdbc client created with non-seata pg data source.
+    public static void doBranchImpl(int tableId, List<Integer> readSet, List<Integer> writeSet, JdbcClient jdbcClient) {
+        // Do read first
+        for (int key : readSet) {
+            jdbcClient.sql("select value from micro.\"micro-" + tableId + "\" where key=?")
+                    .param(key)
+                    .query(Integer.class)
+                    .single();
+        }
+
+        // Do write then
+        for (int key : writeSet) {
+            jdbcClient.sql("update micro.\"micro-" + tableId + "\" set value=? where key=?")
+                    .param(ThreadLocalRandom.current().nextInt())
+                    .param(key)
+                    .update();
+        }
+    }
+
     public void init(int tables, int tableSize, boolean drop) {
         jdbcClient.sql("create schema if not exists micro").update();
 
@@ -61,21 +80,7 @@ public class MicroPgService {
     }
 
     public void doBranch(int tableId, List<Integer> readSet, List<Integer> writeSet) {
-        // Do read first
-        for (int key : readSet) {
-            jdbcClient.sql("select value from micro.\"micro-" + tableId + "\" where key=?")
-                    .param(key)
-                    .query(Integer.class)
-                    .single();
-        }
-
-        // Do write then
-        for (int key : writeSet) {
-            jdbcClient.sql("update micro.\"micro-" + tableId + "\" set value=? where key=?")
-                    .param(ThreadLocalRandom.current().nextInt())
-                    .param(key)
-                    .update();
-        }
+        doBranchImpl(tableId, readSet, writeSet, jdbcClient);
     }
 
     @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
