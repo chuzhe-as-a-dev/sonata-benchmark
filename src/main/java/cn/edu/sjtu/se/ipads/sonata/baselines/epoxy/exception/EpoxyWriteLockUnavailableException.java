@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.epoxy.exception;
+package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception;
 
 import org.springframework.dao.CannotAcquireLockException;
 

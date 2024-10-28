@@ -1,5 +1,8 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.SecondaryTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithBranchResult;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
@@ -11,9 +14,6 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.*;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.exception.UserAbortException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.extern.slf4j.Slf4j;

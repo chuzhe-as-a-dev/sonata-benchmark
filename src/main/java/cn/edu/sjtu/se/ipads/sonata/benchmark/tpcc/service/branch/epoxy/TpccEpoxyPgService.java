@@ -1,5 +1,11 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.EpoxyTxnCallback;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.EpoxyTxnRoCallback;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.EpoxyTxnTemplate;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.PrimaryTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.TxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.PgDumper;
@@ -9,12 +15,6 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.PgEpoxyTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.PgTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.*;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnCallback;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnRoCallback;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.EpoxyTxnTemplate;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.PrimaryTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import org.springframework.beans.factory.annotation.Qualifier;

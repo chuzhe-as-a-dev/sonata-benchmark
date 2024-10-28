@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.ticket;
+package cn.edu.sjtu.se.ipads.sonata.baselines.ticket;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 

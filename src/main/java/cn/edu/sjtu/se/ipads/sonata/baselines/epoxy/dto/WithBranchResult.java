@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.epoxy.dto;
+package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto;
 
 import org.springframework.core.ParameterizedTypeReference;
 

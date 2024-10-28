@@ -1,12 +1,12 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.controller.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithBranchResult;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy.TpccEpoxyBranchService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithTxnContext;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 

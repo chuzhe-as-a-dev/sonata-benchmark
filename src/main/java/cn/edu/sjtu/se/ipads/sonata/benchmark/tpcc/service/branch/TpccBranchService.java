@@ -1,5 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.ticket.TicketRoutines;
+import cn.edu.sjtu.se.ipads.sonata.baselines.ticket.WithTicket;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.Dumper;
@@ -9,8 +11,6 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.*;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
-import cn.edu.sjtu.se.ipads.sonata.ticket.TicketRoutines;
-import cn.edu.sjtu.se.ipads.sonata.ticket.WithTicket;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.RestClient;

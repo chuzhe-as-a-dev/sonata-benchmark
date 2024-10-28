@@ -1,13 +1,13 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.SecondaryTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.District;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Stock;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.SecondaryTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;

@@ -1,7 +1,7 @@
-package cn.edu.sjtu.se.ipads.sonata.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.TxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 
 abstract public class EpoxyTxnRoCallback {

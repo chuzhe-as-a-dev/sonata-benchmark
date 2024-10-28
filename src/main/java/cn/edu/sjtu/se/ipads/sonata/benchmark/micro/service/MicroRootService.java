@@ -1,9 +1,9 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.ticket.WithTicket;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.exception.BranchFailureException;
-import cn.edu.sjtu.se.ipads.sonata.ticket.WithTicket;
 import io.seata.spring.annotation.GlobalTransactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

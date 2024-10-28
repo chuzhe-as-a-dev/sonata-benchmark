@@ -1,12 +1,12 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.*;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.TxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.EpoxyRow;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroPgService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.*;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import org.springframework.beans.factory.annotation.Qualifier;

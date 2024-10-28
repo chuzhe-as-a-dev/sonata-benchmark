@@ -1,9 +1,9 @@
-package cn.edu.sjtu.se.ipads.sonata.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.TxnContext;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxyWriteLockUnavailableException;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.TxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithBranchResult;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxyWriteLockUnavailableException;
 import cn.edu.sjtu.se.ipads.sonata.exception.UserAbortException;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.Getter;
@@ -21,7 +21,7 @@ import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
-import static cn.edu.sjtu.se.ipads.sonata.epoxy.dto.WithBranchResult.Result;
+import static cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithBranchResult.Result;
 
 @Slf4j
 public class SecondaryTxnContext {

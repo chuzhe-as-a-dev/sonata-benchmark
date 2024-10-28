@@ -1,9 +1,9 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.controller;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.ticket.WithTicket;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.MindfulController;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroPgService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService;
-import cn.edu.sjtu.se.ipads.sonata.ticket.WithTicket;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

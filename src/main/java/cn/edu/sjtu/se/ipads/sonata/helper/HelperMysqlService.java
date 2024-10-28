@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.helper;
 
-import cn.edu.sjtu.se.ipads.sonata.ticket.TicketRoutines;
+import cn.edu.sjtu.se.ipads.sonata.baselines.ticket.TicketRoutines;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;

@@ -1,8 +1,8 @@
-package cn.edu.sjtu.se.ipads.sonata.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxyBranchFailureException;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxyValidationFailureException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxyBranchFailureException;
-import cn.edu.sjtu.se.ipads.sonata.epoxy.exception.EpoxyValidationFailureException;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import org.postgresql.util.PSQLException;
 import org.springframework.beans.factory.annotation.Qualifier;

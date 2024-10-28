@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.ticket.TicketRoutines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.Row;
-import cn.edu.sjtu.se.ipads.sonata.ticket.TicketRoutines;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;

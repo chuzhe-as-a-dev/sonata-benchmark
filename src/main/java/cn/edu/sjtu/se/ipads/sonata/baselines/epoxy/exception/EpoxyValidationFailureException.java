@@ -1,6 +1,6 @@
-package cn.edu.sjtu.se.ipads.sonata.epoxy.exception;
+package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception;
 
-import cn.edu.sjtu.se.ipads.sonata.epoxy.PrimaryTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.PrimaryTxnContext;
 
 public class EpoxyValidationFailureException extends EpoxyPrimaryException {
 
