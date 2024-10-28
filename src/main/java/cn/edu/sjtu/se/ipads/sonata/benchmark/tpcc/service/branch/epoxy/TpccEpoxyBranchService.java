@@ -1,8 +1,8 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.SecondaryTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithBranchResult;
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.SecondaryTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithBranchResult;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;

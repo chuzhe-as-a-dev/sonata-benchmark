@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.PrimaryTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.PrimaryTxnContext;
 import org.springframework.transaction.TransactionException;
 
 public class EpoxyPrimaryException extends TransactionException {

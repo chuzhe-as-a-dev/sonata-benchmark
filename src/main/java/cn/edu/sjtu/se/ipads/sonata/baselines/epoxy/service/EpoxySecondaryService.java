@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.service;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.SecondaryTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.TxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.SecondaryTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -23,22 +23,22 @@ public class EpoxySecondaryService extends OutboundService {
         this.transactionManager = transactionManager;
     }
 
-    public boolean doEpoxyValidate(Map<String, List<String>> writtenKeys, TxnContext context) {
+    public boolean doEpoxyValidate(Map<String, List<String>> writtenKeys, WithTxnContext.TxnContext context) {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, context, transactionManager);
         return secondaryTxnContext.validate(dbType, writtenKeys);
     }
 
-    public void doEpoxyCommit(Map<String, List<String>> writtenKeys, TxnContext context) {
+    public void doEpoxyCommit(Map<String, List<String>> writtenKeys, WithTxnContext.TxnContext context) {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, context, transactionManager);
         secondaryTxnContext.commit(dbType, writtenKeys);
     }
 
-    public void doEpoxyRollback(Map<String, List<String>> writtenKeys, TxnContext context) {
+    public void doEpoxyRollback(Map<String, List<String>> writtenKeys, WithTxnContext.TxnContext context) {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, context, transactionManager);
         secondaryTxnContext.rollback(dbType, writtenKeys);
     }
 
-    public void gc(Set<TxnContext> activeTransactions) {
+    public void gc(Set<WithTxnContext.TxnContext> activeTransactions) {
         SecondaryTxnContext.gc(dbType, activeTransactions, jdbcClient);
     }
 }

@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.SecondaryTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Customer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;

@@ -1,7 +1,5 @@
-package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.TxnContext;
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxyWriteLockUnavailableException;
 import cn.edu.sjtu.se.ipads.sonata.exception.UserAbortException;
@@ -21,7 +19,7 @@ import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
-import static cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithBranchResult.Result;
+import static cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithBranchResult.BranchResult;
 
 @Slf4j
 public class SecondaryTxnContext {
@@ -33,7 +31,7 @@ public class SecondaryTxnContext {
     private static final Map<DbType, Map<String, Map<String, Set<Long>>>> COMMITTED_WRITES = new ConcurrentHashMap<>();
     private static final Lock VALIDATION_LOCK = new ReentrantLock();
 
-    private final TxnContext txc;
+    private final WithTxnContext.TxnContext txc;
     @Getter
     private final String filterClause;
     @Getter
@@ -46,7 +44,8 @@ public class SecondaryTxnContext {
     @Getter
     private final Map<String, List<String>> writtenKeys = new HashMap<>();
 
-    public SecondaryTxnContext(JdbcClient jdbcClient, TxnContext txc, PlatformTransactionManager transactionManager) {
+    public SecondaryTxnContext(JdbcClient jdbcClient, WithTxnContext.TxnContext txc,
+            PlatformTransactionManager transactionManager) {
         this.txc = txc;
         this.filterClause = buildFilterClause();
         this.filterParams = buildFilterParams();
@@ -54,8 +53,8 @@ public class SecondaryTxnContext {
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
-    public static void gc(DbType dbType, Set<TxnContext> activeTransactions, JdbcClient jdbcClient) {
-        long globalxmin = activeTransactions.stream().mapToLong(TxnContext::xmin).min().orElseThrow();
+    public static void gc(DbType dbType, Set<WithTxnContext.TxnContext> activeTransactions, JdbcClient jdbcClient) {
+        long globalxmin = activeTransactions.stream().mapToLong(WithTxnContext.TxnContext::xmin).min().orElseThrow();
         // No need to keep track of writes that are visible to all active or future transactions.
         COMMITTED_WRITES.getOrDefault(dbType, Collections.emptyMap())
                 .values()
@@ -80,10 +79,10 @@ public class SecondaryTxnContext {
                 return transactionTemplate.execute(status -> {
                     try {
                         var result = callable.call();
-                        return new Result(true, getWrittenKeys()).wrap(result);
+                        return new BranchResult(true, getWrittenKeys()).wrap(result);
                     } catch (EpoxyWriteLockUnavailableException | EpoxySnapshotIsolationAnomalyException |
                              UserAbortException e) {
-                        return new Result(false, getWrittenKeys()).wrap(null);
+                        return new BranchResult(false, getWrittenKeys()).wrap(null);
                     } catch (PessimisticLockingFailureException e) {
                         throw e;  // let outer loop retry
                     } catch (Throwable e) {

@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.EpoxyProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import cn.edu.sjtu.se.ipads.sonata.helper.SonataProperties;
 import com.zaxxer.hikari.HikariDataSource;
@@ -25,7 +26,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 
 @Configuration
-@EnableConfigurationProperties({SonataProperties.class, BenchmarkProperties.class})
+@EnableConfigurationProperties({SonataProperties.class, BenchmarkProperties.class, EpoxyProperties.class})
 @EnableTransactionManagement
 public class Config {
 

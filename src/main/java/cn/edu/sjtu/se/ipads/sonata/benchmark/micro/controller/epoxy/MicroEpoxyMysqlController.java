@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.controller.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithBranchResult;
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithBranchResult;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.MindfulController;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.epoxy.MicroEpoxyMysqlService;

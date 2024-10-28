@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction;
 
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxyBranchFailureException;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxyValidationFailureException;
@@ -43,8 +43,8 @@ public class EpoxyTxnTemplate extends OutboundService {
                     while (callback.hasNext()) {
                         var result = callback.doNext();
 
-                        context.addWrittenKeys(result.wrapped(), result.result().writtenKeys());
-                        if (!result.result().success()) {
+                        context.addWrittenKeys(result.wrapped(), result.branchResult().writtenKeys());
+                        if (!result.branchResult().success()) {
                             throw new EpoxyBranchFailureException(context);
                         }
                     }
@@ -86,13 +86,86 @@ public class EpoxyTxnTemplate extends OutboundService {
                 while (callback.hasNext()) {
                     var result = callback.doNext();
 
-                    if (!result.result().success()) {
+                    if (!result.branchResult().success()) {
                         throw new GlobalTransactionRollbackException("A read-only Epoxy transaction failed");
                     }
                 }
             }
 
         });
+    }
+
+    public void executeV2(EpoxyTxnCallbackV2 callback) {
+        PrimaryTxnContext context = new PrimaryTxnContext(jdbcClient);
+
+        transactionTemplate.execute(new TransactionCallbackWithoutResult() {
+
+            @Override
+            protected void doInTransactionWithoutResult(@Nullable TransactionStatus status) {
+                callback.setTxnContext(context.getTxc());
+
+                try {
+                    while (callback.hasNext()) {
+                        var result = callback.doNext();
+
+                        context.addWrittenKeys(result.wrapped(), result.branchResult().writtenKeys());
+                        if (!result.branchResult().success()) {
+                            throw new EpoxyBranchFailureException(context);
+                        }
+                    }
+
+                    if (!context.validateSecondaries(mysqlRestClient, pgRestClient)) {
+                        throw new EpoxyValidationFailureException(context);
+                    }
+                } catch (UncategorizedSQLException e) {
+                    // PG serialization failure
+                    if (e.getCause() instanceof PSQLException &&
+                        ((PSQLException) e.getCause()).getSQLState().equals("25P02") &&
+                        e.getCause().getCause() instanceof PSQLException &&
+                        ((PSQLException) e.getCause().getCause()).getSQLState().equals("40001")) {
+                        context.rollbackSecondaries(mysqlRestClient, pgRestClient);
+                        throw new GlobalTransactionRollbackException(e);
+                    }
+                } catch (PessimisticLockingFailureException // another form of PG serialization failure
+                         | EpoxyBranchFailureException | EpoxyValidationFailureException e) {
+                    context.rollbackSecondaries(mysqlRestClient, pgRestClient);
+                    throw new GlobalTransactionRollbackException(e);
+                } catch (Exception e) {
+                    context.rollbackSecondaries(mysqlRestClient, pgRestClient);
+                    throw new RuntimeException(e);
+                }
+            }
+
+        });
+
+        // Transaction failures will cause exceptions, so these would not be executed.
+        context.commitSecondaries(mysqlRestClient, pgRestClient);
+    }
+
+    public boolean executeReadOnlyV2(EpoxyTxnCallbackV2 callback) {
+        WithTxnContext.TxnContext latest = PrimaryTxnContext.getLatestTransactionContext().get();
+        if (latest == null) {
+            return false;
+        }
+
+        transactionTemplate.execute(new TransactionCallbackWithoutResult() {
+
+            @Override
+            protected void doInTransactionWithoutResult(@Nullable TransactionStatus status) {
+                callback.setTxnContext(latest);
+
+                while (callback.hasNext()) {
+                    var result = callback.doNext();
+
+                    if (!result.branchResult().success()) {
+                        throw new GlobalTransactionRollbackException("A read-only Epoxy transaction failed");
+                    }
+                }
+            }
+
+        });
+
+        return true;
     }
 
 }

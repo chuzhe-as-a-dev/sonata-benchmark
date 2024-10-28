@@ -1,7 +1,5 @@
-package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.TxnContext;
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.Getter;
 import lombok.ToString;
@@ -21,14 +19,14 @@ import java.util.function.Function;
 public class PrimaryTxnContext {
 
     private static final ReadWriteLock ACTIVE_TRANSACTIONS_LOCK = new ReentrantReadWriteLock();
-    private static final Set<TxnContext> ACTIVE_TRANSACTIONS = ConcurrentHashMap.newKeySet();
-    private static final Set<TxnContext> ABORTED_TRANSACTIONS = ConcurrentHashMap.newKeySet();
+    private static final Set<WithTxnContext.TxnContext> ACTIVE_TRANSACTIONS = ConcurrentHashMap.newKeySet();
+    private static final Set<WithTxnContext.TxnContext> ABORTED_TRANSACTIONS = ConcurrentHashMap.newKeySet();
     @SuppressWarnings("WriteOnlyObject")
     @Getter
-    private static final AtomicReference<TxnContext> latestTransactionContext = new AtomicReference<>();
+    private static final AtomicReference<WithTxnContext.TxnContext> latestTransactionContext = new AtomicReference<>();
     private static long biggestxmin = Long.MIN_VALUE;
     @Getter
-    private final TxnContext txc;
+    private final WithTxnContext.TxnContext txc;
     private final Map<DbType, List<Map<String, List<String>>>> secondaryWrittenKeys = new HashMap<>(); // note: never GC-ed
 
     public PrimaryTxnContext(JdbcClient jdbcClient) {
@@ -39,8 +37,9 @@ public class PrimaryTxnContext {
         long xmin = PgUtil.parseXmin(snapshotStr);
         long xmax = PgUtil.parseXmax(snapshotStr);
         List<Long> activeTxIDs = PgUtil.parseActiveTransactions(snapshotStr);
-        activeTxIDs.addAll(ABORTED_TRANSACTIONS.stream().map(TxnContext::txID).filter(t -> t < xmax).toList());
-        for (TxnContext t : ACTIVE_TRANSACTIONS) {
+        activeTxIDs.addAll(
+                ABORTED_TRANSACTIONS.stream().map(WithTxnContext.TxnContext::txID).filter(t -> t < xmax).toList());
+        for (WithTxnContext.TxnContext t : ACTIVE_TRANSACTIONS) {
             if (t.txID() < xmax && !activeTxIDs.contains(t.txID())) {
                 var status = jdbcClient.sql("select txid_status(" + t.txID() + ")").query(String.class).single();
                 if (status.equals("aborted")) {
@@ -48,7 +47,7 @@ public class PrimaryTxnContext {
                 }
             }
         }
-        this.txc = new TxnContext(txID, xmin, xmax, activeTxIDs, new AtomicInteger(0));
+        this.txc = new WithTxnContext.TxnContext(txID, xmin, xmax, activeTxIDs, new AtomicInteger(0));
 
         ACTIVE_TRANSACTIONS.add(txc);
         latestTransactionContext.set(txc);
@@ -59,11 +58,12 @@ public class PrimaryTxnContext {
         ACTIVE_TRANSACTIONS_LOCK.readLock().unlock();
     }
 
-    public static Set<TxnContext> getActiveTransactions() {
+    public static Set<WithTxnContext.TxnContext> getActiveTransactions() {
         ACTIVE_TRANSACTIONS_LOCK.writeLock().lock();
         var txSnapshot = new HashSet<>(ACTIVE_TRANSACTIONS);
         if (txSnapshot.isEmpty()) {
-            txSnapshot.add(new TxnContext(0, biggestxmin, biggestxmin, new ArrayList<>(), new AtomicInteger(0)));
+            txSnapshot.add(new WithTxnContext.TxnContext(0, biggestxmin, biggestxmin, new ArrayList<>(),
+                    new AtomicInteger(0)));
         }
         ACTIVE_TRANSACTIONS_LOCK.writeLock().unlock();
         return txSnapshot;

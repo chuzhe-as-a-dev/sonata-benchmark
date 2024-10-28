@@ -1,8 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.controller;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.TxnContext;
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.service.EpoxySecondaryService;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -43,7 +42,7 @@ public class EpoxyMysqlController {
     }
 
     @PostMapping("/gc")
-    public void epoxyGc(@RequestBody HashSet<TxnContext> contextSet) {
+    public void epoxyGc(@RequestBody HashSet<WithTxnContext.TxnContext> contextSet) {
         secondaryService.gc(contextSet);
     }
 }

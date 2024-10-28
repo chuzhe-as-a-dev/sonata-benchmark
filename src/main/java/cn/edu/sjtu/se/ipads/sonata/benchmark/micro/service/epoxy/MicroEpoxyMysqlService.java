@@ -1,8 +1,8 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.SecondaryTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.TxnContext;
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.dto.WithBranchResult;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.SecondaryTxnContext;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithBranchResult;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.EpoxyRow;
 import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import cn.edu.sjtu.se.ipads.sonata.util.Routines;
@@ -101,7 +101,7 @@ public class MicroEpoxyMysqlService {
     }
 
     public WithBranchResult<Void> doEpoxyBranch(int tableId, List<Integer> readSet, List<Integer> writeSet,
-            TxnContext context) {
+            WithTxnContext.TxnContext context) {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, context, transactionManager);
         return secondaryTxnContext.doBranch(() -> {
             // Do read first
