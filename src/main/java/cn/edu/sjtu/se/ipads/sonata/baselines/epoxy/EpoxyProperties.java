@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @Setter
 @Getter
-@ConfigurationProperties(prefix = "seata.epoxy")
+@ConfigurationProperties(prefix = "sonata.epoxy")
 public class EpoxyProperties {
     private boolean readOnlyOptimized;
 }
