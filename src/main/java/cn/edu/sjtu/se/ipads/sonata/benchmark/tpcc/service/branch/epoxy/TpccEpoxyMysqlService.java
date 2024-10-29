@@ -1,11 +1,11 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.Routines;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.DbType;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.MysqlDumper;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.MysqlRestorer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.MysqlEpoxyTables;
-import cn.edu.sjtu.se.ipads.sonata.util.DbType;
-import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;

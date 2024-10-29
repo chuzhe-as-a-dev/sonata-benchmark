@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch;
 
+import cn.edu.sjtu.se.ipads.sonata.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.Loader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.PgDumper;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.PgRestorer;
@@ -9,7 +10,6 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.CustomerFinder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
-import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import io.seata.spring.annotation.GlobalTransactional;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;

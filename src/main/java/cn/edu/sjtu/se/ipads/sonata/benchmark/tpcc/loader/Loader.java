@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader;
 
+import cn.edu.sjtu.se.ipads.sonata.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.*;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.ddl.*;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.Dml;
@@ -7,7 +8,6 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.EpoxyDml;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.stmts.dml.OrdinaryDml;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.*;
-import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import jakarta.annotation.Nullable;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;

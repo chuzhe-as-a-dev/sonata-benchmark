@@ -1,9 +1,9 @@
 package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxyWriteLockUnavailableException;
 import cn.edu.sjtu.se.ipads.sonata.exception.UserAbortException;
-import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.PessimisticLockingFailureException;

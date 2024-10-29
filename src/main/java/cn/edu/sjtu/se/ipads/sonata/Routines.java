@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.util;
+package cn.edu.sjtu.se.ipads.sonata;
 
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;

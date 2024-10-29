@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @Setter
 @Getter
 @ConfigurationProperties(prefix = "seata")
-public class SonataProperties {
+public class HelperProperties {
     private int sonataDummyTableSize;
     private String sonataMysqlDummyTable;
     private String sonataPgDummyTable;

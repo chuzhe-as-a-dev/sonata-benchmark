@@ -1,5 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.Routines;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.EpoxyProperties;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.EpoxyTxnCallbackV2;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.EpoxyTxnTemplate;
@@ -13,8 +15,6 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.PgEpoxyTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.PgTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.*;
-import cn.edu.sjtu.se.ipads.sonata.util.DbType;
-import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.jdbc.core.simple.JdbcClient;

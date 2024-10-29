@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Customer;
@@ -7,7 +8,6 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.District;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Warehouse;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
-import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 
 import javax.sql.DataSource;
 import java.sql.Timestamp;

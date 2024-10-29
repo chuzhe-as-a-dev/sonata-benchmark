@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithTxnContext;
@@ -15,7 +16,6 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy.*;
 import cn.edu.sjtu.se.ipads.sonata.exception.UserAbortException;
-import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;

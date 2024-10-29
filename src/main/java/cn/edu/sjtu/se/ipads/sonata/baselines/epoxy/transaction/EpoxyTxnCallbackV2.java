@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction;
 
-import cn.edu.sjtu.se.ipads.sonata.util.DbType;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.DbType;
 import lombok.Setter;
 
 abstract public class EpoxyTxnCallbackV2 {

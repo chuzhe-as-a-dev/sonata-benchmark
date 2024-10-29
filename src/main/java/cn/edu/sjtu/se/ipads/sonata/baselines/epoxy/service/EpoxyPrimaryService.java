@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.service;
 
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.PrimaryTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.util.DbType;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;

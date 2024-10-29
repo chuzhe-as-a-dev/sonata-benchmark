@@ -21,7 +21,7 @@ public class HelperPgService {
 
     private final TicketRoutines ticketRoutines;
 
-    public HelperPgService(@Qualifier("pgSeataDataSource") DataSource pgDataSource, SonataProperties properties) {
+    public HelperPgService(@Qualifier("pgSeataDataSource") DataSource pgDataSource, HelperProperties properties) {
         this.jdbcClient = JdbcClient.create(pgDataSource);
         this.jdbcTemplate = new JdbcTemplate(pgDataSource);
         this.dummyTableName = properties.getSonataPgDummyTable();

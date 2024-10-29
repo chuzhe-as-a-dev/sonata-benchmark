@@ -1,8 +1,8 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.base;
 
+import cn.edu.sjtu.se.ipads.sonata.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.RunResult;
-import cn.edu.sjtu.se.ipads.sonata.util.Routines;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;

@@ -22,7 +22,7 @@ public class HelperMysqlService {
     private final TicketRoutines ticketRoutines;
 
     public HelperMysqlService(@Qualifier("mysqlSeataDataSource") DataSource mysqlDataSource,
-            SonataProperties properties) {
+            HelperProperties properties) {
         this.jdbcClient = JdbcClient.create(mysqlDataSource);
         this.jdbcTemplate = new JdbcTemplate(mysqlDataSource);
         this.dummyTableName = properties.getSonataMysqlDummyTable();
