@@ -2,6 +2,7 @@ import itertools
 import json
 
 import requests
+import functools
 
 MEASUREMENT_FIELDS = [
     "Ok TPS",
@@ -127,3 +128,17 @@ def run_benchmark_suits_v2(url, base_options: dict, variants):
 
         options = [(key, value[0], value[1]) for key, value in options.items()]
         run_benchmark_suits(url, options, variant[1])
+
+def retry_once(func):
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        result = func(*args, **kwargs)  # First attempt
+        if result is False:  # Check if the first attempt failed
+            print("First attempt failed, retrying...")
+            retry_result = func(*args, **kwargs)  # Retry once
+            if retry_result is False:
+                exit(1)
+            else:
+                return retry_result
+        return result  # Return the result if it succeeded on the first attempt
+    return wrapper
