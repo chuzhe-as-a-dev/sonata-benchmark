@@ -3,6 +3,7 @@ import json
 
 import requests
 import functools
+import copy
 
 MEASUREMENT_FIELDS = [
     "Ok TPS",
@@ -89,8 +90,9 @@ def mysql_druid_warm_up(url):
         print("Done!")
 
 
-def run_benchmark_suits(url, options, before_run):
-    before_run()
+def run_benchmark_suits(url, options, before_run, dry=False):
+    if not dry:
+        before_run()
 
     names = [o[0] for o in options]
     aliases = [o[1] for o in options]
@@ -101,6 +103,10 @@ def run_benchmark_suits(url, options, before_run):
     for config in itertools.product(*value_seqs):
         args = {k: v for k, v in zip(names, config)}
         data = encode_form_data(args)
+
+        if dry:
+            continue
+
         response = requests.post(url, data=data)
         json_result = json.loads(response.text)
 
@@ -120,14 +126,12 @@ def run_benchmark_suits(url, options, before_run):
             print(response.text)
 
 
-def run_benchmark_suits_v2(url, base_options: dict, variants):
+def run_benchmark_suits_v2(url, base_options: dict, variants, dry=False):
     for variant in variants:
-        options = base_options
-        for param_name, value in variant[0].items():
-            options[param_name] = value
+        options_dict = copy.deepcopy(base_options) | variant[0]
+        options_list = [(key, value[0], value[1]) for key, value in options_dict.items()]
+        run_benchmark_suits(url, options_list, variant[1], dry)
 
-        options = [(key, value[0], value[1]) for key, value in options.items()]
-        run_benchmark_suits(url, options, variant[1])
 
 def retry_once(func):
     @functools.wraps(func)
