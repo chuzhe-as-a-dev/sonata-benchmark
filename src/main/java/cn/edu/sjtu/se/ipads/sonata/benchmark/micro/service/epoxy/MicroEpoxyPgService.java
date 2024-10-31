@@ -157,7 +157,7 @@ public class MicroEpoxyPgService extends OutboundService {
 
                 boolean callPg = ThreadLocalRandom.current().nextInt(100) < pgPercentage;
                 WithBranchResult<Void> branchResult;
-                if (callPg && !colocatedPgBranchDone) {
+                if (callPg && epoxyProperties.isColocatingOnePgBranch() && !colocatedPgBranchDone) {
                     MicroPgService.doBranchImpl(currentBranch, readSet, writeSet, jdbcClient);
                     branchResult = WithBranchResult.BranchResult.EMPTY_SUCCESS.wrap(null);
                     colocatedPgBranchDone = true;

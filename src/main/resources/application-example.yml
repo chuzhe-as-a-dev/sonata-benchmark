@@ -25,6 +25,7 @@ sonata:
     pg-service-host: localhost
   epoxy:
     read-only-optimized: false
+    colocating-one-pg-branch: false
 
 logging:
   level:

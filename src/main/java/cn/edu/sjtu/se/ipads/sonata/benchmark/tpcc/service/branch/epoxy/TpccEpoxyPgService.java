@@ -133,7 +133,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         WithBranchResult<NewOrder.PrologueResult> result;
-                        if (callPg && primaryColocatedPartition(partitionId)) {
+                        if (callPg && epoxyProperties.isColocatingOnePgBranch() &&
+                            primaryColocatedPartition(partitionId)) {
                             NewOrder.PrologueResult prologueResult;
                             try {
                                 prologueResult = newOrder.prologue(context);
@@ -187,7 +188,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         WithBranchResult<List<OrderLine>> result;
-                        if (callPg && primaryColocatedPartition(remotePartitionId)) {
+                        if (callPg && epoxyProperties.isColocatingOnePgBranch() &&
+                            primaryColocatedPartition(remotePartitionId)) {
                             List<OrderLine> orderLines;
                             try {
                                 orderLines = newOrder.handlePartitionItems(work.orderWarehouseId(),
@@ -222,7 +224,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         WithBranchResult<Void> result;
-                        if (callPg && primaryColocatedPartition(partitionId)) {
+                        if (callPg && epoxyProperties.isColocatingOnePgBranch() &&
+                            primaryColocatedPartition(partitionId)) {
                             newOrder.epilogue(context, orderLines);
                             result = WithBranchResult.BranchResult.EMPTY_SUCCESS.wrap(null);
                         } else {
@@ -267,7 +270,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         WithBranchResult<Payment.Context> result;
-                        if (callPg && primaryColocatedPartition(partitionId)) {
+                        if (callPg && epoxyProperties.isColocatingOnePgBranch() &&
+                            primaryColocatedPartition(partitionId)) {
                             Payment.Context context_ = payment.prologue(context);
                             result = WithBranchResult.BranchResult.EMPTY_SUCCESS.wrap(context_);
                         } else {
@@ -298,7 +302,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         WithBranchResult<Payment.Context> result;
-                        if (callPg && primaryColocatedPartition(context.customerPartitionId)) {
+                        if (callPg && epoxyProperties.isColocatingOnePgBranch() &&
+                            primaryColocatedPartition(context.customerPartitionId)) {
                             int districtId = context.districtId;
                             float paymentAmount = context.paymentAmount;
                             int customerDistrictId = context.customerDistrictId;
@@ -331,7 +336,8 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                         RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                         WithBranchResult<Void> result;
-                        if (callPg && primaryColocatedPartition(partitionId)) {
+                        if (callPg && epoxyProperties.isColocatingOnePgBranch() &&
+                            primaryColocatedPartition(partitionId)) {
                             payment.epilogue(context);
                             result = WithBranchResult.BranchResult.EMPTY_SUCCESS.wrap(null);
                         } else {
@@ -375,7 +381,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                 RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                 WithBranchResult<Void> result;
-                if (callPg && primaryColocatedPartition(partitionId)) {
+                if (callPg && epoxyProperties.isColocatingOnePgBranch() && primaryColocatedPartition(partitionId)) {
                     orderStatus.run(warehouseId);
                     result = WithBranchResult.BranchResult.EMPTY_SUCCESS.wrap(null);
                 } else {
@@ -414,7 +420,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                 RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                 WithBranchResult<Void> result;
-                if (callPg && primaryColocatedPartition(partitionId)) {
+                if (callPg && epoxyProperties.isColocatingOnePgBranch() && primaryColocatedPartition(partitionId)) {
                     delivery.run(warehouseId);
                     result = WithBranchResult.BranchResult.EMPTY_SUCCESS.wrap(null);
                 } else {
@@ -454,7 +460,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                 RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                 WithBranchResult<Void> result;
-                if (callPg && primaryColocatedPartition(partitionId)) {
+                if (callPg && epoxyProperties.isColocatingOnePgBranch() && primaryColocatedPartition(partitionId)) {
                     int lowerDistrictId = setup.worker().lowerDistrictId();
                     int upperDistrictId = setup.worker().upperDistrictId();
                     stockLevel.run(warehouseId, lowerDistrictId, upperDistrictId);

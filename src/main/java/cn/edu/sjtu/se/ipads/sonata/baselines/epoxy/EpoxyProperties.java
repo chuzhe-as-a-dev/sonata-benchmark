@@ -9,4 +9,5 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "sonata.epoxy")
 public class EpoxyProperties {
     private boolean readOnlyOptimized;
+    private boolean colocatingOnePgBranch;
 }
