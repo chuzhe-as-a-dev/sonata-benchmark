@@ -33,13 +33,12 @@ public class EpoxyTxnTemplate extends OutboundService {
 
     public void executeV2(EpoxyTxnCallbackV2 callback) {
         PrimaryTxnContext context = new PrimaryTxnContext(jdbcClient);
+        callback.setTxnContext(context.getTxc());
 
         transactionTemplate.execute(new TransactionCallbackWithoutResult() {
 
             @Override
             protected void doInTransactionWithoutResult(@Nullable TransactionStatus status) {
-                callback.setTxnContext(context.getTxc());
-
                 try {
                     while (callback.hasNext()) {
                         var result = callback.doNext();
@@ -83,13 +82,12 @@ public class EpoxyTxnTemplate extends OutboundService {
         if (latest == null) {
             return false;
         }
+        callback.setTxnContext(latest);
 
         transactionTemplate.execute(new TransactionCallbackWithoutResult() {
 
             @Override
             protected void doInTransactionWithoutResult(@Nullable TransactionStatus status) {
-                callback.setTxnContext(latest);
-
                 while (callback.hasNext()) {
                     var result = callback.doNext();
 
