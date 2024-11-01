@@ -4,6 +4,7 @@ import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxyBranchFailureE
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxyValidationFailureException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
+import org.apache.commons.lang3.mutable.MutableObject;
 import org.postgresql.util.PSQLException;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -12,11 +13,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.TransactionCallbackWithoutResult;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import javax.annotation.Nullable;
 import javax.sql.DataSource;
 
 @Component
@@ -32,49 +30,50 @@ public class EpoxyTxnTemplate extends OutboundService {
     }
 
     public void executeV2(EpoxyTxnCallbackV2 callback) {
-        PrimaryTxnContext context = new PrimaryTxnContext(jdbcClient);
-        callback.setTxnContext(context.getTxc());
+        // Context must be created inside the txn, but live beyond txn commit for committing secondaries, so we use
+        // a wrapper to make Java's lambda happy.
+        MutableObject<PrimaryTxnContext> contextRef = new MutableObject<>();
 
-        transactionTemplate.execute(new TransactionCallbackWithoutResult() {
+        transactionTemplate.execute(status -> {
+            PrimaryTxnContext context = new PrimaryTxnContext(jdbcClient);
+            contextRef.setValue(context);
+            callback.setTxnContext(context.getTxc());
 
-            @Override
-            protected void doInTransactionWithoutResult(@Nullable TransactionStatus status) {
-                try {
-                    while (callback.hasNext()) {
-                        var result = callback.doNext();
+            try {
+                while (callback.hasNext()) {
+                    var result = callback.doNext();
 
-                        context.addWrittenKeys(result.wrapped(), result.branchResult().writtenKeys());
-                        if (!result.branchResult().success()) {
-                            throw new EpoxyBranchFailureException(context);
-                        }
+                    context.addWrittenKeys(result.wrapped(), result.branchResult().writtenKeys());
+                    if (!result.branchResult().success()) {
+                        throw new EpoxyBranchFailureException(context);
                     }
+                }
 
-                    if (!context.validateSecondaries(mysqlRestClient, pgRestClient)) {
-                        throw new EpoxyValidationFailureException(context);
-                    }
-                } catch (UncategorizedSQLException e) {
-                    // PG serialization failure
-                    if (e.getCause() instanceof PSQLException &&
-                        ((PSQLException) e.getCause()).getSQLState().equals("25P02") &&
-                        e.getCause().getCause() instanceof PSQLException &&
-                        ((PSQLException) e.getCause().getCause()).getSQLState().equals("40001")) {
-                        context.rollbackSecondaries(mysqlRestClient, pgRestClient);
-                        throw new GlobalTransactionRollbackException(e);
-                    }
-                } catch (PessimisticLockingFailureException // another form of PG serialization failure
-                         | EpoxyBranchFailureException | EpoxyValidationFailureException e) {
+                if (!context.validateSecondaries(mysqlRestClient, pgRestClient)) {
+                    throw new EpoxyValidationFailureException(context);
+                }
+            } catch (UncategorizedSQLException e) {
+                // PG serialization failure
+                if (e.getCause() instanceof PSQLException &&
+                    ((PSQLException) e.getCause()).getSQLState().equals("25P02") &&
+                    e.getCause().getCause() instanceof PSQLException &&
+                    ((PSQLException) e.getCause().getCause()).getSQLState().equals("40001")) {
                     context.rollbackSecondaries(mysqlRestClient, pgRestClient);
                     throw new GlobalTransactionRollbackException(e);
-                } catch (Exception e) {
-                    context.rollbackSecondaries(mysqlRestClient, pgRestClient);
-                    throw new RuntimeException(e);
                 }
+            } catch (PessimisticLockingFailureException // another form of PG serialization failure
+                     | EpoxyBranchFailureException | EpoxyValidationFailureException e) {
+                context.rollbackSecondaries(mysqlRestClient, pgRestClient);
+                throw new GlobalTransactionRollbackException(e);
+            } catch (Exception e) {
+                context.rollbackSecondaries(mysqlRestClient, pgRestClient);
+                throw new RuntimeException(e);
             }
-
+            return null;
         });
 
         // Transaction failures will cause exceptions, so these would not be executed.
-        context.commitSecondaries(mysqlRestClient, pgRestClient);
+        contextRef.getValue().commitSecondaries(mysqlRestClient, pgRestClient);
     }
 
     public boolean executeReadOnlyV2(EpoxyTxnCallbackV2 callback) {
@@ -84,19 +83,15 @@ public class EpoxyTxnTemplate extends OutboundService {
         }
         callback.setTxnContext(latest);
 
-        transactionTemplate.execute(new TransactionCallbackWithoutResult() {
+        transactionTemplate.execute(status -> {
+            while (callback.hasNext()) {
+                var result = callback.doNext();
 
-            @Override
-            protected void doInTransactionWithoutResult(@Nullable TransactionStatus status) {
-                while (callback.hasNext()) {
-                    var result = callback.doNext();
-
-                    if (!result.branchResult().success()) {
-                        throw new GlobalTransactionRollbackException("A read-only Epoxy transaction failed");
-                    }
+                if (!result.branchResult().success()) {
+                    throw new GlobalTransactionRollbackException("A read-only Epoxy transaction failed");
                 }
             }
-
+            return null;
         });
 
         return true;
