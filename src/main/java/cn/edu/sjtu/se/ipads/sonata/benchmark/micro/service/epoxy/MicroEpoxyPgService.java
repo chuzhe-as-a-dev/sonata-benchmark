@@ -5,9 +5,9 @@ import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.EpoxyProperties;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.*;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.BranchRequest;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.EpoxyRow;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroPgService;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -34,8 +34,8 @@ public class MicroEpoxyPgService extends OutboundService {
     private int numTable;
 
     public MicroEpoxyPgService(@Qualifier("pgDataSource") DataSource pgDataSource,
-            @Qualifier("pgTxManager") PlatformTransactionManager transactionManager,
-            EpoxyTxnTemplate epoxyTxnTemplate, EpoxyProperties epoxyProperties) {
+            @Qualifier("pgTxManager") PlatformTransactionManager transactionManager, EpoxyTxnTemplate epoxyTxnTemplate,
+            EpoxyProperties epoxyProperties) {
         this.jdbcClient = JdbcClient.create(pgDataSource);
         this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(pgDataSource);
         this.transactionManager = transactionManager;
@@ -169,8 +169,7 @@ public class MicroEpoxyPgService extends OutboundService {
                     };
                     branchResult = client.post()
                             .uri(url)
-                            .body(txnContext.wrap(
-                                    new MicroRootService.BranchRequest(currentBranch, readSet, writeSet)))
+                            .body(txnContext.wrap(new BranchRequest(currentBranch, readSet, writeSet)))
                             .retrieve()
                             .body(typeRef);
                     Objects.requireNonNull(branchResult,

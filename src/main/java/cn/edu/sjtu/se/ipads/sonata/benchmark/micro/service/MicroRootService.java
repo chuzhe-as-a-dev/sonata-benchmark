@@ -3,6 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 import cn.edu.sjtu.se.ipads.sonata.baselines.ticket.WithTicket;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.BranchRequest;
 import cn.edu.sjtu.se.ipads.sonata.exception.BranchFailureException;
 import io.seata.spring.annotation.GlobalTransactional;
 import lombok.extern.slf4j.Slf4j;
@@ -99,6 +100,4 @@ public class MicroRootService extends OutboundService {
         doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize, mode);
     }
 
-    public record BranchRequest(int tableId, List<Integer> readSet, List<Integer> writeSet) {
-    }
 }

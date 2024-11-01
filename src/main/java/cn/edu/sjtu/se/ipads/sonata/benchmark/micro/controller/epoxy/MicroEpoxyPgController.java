@@ -3,7 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.controller.epoxy;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithBranchResult;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.MindfulController;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.BranchRequest;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.epoxy.MicroEpoxyPgService;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,7 +39,7 @@ public class MicroEpoxyPgController extends MindfulController {
 
     @PostMapping("/branch")
     public WithBranchResult<Void> epoxyBranch(
-            @RequestBody WithTxnContext<MicroRootService.BranchRequest> requestWithTxnContext) {
+            @RequestBody WithTxnContext<BranchRequest> requestWithTxnContext) {
         var req = requestWithTxnContext.wrapped();
         var ctx = requestWithTxnContext.txnContext();
         return pgEpoxyService.doEpoxyBranch(req.tableId(), req.readSet(), req.writeSet(), ctx);
