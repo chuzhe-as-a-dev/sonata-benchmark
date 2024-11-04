@@ -13,4 +13,4 @@ PYTHON_SCRIPT="$1"
 LOG_FILE="${PYTHON_SCRIPT%.py}.log"
 
 # Run the Python script with unbuffered output, directing output to tee and the log file
-python3 -u "$PYTHON_SCRIPT" | tee "$LOG_FILE"
+python3 -u "$PYTHON_SCRIPT" | tee -a "$LOG_FILE"
