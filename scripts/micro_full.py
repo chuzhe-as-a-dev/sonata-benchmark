@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 
-import common
 import copy
+
 import requests
 
+import common
 
 URL = "http://localhost:4778/micro/run"
 
@@ -31,10 +32,17 @@ def add_single_branch(variants):
         "branchesPerTxn": ("Branches", [branch_num]),
         "tableSize": ("Table Size", [table_size]),
     }
-    
-    for w in [0, 4, 8, 12]:
-        for m in ["LOCAL_TXN", "GLOBAL_TXN", "TICKET", "EPOXY"]:
-            for p in [0, 100]:
+
+    done = {
+        "LOCAL_TXN": None,
+        "GLOBAL_TXN": None,
+        "TICKET": None,
+        "EPOXY": None,
+    }
+
+    for m in ["LOCAL_TXN", "GLOBAL_TXN", "TICKET", "EPOXY"]:
+        for p in [0, 100]:
+            for w in [0, 4, 8, 12]:
                 config = copy.deepcopy(base) | {
                     "mode": ("Mode", [m]),
                     "readsPerBranch": ("Reads", [12 - w]),
@@ -43,11 +51,24 @@ def add_single_branch(variants):
                 }
 
                 if m == "TICKET":
-                    config["concurrency"] = ("Concurrency", range(1, 17))
+                    if p == 0:
+                        config["concurrency"] = ("Concurrency", list(range(1, 17)))
+                    else:
+                        config["concurrency"] = ("Concurrency", [1] + list(range(2, 33, 2)))
                 elif m == "EPOXY" and p == 0 and w != 12:  # mysql & reads
                     config["concurrency"] = ("Concurrency", [1] + list(range(2, 33, 2)))
                 else:
-                    config["concurrency"] = ("Concurrency", [1] + list(range(20, 141, 10)))
+                    config["concurrency"] = ("Concurrency", [1] + list(range(10, 141, 10)))
+
+                if m in done:
+                    if done[m] is None:
+                        continue
+                    elif p in done[m]:
+                        if done[m][p] is None:
+                            continue
+                        elif w in done[m][p]:
+                            if done[m][p][w] is None:
+                                continue
 
                 variants.append((config, lambda: drop(branch_num, table_size)))
 
@@ -61,19 +82,35 @@ def add_multi_branch(variants):
         "tableSize": ("Table Size", [table_size]),
     }
 
-    for b in [2, 4, 6, 8]:
-        for m in ["LOCAL_TXN", "GLOBAL_TXN", "TICKET", "EPOXY"]:
+    done = {
+        "LOCAL_TXN": None,
+        "GLOBAL_TXN": None,
+        "TICKET": None,
+        "EPOXY": None,
+    }
+
+    for m in ["LOCAL_TXN", "GLOBAL_TXN", "TICKET", "EPOXY"]:
+        for b in [2, 4, 6, 8]:
             config = copy.deepcopy(base) | {
                 "mode": ("Mode", [m]),
                 "branchesPerTxn": ("Branches", [b]),
             }
 
             if m == "TICKET":
-                config["concurrency"] = ("Concurrency", range(1, 17))
+                config["concurrency"] = ("Concurrency", list(range(1, 17)) + list(range(18, 33, 2)))
             elif m == "EPOXY":
                 config["concurrency"] = ("Concurrency", [1] + list(range(2, 33, 2)))
+            elif m == "LOCAL_TXN":
+                config["concurrency"] = ("Concurrency", [1] + list(range(10, 141, 10)) + list(range(160, 241, 20)))
             else:
-                config["concurrency"] = ("Concurrency", [1] + list(range(20, 141, 10)))
+                config["concurrency"] = ("Concurrency", [1] + list(range(10, 141, 10)))
+
+            if m in done:
+                if done[m] is None:
+                    continue
+                elif b in done[m]:
+                    if done[m][b] is None:
+                        continue
 
             variants.append((config, lambda: drop(b, table_size)))
 
@@ -87,20 +124,38 @@ def add_rw_branch(variants):
         "pgPercentage": ("PG %", [50]),
     }
 
-    for s in [ 100, 1000, 10000, 100000 ]:
-        for m in ["EPOXY", "LOCAL_TXN", "GLOBAL_TXN", "TICKET"]:
-            config = {
+    done = {
+        "LOCAL_TXN": None,
+        "GLOBAL_TXN": None,
+        "TICKET": None,
+        "EPOXY": None,
+    }
+
+    for m in ["LOCAL_TXN", "GLOBAL_TXN", "TICKET", "EPOXY"]:
+        for s in [100, 1000, 10000, 100000]:
+            config = copy.deepcopy(base) | {
                 "mode": ("Mode", [m]),
                 "tableSize": ("Table Size", [s]),
-                # "concurrency": ("Concurrency", c),
             }
 
             if s == 100 or m == "TICKET":
-                config["concurrency"] = ("Concurrency", range(1, 17))
+                config["concurrency"] = ("Concurrency", list(range(1, 17)) + list(range(18, 33, 2)))
             elif m == "EPOXY":
                 config["concurrency"] = ("Concurrency", [1] + list(range(2, 33, 2)))
+            elif m == "LOCAL_TXN":
+                config["concurrency"] = ("Concurrency", [1] + list(range(10, 141, 10)) + list(range(160, 241, 20)))
             else:
-                config["concurrency"] = ("Concurrency", [1] + list(range(20, 141, 10)))
+                config["concurrency"] = ("Concurrency", [1] + list(range(10, 141, 10)))
+
+            if s == 100 and (m == "LOCAL_TXN" or m == "GLOBAL_TXN"):
+                config["measure"]: ("Duration", [240])
+
+            if m in done:
+                if done[m] is None:
+                    continue
+                elif s in done[m]:
+                    if done[m][s] is None:
+                        continue
 
             variants.append((config, lambda: drop(branch_num, s)))
 
