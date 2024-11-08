@@ -4,6 +4,7 @@ import json
 import requests
 import functools
 import copy
+import time
 
 MEASUREMENT_FIELDS = [
     "Ok TPS",
@@ -138,7 +139,8 @@ def retry_once(func):
     def wrapper(*args, **kwargs):
         result = func(*args, **kwargs)  # First attempt
         if result is False:  # Check if the first attempt failed
-            print("First attempt failed, retrying...")
+            print("First attempt failed, sleep for 5 sec before retrying...")
+            time.sleep(5)
             retry_result = func(*args, **kwargs)  # Retry once
             if retry_result is False:
                 exit(1)
