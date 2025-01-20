@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.DbType;
+import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;

@@ -3,6 +3,9 @@ package cn.edu.sjtu.se.ipads.sonata;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.EpoxyProperties;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import cn.edu.sjtu.se.ipads.sonata.helper.HelperProperties;
+import com.scalar.db.api.DistributedTransactionManager;
+import com.scalar.db.api.TwoPhaseCommitTransactionManager;
+import com.scalar.db.service.TransactionFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import io.seata.rm.datasource.xa.ConnectionProxyXA;
 import io.seata.rm.datasource.xa.DataSourceProxyXA;
@@ -15,15 +18,18 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 
 import javax.sql.DataSource;
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.Properties;
 
 @Configuration
 @EnableConfigurationProperties({HelperProperties.class, BenchmarkProperties.class, EpoxyProperties.class})
@@ -107,6 +113,43 @@ public class Config {
         var manager = new JdbcTransactionManager(dataSource);
         manager.setDefaultTimeout(5);
         return manager;
+    }
+
+    @Bean
+    public TransactionFactory mysqlScalarFactory(ResourceLoader resourceLoader) throws IOException {
+        Properties dbProps = new Properties();
+        dbProps.load(resourceLoader.getResource("classpath:scalar-mysql.properties").getInputStream());
+        return TransactionFactory.create(dbProps);
+    }
+
+    @Bean
+    public TransactionFactory pgScalarFactory(ResourceLoader resourceLoader) throws IOException {
+        Properties dbProps = new Properties();
+        dbProps.load(resourceLoader.getResource("classpath:scalar-pg.properties").getInputStream());
+        return TransactionFactory.create(dbProps);
+    }
+
+    @Bean
+    public DistributedTransactionManager mysqlScalarManager(
+            @Qualifier("mysqlScalarFactory") TransactionFactory factory) {
+        return factory.getTransactionManager();
+    }
+
+    @Bean
+    public DistributedTransactionManager pgScalarManager(@Qualifier("pgScalarFactory") TransactionFactory factory) {
+        return factory.getTransactionManager();
+    }
+
+    @Bean
+    public TwoPhaseCommitTransactionManager mysqlScalar2pcManager(
+            @Qualifier("mysqlScalarFactory") TransactionFactory factory) {
+        return factory.getTwoPhaseCommitTransactionManager();
+    }
+
+    @Bean
+    public TwoPhaseCommitTransactionManager pgScalar2pcManager(
+            @Qualifier("pgScalarFactory") TransactionFactory factory) {
+        return factory.getTwoPhaseCommitTransactionManager();
     }
 
     // Override the close method to clean up PG helpers. We do not use ServletContextListener because its hook is called

@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.service;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.DbType;
+import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;

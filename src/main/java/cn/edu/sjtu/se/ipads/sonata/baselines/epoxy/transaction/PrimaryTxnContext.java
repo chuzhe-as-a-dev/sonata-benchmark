@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.DbType;
+import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
 import lombok.Getter;
 import lombok.ToString;
 import org.springframework.jdbc.core.simple.JdbcClient;

@@ -1,26 +1,29 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.scalar;
 
 import cn.edu.sjtu.se.ipads.sonata.Routines;
+import com.scalar.db.api.TwoPhaseCommitTransactionManager;
 import com.scalar.db.exception.storage.ExecutionException;
 import com.scalar.db.exception.transaction.TransactionException;
 import com.scalar.db.schemaloader.SchemaLoaderException;
+import com.scalar.db.service.TransactionFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.io.ResourceLoader;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 import javax.sql.DataSource;
 import java.io.IOException;
+import java.util.List;
 
 @Service
 public class MicroScalarMysqlService extends MicroScalarBaseService {
 
     private final JdbcClient jdbcClient;  // for bookkeeping only
-    private int numTable;
 
-    public MicroScalarMysqlService(ResourceLoader resourceLoader,
-            @Qualifier("mysqlDataSource") DataSource dataSource) throws IOException {
-        super(resourceLoader, "scalar-mysql.properties");
+
+    public MicroScalarMysqlService(@Qualifier("mysqlScalarFactory") TransactionFactory factory,
+            @Qualifier("mysqlScalar2pcManager") TwoPhaseCommitTransactionManager manager,
+            @Qualifier("mysqlDataSource") DataSource dataSource) {
+        super(factory, manager);
 
         this.jdbcClient = JdbcClient.create(dataSource);
     }
@@ -31,5 +34,10 @@ public class MicroScalarMysqlService extends MicroScalarBaseService {
         Routines.cleanMysqlBinLogs(jdbcClient);
 
         super.init(tables, tableSize, drop);
+    }
+
+    public void doBranch(int tableId, List<Integer> readSet, List<Integer> writeSet,
+            String txnId) throws TransactionException {
+
     }
 }

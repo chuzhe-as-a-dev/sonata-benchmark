@@ -1,5 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.scalar;
 
+import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import com.scalar.db.api.*;
 import com.scalar.db.exception.storage.ExecutionException;
 import com.scalar.db.exception.transaction.TransactionException;
@@ -7,35 +8,28 @@ import com.scalar.db.io.DataType;
 import com.scalar.db.io.Key;
 import com.scalar.db.schemaloader.SchemaLoaderException;
 import com.scalar.db.service.TransactionFactory;
-import org.springframework.core.io.ResourceLoader;
 
 import java.io.IOException;
-import java.util.Properties;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
-public class MicroScalarBaseService {
+public class MicroScalarBaseService extends OutboundService {
 
     protected final TransactionFactory factory;
-    protected final DistributedTransactionManager manager;
+    protected final TwoPhaseCommitTransactionManager manager;
 
-    private int numTable;
-
-
-    public MicroScalarBaseService(ResourceLoader resourceLoader, String dbPropsFilename) throws IOException {
-
-        Properties dbProps = new Properties();
-        dbProps.load(resourceLoader.getResource("classpath:" + dbPropsFilename).getInputStream());
-        factory = TransactionFactory.create(dbProps);
-        manager = factory.getTransactionManager();
-
+    public MicroScalarBaseService(TransactionFactory factory, TwoPhaseCommitTransactionManager manager) {
+        this.factory = factory;
+        this.manager = manager;
     }
 
     public void init(int tables, int tableSize,
             boolean drop) throws IOException, SchemaLoaderException, TransactionException, ExecutionException {
 
-        numTable = tables;
-
         DistributedTransactionAdmin admin = factory.getTransactionAdmin();
         admin.createCoordinatorTables(true);
+        admin.repairCoordinatorTables(Collections.emptyMap());
         admin.createNamespace("scalar", true);
         for (int i = 0; i < tables; i++) {
             if (drop) {
@@ -48,9 +42,11 @@ public class MicroScalarBaseService {
                     .addPartitionKey("key")
                     .build();
             admin.createTable("scalar", "micro-" + i, tableMetadata, true);
+            admin.repairTable("scalar", "micro-" + i, tableMetadata, Collections.emptyMap());
         }
         admin.close();
 
+        DistributedTransactionManager manager = factory.getTransactionManager();
         for (int i = 0; i < tables; i++) {
             DistributedTransaction transaction = null;
             try {
@@ -72,6 +68,32 @@ public class MicroScalarBaseService {
                 throw e;
             }
         }
+        manager.close();
 
     }
+
+    public void doBranch(int tableId, List<Integer> readSet, List<Integer> writeSet,
+            String txnId) throws TransactionException {
+        TwoPhaseCommitTransaction transaction = manager.join(txnId);
+
+        // Do read first
+        for (int key : readSet) {
+            transaction.get(Get.newBuilder()
+                    .namespace("scalar")
+                    .table("micro-" + tableId)
+                    .partitionKey(Key.ofInt("key", key))
+                    .build());
+        }
+
+        // Do write then
+        for (int key : writeSet) {
+            transaction.update(Update.newBuilder()
+                    .namespace("scalar")
+                    .table("micro-" + tableId)
+                    .partitionKey(Key.ofInt("key", key))
+                    .intValue("value", ThreadLocalRandom.current().nextInt())
+                    .build());
+        }
+    }
+
 }

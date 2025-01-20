@@ -1,6 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.controller;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.DbType;
+import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.service.EpoxySecondaryService;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.WithTxnContext;
 import org.springframework.beans.factory.annotation.Qualifier;

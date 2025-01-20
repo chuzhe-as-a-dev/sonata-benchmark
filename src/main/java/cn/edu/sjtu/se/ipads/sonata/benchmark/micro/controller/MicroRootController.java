@@ -21,8 +21,8 @@ public class MicroRootController {
     }
 
     @PostMapping("/init")
-    public void init(int tables, int tableSize, boolean drop) {
-        workService.init(tables, tableSize, drop);
+    public void init(int tables, int tableSize, boolean drop, Mode mode) throws BranchFailureException {
+        workService.init(tables, tableSize, drop, mode);
     }
 
     @PostMapping("/unit-of-work")

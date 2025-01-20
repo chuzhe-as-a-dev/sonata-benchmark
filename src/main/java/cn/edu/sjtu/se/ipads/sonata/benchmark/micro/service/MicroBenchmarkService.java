@@ -40,6 +40,7 @@ public class MicroBenchmarkService extends BenchmarkService {
         initParams.add("tables", String.valueOf(branchesPerTxn));
         initParams.add("tableSize", String.valueOf(tableSize));
         initParams.add("drop", String.valueOf(false));
+        initParams.add("mode", String.valueOf(mode));
         aggregateClient.post().uri("/micro/init").body(initParams).retrieve().toBodilessEntity();
     }
 
@@ -73,11 +74,12 @@ public class MicroBenchmarkService extends BenchmarkService {
                         case GLOBAL_TXN -> url = "/micro/unit-of-work-global-txn";
                         case TICKET -> url = "/micro/unit-of-work-ticket";
                         case EPOXY -> url = "/micro/epoxy/pg/unit-of-work";
+                        case SCALAR -> url = "/micro/scalar/pg/unit-of-work";
                         default -> throw new IllegalStateException("Unexpected value: " + mode);
                     }
 
 //                    var client = mode == Mode.EPOXY ? pgRestClient : aggregateClient;
-                    var client = pgRestClient;  // just to be in favor of Epoxy
+                    var client = pgRestClient;  // just to be in favor of Epoxy & ScalarDB
                     ok = client.post().uri(url).body(params).retrieve().body(Boolean.class);
                     Objects.requireNonNull(ok, "Micro benchmark work unit response body unavailable");
                 } catch (Exception e) {

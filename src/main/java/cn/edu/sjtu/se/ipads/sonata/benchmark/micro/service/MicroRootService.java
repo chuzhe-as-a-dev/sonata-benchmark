@@ -35,17 +35,27 @@ public class MicroRootService extends OutboundService {
         return workingSet;
     }
 
-    public void init(int tables, int tableSize, boolean drop) {
+    public void init(int tables, int tableSize, boolean drop, Mode mode) {
         long loadStart = System.currentTimeMillis();
 
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("tableSize", String.valueOf(tableSize));
         params.add("tables", String.valueOf(tables));
         params.add("drop", String.valueOf(drop));
-        mysqlRestClient.post().uri("/micro/mysql/init").body(params).retrieve().toBodilessEntity();
-        mysqlRestClient.post().uri("/micro/epoxy/mysql/init").body(params).retrieve().toBodilessEntity();
-        pgRestClient.post().uri("/micro/pg/init").body(params).retrieve().toBodilessEntity();
-        pgRestClient.post().uri("/micro/epoxy/pg/init").body(params).retrieve().toBodilessEntity();
+
+        String mysqlUri, pgUri;
+        if (mode == Mode.EPOXY) {
+            mysqlUri = "/micro/epoxy/mysql/init";
+            pgUri = "/micro/epoxy/pg/init";
+        } else if (mode == Mode.SCALAR) {
+            mysqlUri = "/micro/scalar/mysql/init";
+            pgUri = "/micro/scalar/pg/init";
+        } else {
+            mysqlUri = "/micro/mysql/init";
+            pgUri = "/micro/pg/init";
+        }
+        mysqlRestClient.post().uri(mysqlUri).body(params).retrieve().toBodilessEntity();
+        pgRestClient.post().uri(pgUri).body(params).retrieve().toBodilessEntity();
 
         log.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
     }

@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.Routines;
-import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.DbType;
+import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.EpoxyProperties;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.EpoxyTxnCallbackV2;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.EpoxyTxnTemplate;
