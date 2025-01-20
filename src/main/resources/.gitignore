@@ -1,0 +1,3 @@
+application.yml
+scalar-mysql.properties
+scalar-pg.properties

@@ -36,5 +36,4 @@ build/
 # DB dump files
 dumps/*.sql
 
-src/main/resources/application.yml
 sonata.log
