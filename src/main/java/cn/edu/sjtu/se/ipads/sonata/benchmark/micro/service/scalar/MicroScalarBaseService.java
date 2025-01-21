@@ -30,10 +30,10 @@ public class MicroScalarBaseService extends OutboundService {
         DistributedTransactionAdmin admin = factory.getTransactionAdmin();
         admin.createCoordinatorTables(true);
         admin.repairCoordinatorTables(Collections.emptyMap());
-        admin.createNamespace("scalar", true);
+        admin.createNamespace("micro_scalar", true);
         for (int i = 0; i < tables; i++) {
             if (drop) {
-                admin.dropTable("scalar", "micro-" + i, true);
+                admin.dropTable("micro_scalar", "micro-" + i, true);
             }
 
             TableMetadata tableMetadata = TableMetadata.newBuilder()
@@ -41,8 +41,8 @@ public class MicroScalarBaseService extends OutboundService {
                     .addColumn("value", DataType.INT)
                     .addPartitionKey("key")
                     .build();
-            admin.createTable("scalar", "micro-" + i, tableMetadata, true);
-            admin.repairTable("scalar", "micro-" + i, tableMetadata, Collections.emptyMap());
+            admin.createTable("micro_scalar", "micro-" + i, tableMetadata, true);
+            admin.repairTable("micro_scalar", "micro-" + i, tableMetadata, Collections.emptyMap());
         }
         admin.close();
 
@@ -53,7 +53,7 @@ public class MicroScalarBaseService extends OutboundService {
                 transaction = manager.start();
                 for (int rowId = 0; rowId < tableSize; rowId++) {
                     var op = Upsert.newBuilder()
-                            .namespace("scalar")
+                            .namespace("micro_scalar")
                             .table("micro-" + i)
                             .partitionKey(Key.ofInt("key", rowId))
                             .intValue("value", 0)
@@ -79,7 +79,7 @@ public class MicroScalarBaseService extends OutboundService {
         // Do read first
         for (int key : readSet) {
             transaction.get(Get.newBuilder()
-                    .namespace("scalar")
+                    .namespace("micro_scalar")
                     .table("micro-" + tableId)
                     .partitionKey(Key.ofInt("key", key))
                     .build());
@@ -88,7 +88,7 @@ public class MicroScalarBaseService extends OutboundService {
         // Do write then
         for (int key : writeSet) {
             transaction.update(Update.newBuilder()
-                    .namespace("scalar")
+                    .namespace("micro_scalar")
                     .table("micro-" + tableId)
                     .partitionKey(Key.ofInt("key", key))
                     .intValue("value", ThreadLocalRandom.current().nextInt())
