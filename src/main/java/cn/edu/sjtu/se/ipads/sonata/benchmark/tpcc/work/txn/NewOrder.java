@@ -184,7 +184,8 @@ public class NewOrder extends Transaction {
                 // this may occasionally error and that's ok!
                 int s_quantity = getStockQuantityAndMakeOrderLine(orderWarehouseId, orderDistrictId, orderId,
                         supplierWarehouseId, orderLines, ol_i_id, ol_quantity, ol_number);
-                stockUpdates.add(new StockUpdate(s_quantity, ol_quantity, 1, ol_i_id, supplierWarehouseId));
+                int remoteIncr = supplierWarehouseId == orderWarehouseId ? 0 : 1;
+                stockUpdates.add(new StockUpdate(s_quantity, ol_quantity, remoteIncr, ol_i_id, supplierWarehouseId));
             }
 
             jdbcTemplate.batchUpdate(updateStock.formatted(tables.stock(supplierWarehouseId)),
@@ -321,5 +322,8 @@ public class NewOrder extends Transaction {
     }
 
     public record PrologueResult(int orderId, List<OrderLine> partitionLocalOrderLines) {
+    }
+
+    public record NewOrderEndRequest(Context context, List<OrderLine> orderLines) {
     }
 }

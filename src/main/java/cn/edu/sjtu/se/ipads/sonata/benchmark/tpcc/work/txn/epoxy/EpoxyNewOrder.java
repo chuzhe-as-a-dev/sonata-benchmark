@@ -58,8 +58,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         super(tables, dataSource, dbType);
     }
 
-    public NewOrder.PrologueResult prologue(SecondaryTxnContext secondaryTxnContext,
-            NewOrder.Context context) {
+    public NewOrder.PrologueResult prologue(SecondaryTxnContext secondaryTxnContext, NewOrder.Context context) {
         var warehouseId = context.warehouseId();
         var districtId = context.districtId();
         var customerId = context.customerId();
@@ -137,8 +136,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
     }
 
     private Stock getStockQuantityAndMakeOrderLine(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id,
-            int o_id, int ol_supply_w_id, List<OrderLine> orderLines, int ol_i_id, int ol_quantity,
-            int ol_number) {
+            int o_id, int ol_supply_w_id, List<OrderLine> orderLines, int ol_i_id, int ol_quantity, int ol_number) {
         float i_price = getItemPrice(secondaryTxnContext, ol_supply_w_id, ol_i_id);
         float ol_amount = ol_quantity * i_price;
 
@@ -149,15 +147,16 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         } else {
             newQuantity += -ol_quantity + 91;
         }
+        int remoteIncr = ol_supply_w_id == w_id ? 0 : 1;
 
         String ol_dist_info = getDistInfo(d_id, s);
 
         orderLines.add(new OrderLine(o_id, d_id, w_id, ol_number, ol_i_id, ol_supply_w_id, ol_quantity, null, ol_amount,
                 ol_dist_info));
 
-        return new Stock(s.s_i_id(), s.s_w_id(), s.s_order_cnt(), s.s_remote_cnt(), newQuantity, s.s_ytd(), s.s_data(),
-                s.s_dist_01(), s.s_dist_02(), s.s_dist_03(), s.s_dist_04(), s.s_dist_05(), s.s_dist_06(), s.s_dist_07(),
-                s.s_dist_08(), s.s_dist_09(), s.s_dist_10());
+        return new Stock(s.s_i_id(), s.s_w_id(), s.s_order_cnt(), s.s_remote_cnt() + remoteIncr, newQuantity, s.s_ytd(),
+                s.s_data(), s.s_dist_01(), s.s_dist_02(), s.s_dist_03(), s.s_dist_04(), s.s_dist_05(), s.s_dist_06(),
+                s.s_dist_07(), s.s_dist_08(), s.s_dist_09(), s.s_dist_10());
     }
 
     private String getDistInfo(int d_id, Stock s) {
@@ -186,8 +185,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
                 .single();
     }
 
-    private float getItemPrice(SecondaryTxnContext secondaryTxnContext, int read_from_w_id,
-            int ol_i_id) {
+    private float getItemPrice(SecondaryTxnContext secondaryTxnContext, int read_from_w_id, int ol_i_id) {
         try {
             var stmt = getItem.formatted(tables.item(read_from_w_id)) + secondaryTxnContext.getFilterClause();
             var row = jdbcClient.sql(stmt)
@@ -201,8 +199,7 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         }
     }
 
-    private void insertNewOrder(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id,
-            int o_id) {
+    private void insertNewOrder(SecondaryTxnContext secondaryTxnContext, int w_id, int d_id, int o_id) {
         int result = secondaryTxnContext.upsert(dbType, tables.newOrder(w_id), w_id + "|" + d_id + "|" + o_id, w_id,
                 d_id, o_id);
         if (result == 1) {
