@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Optional;
+
 @RestController
 @RequestMapping("/tpcc")
 public class TpccRootController {
@@ -19,28 +21,30 @@ public class TpccRootController {
     }
 
     @PostMapping("/init")
-    public void init(int warehouses, boolean clearHistories) throws Exception {
-        tpccRootService.init(warehouses, clearHistories);
+    public void init(int warehouses, boolean clearHistories, Optional<Boolean> skipItemLoad,
+            Optional<Integer> concurrency, Mode mode) throws Exception {
+        tpccRootService.init(warehouses, clearHistories, skipItemLoad, concurrency, mode);
     }
 
     @PostMapping("/restore")
-    public void restore(int warehouses) throws Exception {
-        tpccRootService.restore(warehouses);
+    public void restore(int warehouses, Mode mode) throws Exception {
+        tpccRootService.restore(warehouses, mode);
     }
 
     @PostMapping("/dump")
-    public void dump(int warehouses) throws Exception {
-        tpccRootService.dump(warehouses);
+    public void dump(int warehouses, Mode mode) throws Exception {
+        tpccRootService.dump(warehouses, mode);
     }
 
     @PostMapping("/drop-tables")
-    public void dropTables(int warehouses) {
-        tpccRootService.dropTables(warehouses);
+    public void dropTables(int warehouses, Mode mode) {
+        tpccRootService.dropTables(warehouses, mode);
     }
 
     @PostMapping("/reset-and-dump")
-    public void resetAndDump(int warehouses) throws Exception {
-        tpccRootService.resetAndDump(warehouses);
+    public void resetAndDump(int warehouses, Optional<Boolean> skipItemLoad, Optional<Integer> concurrency,
+            Mode mode) throws Exception {
+        tpccRootService.resetAndDump(warehouses, skipItemLoad, concurrency, mode);
     }
 
     @PostMapping("/unit-of-work")

@@ -77,8 +77,7 @@ public class TpccEpoxyBranchService extends OutboundService {
         loader.dropTables(warehouses);
     }
 
-    public WithBranchResult<NewOrder.PrologueResult> newOrderPrologue(
-            WithTxnContext<NewOrder.Context> req) {
+    public WithBranchResult<NewOrder.PrologueResult> newOrderPrologue(WithTxnContext<NewOrder.Context> req) {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext(),
                 transactionManager);
         return secondaryTxnContext.doBranch(() -> {
@@ -98,8 +97,7 @@ public class TpccEpoxyBranchService extends OutboundService {
         });
     }
 
-    public WithBranchResult<List<OrderLine>> newOrderRemote(
-            WithTxnContext<NewOrder.PartitionWork> req) {
+    public WithBranchResult<List<OrderLine>> newOrderRemote(WithTxnContext<NewOrder.PartitionWork> req) {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext(),
                 transactionManager);
         return secondaryTxnContext.doBranch(() -> {
@@ -117,11 +115,11 @@ public class TpccEpoxyBranchService extends OutboundService {
         });
     }
 
-    public WithBranchResult<Void> newOrderEpilogue(WithTxnContext<NewOrderEndRequest> req) {
+    public WithBranchResult<Void> newOrderEpilogue(WithTxnContext<NewOrder.NewOrderEndRequest> req) {
         SecondaryTxnContext secondaryTxnContext = new SecondaryTxnContext(jdbcClient, req.txnContext(),
                 transactionManager);
         return secondaryTxnContext.doBranch(() -> {
-            newOrder.epilogue(secondaryTxnContext, req.wrapped().context(), req.wrapped().orderLines);
+            newOrder.epilogue(secondaryTxnContext, req.wrapped().context(), req.wrapped().orderLines());
             return null;
         });
     }
@@ -182,9 +180,6 @@ public class TpccEpoxyBranchService extends OutboundService {
             stockLevel.run(secondaryTxnContext, req.wrapped());
             return null;
         });
-    }
-
-    public record NewOrderEndRequest(NewOrder.Context context, List<OrderLine> orderLines) {
     }
 
 }

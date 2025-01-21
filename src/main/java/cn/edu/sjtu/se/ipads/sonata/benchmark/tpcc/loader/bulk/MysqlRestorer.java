@@ -13,11 +13,10 @@ import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
 
-import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.Dumper.DbName;
-
 @Slf4j
 public abstract class MysqlRestorer implements Restorer {
 
+    private final String DbName = "sonata";
     private DataSourceProperties dataSourceProperties;
 
     @Autowired

@@ -4,8 +4,6 @@ import java.io.IOException;
 
 public interface Dumper {
 
-    String DbName = "sonata";
-
     String dumpFile(int warehouses);
 
     void dump(int warehouses) throws IOException, InterruptedException;

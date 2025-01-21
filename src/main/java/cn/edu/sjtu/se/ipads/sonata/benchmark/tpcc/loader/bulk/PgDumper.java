@@ -18,6 +18,7 @@ import java.util.List;
 @Slf4j
 public abstract class PgDumper implements Dumper {
 
+    private final String DbName = "sonata";
     private final Tables tables;
 
     private DataSourceProperties dataSourceProperties;

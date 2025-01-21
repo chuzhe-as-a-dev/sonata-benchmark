@@ -21,65 +21,105 @@ import java.util.concurrent.atomic.AtomicLong;
 public class TpccRootService extends OutboundService {
     private final AtomicLong counter = new AtomicLong(0);
 
-    public void init(int warehouses, boolean clearHistories) throws Exception {
+    public void init(int warehouses, boolean clearHistories, Optional<Boolean> skipItemLoad,
+            Optional<Integer> concurrency, Mode mode) throws Exception {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("warehouses", String.valueOf(warehouses));
         params.add("clearHistories", String.valueOf(clearHistories));
+        params.add("skipItemLoad", String.valueOf(skipItemLoad.orElse(null)));
+        params.add("concurrency", String.valueOf(concurrency.orElse(null)));
 
         List<Map.Entry<RestClient, String>> targets = new ArrayList<>();
-        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/mysql/init"));
-        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/epoxy/mysql/init"));
-        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/init"));
-        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/epoxy/pg/init"));
-
+        if (mode == Mode.EPOXY) {
+            targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/epoxy/mysql/init"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/epoxy/pg/init"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/init"));  // for colocated local pg branch
+        } else if (mode == Mode.SCALAR) {
+            targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/scalar/mysql/init"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/scalar/pg/init"));
+        } else {
+            targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/mysql/init"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/init"));
+        }
         parallelPost(params, targets, "loading TPC-C databases");
     }
 
-    public void restore(int warehouses) throws Exception {
+    public void restore(int warehouses, Mode mode) throws Exception {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("warehouses", String.valueOf(warehouses));
 
         List<Map.Entry<RestClient, String>> targets = new ArrayList<>();
-        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/mysql/restore"));
-        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/epoxy/mysql/restore"));
-        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/restore"));
-        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/epoxy/pg/restore"));
+        if (mode == Mode.EPOXY) {
+            targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/epoxy/mysql/restore"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/epoxy/pg/restore"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/restore"));
+        } else if (mode == Mode.SCALAR) {
+            targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/scalar/mysql/restore"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/scalar/pg/restore"));
+        } else {
+            targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/mysql/restore"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/restore"));
+        }
 
         parallelPost(params, targets, "restoring TPC-C databases");
     }
 
-    public void dump(int warehouses) throws Exception {
+    public void dump(int warehouses, Mode mode) throws Exception {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("warehouses", String.valueOf(warehouses));
 
         List<Map.Entry<RestClient, String>> targets = new ArrayList<>();
-        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/mysql/dump"));
-        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/epoxy/mysql/dump"));
-        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/dump"));
-        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/epoxy/pg/dump"));
+        if (mode == Mode.EPOXY) {
+            targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/epoxy/mysql/dump"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/epoxy/pg/dump"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/dump"));
+        } else if (mode == Mode.SCALAR) {
+            targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/scalar/mysql/dump"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/scalar/pg/dump"));
+        } else {
+            targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/mysql/dump"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/dump"));
+        }
 
         parallelPost(params, targets, "dumping TPC-C databases");
     }
 
-    public void dropTables(int warehouses) {
+    public void dropTables(int warehouses, Mode mode) {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("warehouses", String.valueOf(warehouses));
 
-        mysqlRestClient.post().uri("/tpcc/mysql/drop-tables").body(params).retrieve().toBodilessEntity();
-        mysqlRestClient.post().uri("/tpcc/epoxy/mysql/drop-tables").body(params).retrieve().toBodilessEntity();
-        pgRestClient.post().uri("/tpcc/pg/drop-tables").body(params).retrieve().toBodilessEntity();
-        pgRestClient.post().uri("/tpcc/epoxy/pg/drop-tables").body(params).retrieve().toBodilessEntity();
+        if (mode == Mode.EPOXY) {
+            mysqlRestClient.post().uri("/tpcc/epoxy/mysql/drop-tables").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/epoxy/pg/drop-tables").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/pg/drop-tables").body(params).retrieve().toBodilessEntity();
+        } else if (mode == Mode.SCALAR) {
+            mysqlRestClient.post().uri("/tpcc/scalar/mysql/drop-tables").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/scalar/pg/drop-tables").body(params).retrieve().toBodilessEntity();
+        } else {
+            mysqlRestClient.post().uri("/tpcc/mysql/drop-tables").body(params).retrieve().toBodilessEntity();
+            pgRestClient.post().uri("/tpcc/pg/drop-tables").body(params).retrieve().toBodilessEntity();
+        }
     }
 
-    public void resetAndDump(int warehouses) throws Exception {
+    public void resetAndDump(int warehouses, Optional<Boolean> skipItemLoad, Optional<Integer> concurrency,
+            Mode mode) throws Exception {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("warehouses", String.valueOf(warehouses));
+        params.add("skipItemLoad", String.valueOf(skipItemLoad.orElse(null)));
+        params.add("concurrency", String.valueOf(concurrency.orElse(null)));
 
         List<Map.Entry<RestClient, String>> targets = new ArrayList<>();
-        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/mysql/reset-and-dump"));
-        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/epoxy/mysql/reset-and-dump"));
-        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/reset-and-dump"));
-        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/epoxy/pg/reset-and-dump"));
+        if (mode == Mode.EPOXY) {
+            targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/epoxy/mysql/reset-and-dump"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/epoxy/pg/reset-and-dump"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/reset-and-dump"));
+        } else if (mode == Mode.SCALAR) {
+            targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/scalar/mysql/reset-and-dump"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/scalar/pg/reset-and-dump"));
+        } else {
+            targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, "/tpcc/mysql/reset-and-dump"));
+            targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, "/tpcc/pg/reset-and-dump"));
+        }
 
         parallelPost(params, targets, "resetting and dumping TPC-C databases");
     }
@@ -129,11 +169,7 @@ public class TpccRootService extends OutboundService {
         Boolean ok;
         if (callTicket) {
             long ts = counter.incrementAndGet();
-            ok = client.post()
-                    .uri(url)
-                    .body(new WithTicket<>(ts, setup))
-                    .retrieve()
-                    .body(Boolean.class);
+            ok = client.post().uri(url).body(new WithTicket<>(ts, setup)).retrieve().body(Boolean.class);
         } else {
             ok = client.post().uri(url).body(setup).retrieve().body(Boolean.class);
         }

@@ -27,6 +27,7 @@ import javax.sql.DataSource;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Properties;
@@ -116,17 +117,27 @@ public class Config {
     }
 
     @Bean
-    public TransactionFactory mysqlScalarFactory(ResourceLoader resourceLoader) throws IOException {
+    public Properties mysqlScalarProps(ResourceLoader resourceLoader) throws IOException {
         Properties dbProps = new Properties();
         dbProps.load(resourceLoader.getResource("classpath:scalar-mysql.properties").getInputStream());
-        return TransactionFactory.create(dbProps);
+        return dbProps;
     }
 
     @Bean
-    public TransactionFactory pgScalarFactory(ResourceLoader resourceLoader) throws IOException {
+    public Properties pgScalarProps(ResourceLoader resourceLoader) throws IOException {
         Properties dbProps = new Properties();
         dbProps.load(resourceLoader.getResource("classpath:scalar-pg.properties").getInputStream());
-        return TransactionFactory.create(dbProps);
+        return dbProps;
+    }
+
+    @Bean
+    public TransactionFactory mysqlScalarFactory(@Qualifier("mysqlScalarProps") Properties props) {
+        return TransactionFactory.create(props);
+    }
+
+    @Bean
+    public TransactionFactory pgScalarFactory(@Qualifier("pgScalarProps") Properties props) {
+        return TransactionFactory.create(props);
     }
 
     @Bean
@@ -150,6 +161,11 @@ public class Config {
     public TwoPhaseCommitTransactionManager pgScalar2pcManager(
             @Qualifier("pgScalarFactory") TransactionFactory factory) {
         return factory.getTwoPhaseCommitTransactionManager();
+    }
+
+    @Bean
+    public Path scalarTpccSchemaPath(ResourceLoader resourceLoader) throws IOException {
+        return resourceLoader.getResource("classpath:scalar-tpcc-schema.json").getFile().toPath();
     }
 
     // Override the close method to clean up PG helpers. We do not use ServletContextListener because its hook is called

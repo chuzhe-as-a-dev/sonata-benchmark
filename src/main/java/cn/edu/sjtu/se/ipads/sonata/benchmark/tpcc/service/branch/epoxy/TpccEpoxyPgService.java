@@ -229,7 +229,7 @@ public class TpccEpoxyPgService extends TpccEpoxyBranchService {
                             newOrder.epilogue(context, orderLines);
                             result = WithBranchResult.BranchResult.EMPTY_SUCCESS.wrap(null);
                         } else {
-                            var req = txnContext.wrap(new NewOrderEndRequest(context, orderLines));
+                            var req = txnContext.wrap(new NewOrder.NewOrderEndRequest(context, orderLines));
                             result = client.post().uri(url).body(req).retrieve().body(WithBranchResult.VOID_TYPE_REF);
                             Objects.requireNonNull(result, "TPC-C epoxy new-order-epilogue response body unavailable");
                         }
