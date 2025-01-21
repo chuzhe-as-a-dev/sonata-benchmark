@@ -1,18 +1,17 @@
-package cn.edu.sjtu.se.ipads.sonata.baselines.scalar.controller;
+package cn.edu.sjtu.se.ipads.sonata.baselines.scalar;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.scalar.service.ScalarPgService;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@RestController
-@RequestMapping("/scalar/pg")
-public class ScalarPgController {
 
-    private final ScalarPgService service;
+@SuppressWarnings("unused")
+public class ScalarController {
 
-    public ScalarPgController(ScalarPgService service) {
+    private final ScalarService service;
+
+    public ScalarController(ScalarService service) {
         this.service = service;
     }
 
@@ -34,6 +33,22 @@ public class ScalarPgController {
     @PostMapping("/rollback")
     public boolean rollback(@RequestBody String txnId) {
         return service.rollback(txnId);
+    }
+
+    @RestController
+    @RequestMapping("/scalar/mysql")
+    public static class Mysql extends ScalarController {
+        public Mysql(ScalarService.Mysql service) {
+            super(service);
+        }
+    }
+
+    @RestController
+    @RequestMapping("/scalar/pg")
+    public static class Pg extends ScalarController {
+        public Pg(ScalarService.Pg service) {
+            super(service);
+        }
     }
 
 }

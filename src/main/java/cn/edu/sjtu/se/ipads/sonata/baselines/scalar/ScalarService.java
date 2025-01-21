@@ -1,14 +1,16 @@
-package cn.edu.sjtu.se.ipads.sonata.baselines.scalar.service;
+package cn.edu.sjtu.se.ipads.sonata.baselines.scalar;
 
 import com.scalar.db.api.TwoPhaseCommitTransaction;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
 import com.scalar.db.exception.transaction.TransactionNotFoundException;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Service;
 
-public class ScalarBaseService {
+public class ScalarService {
 
     protected final TwoPhaseCommitTransactionManager manager;
 
-    ScalarBaseService(TwoPhaseCommitTransactionManager manager) {
+    ScalarService(TwoPhaseCommitTransactionManager manager) {
         this.manager = manager;
     }
 
@@ -52,6 +54,20 @@ public class ScalarBaseService {
             return true;
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    @Service
+    public static class Mysql extends ScalarService {
+        public Mysql(@Qualifier("mysqlScalar2pcManager") TwoPhaseCommitTransactionManager manager) {
+            super(manager);
+        }
+    }
+
+    @Service
+    public static class Pg extends ScalarService {
+        public Pg(@Qualifier("pgScalar2pcManager") TwoPhaseCommitTransactionManager manager) {
+            super(manager);
         }
     }
 
