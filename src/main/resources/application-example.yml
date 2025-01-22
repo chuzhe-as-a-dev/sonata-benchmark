@@ -31,6 +31,9 @@ logging:
   level:
 #    org.springframework.jdbc.core: debug # To show SQLs
     com.zaxxer.hikari.pool.ProxyConnection: error
+    com.scalar.db.transaction.consensuscommit.RecoveryHandler: error
+    com.scalar.db.transaction.consensuscommit.ParallelExecutor: error
+    com.scalar.db.transaction.consensuscommit.CommitHandler: error
     io.seata: warn
     root: info
 
