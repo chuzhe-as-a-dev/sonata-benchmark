@@ -1,11 +1,9 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.archive.epoxy.micro;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.BenchmarkProperties;
 import com.alibaba.cloud.seata.rest.SeataRestTemplateInterceptor;
 import io.seata.spring.annotation.GlobalTransactional;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.dao.PessimisticLockingFailureException;

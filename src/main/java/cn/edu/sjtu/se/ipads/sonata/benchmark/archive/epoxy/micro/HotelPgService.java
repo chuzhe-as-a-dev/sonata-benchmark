@@ -1,4 +1,4 @@
-package cn.edu.sjtu.se.ipads.sonata.benchmark.epoxy;
+package cn.edu.sjtu.se.ipads.sonata.benchmark.archive.epoxy.micro;
 
 import org.postgresql.util.PGobject;
 import org.springframework.beans.factory.annotation.Qualifier;
