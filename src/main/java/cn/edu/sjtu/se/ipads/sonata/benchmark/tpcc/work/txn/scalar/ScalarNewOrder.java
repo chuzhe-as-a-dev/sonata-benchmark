@@ -1,16 +1,17 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar;
 
 import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.*;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import com.scalar.db.api.Result;
 import com.scalar.db.api.TwoPhaseCommitTransaction;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
-import com.scalar.db.exception.transaction.CrudException;
 import com.scalar.db.exception.transaction.TransactionException;
-import com.scalar.db.exception.transaction.TransactionNotFoundException;
 
 import java.util.*;
+
+import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.TpccRecord.NAMESPACE;
 
 
 public class ScalarNewOrder extends ScalarTransaction {
@@ -21,7 +22,7 @@ public class ScalarNewOrder extends ScalarTransaction {
     }
 
     public NewOrder.PrologueResult prologue(String txnId, NewOrder.Context context) throws TransactionException {
-        TwoPhaseCommitTransaction transaction = manager.resume(txnId);
+        TwoPhaseCommitTransaction transaction = joinTransaction(txnId);
 
         var warehouseId = context.warehouseId();
         var districtId = context.districtId();
@@ -77,8 +78,8 @@ public class ScalarNewOrder extends ScalarTransaction {
     }
 
     public void epilogue(String txnId, NewOrder.Context context,
-            List<cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine> orderLines) throws TransactionNotFoundException, CrudException {
-        TwoPhaseCommitTransaction transaction = manager.resume(txnId);
+            List<cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine> orderLines) throws TransactionException {
+        TwoPhaseCommitTransaction transaction = joinTransaction(txnId);
 
         var warehouseId = context.warehouseId();
 
@@ -92,7 +93,7 @@ public class ScalarNewOrder extends ScalarTransaction {
     public List<cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine> handlePartitionItems(String txnId,
             int orderWarehouseId, int orderDistrictId, int orderId,
             Map<Integer, List<NewOrder.Item>> warehouseItems) throws TransactionException {
-        TwoPhaseCommitTransaction transaction = manager.resume(txnId);
+        TwoPhaseCommitTransaction transaction = joinTransaction(txnId);
         return handlePartitionItems(transaction, orderWarehouseId, orderDistrictId, orderId, warehouseItems);
     }
 
@@ -127,7 +128,7 @@ public class ScalarNewOrder extends ScalarTransaction {
         // Get item
         var result = transaction.get(Item.createGet(ol_i_id));
         if (!result.isPresent()) {
-            throw new TransactionException("Item not found", transaction.getId());
+            throw new ItemNotFoundException(ol_i_id);
         }
         final double itemPrice = result.get().getValue(Item.KEY_PRICE).get().getAsDouble();
         final double amount = ol_quantity * itemPrice;
@@ -183,6 +184,12 @@ public class ScalarNewOrder extends ScalarTransaction {
             default:
                 throw new TransactionException("No such district ID", transactionId);
         }
+    }
+
+    private TwoPhaseCommitTransaction joinTransaction(String txnId) throws TransactionException {
+        TwoPhaseCommitTransaction transaction = manager.join(txnId);
+        transaction.withNamespace(NAMESPACE);
+        return transaction;
     }
 
 }
