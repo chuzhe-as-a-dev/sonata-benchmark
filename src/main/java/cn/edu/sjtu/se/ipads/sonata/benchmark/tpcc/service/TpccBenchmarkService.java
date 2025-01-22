@@ -171,6 +171,7 @@ public class TpccBenchmarkService extends BenchmarkService {
                             }
                         }
                         case EPOXY -> url = "/tpcc/epoxy/pg/unit-of-work";
+                        case SCALAR -> url = "/tpcc/scalar/pg/unit-of-work";
                         default -> throw new IllegalStateException("Unexpected value: " + mode);
                     }
                     var client = mode == Mode.EPOXY ? pgRestClient : aggregateClient;
