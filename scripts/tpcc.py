@@ -59,11 +59,11 @@ if __name__ == "__main__":
         "coolDown": ("Cool", [10]),
         "warehouses": ("WH#", [2]),
         "partitions": ("PT#", [2]),
-        "newOrderPercentage": ("NO%", [45]),
-        "paymentPercentage": ("PAY%", [43]),
-        "orderStatusPercentage": ("OS%", [4]),
-        "deliveryPercentage": ("DEL%", [4]),
-        "stockLevelPercentage": ("SL%", [4]),
+        "newOrderPercentage": ("NO%", [45]),  # 45
+        "paymentPercentage": ("PAY%", [43]),  # 43
+        "orderStatusPercentage": ("OS%", [4]),  # 4
+        "deliveryPercentage": ("DEL%", [4]),  # 4
+        "stockLevelPercentage": ("SL%", [4]),  # 4
         "pgPercentage": ("PG%", [50]),  # 0, 100, 50
         "remoteItemChance": ("Remote Item Prob", [1]),  # 0, 100, 50
         "concurrency": ("Concurrency", [2, 4, 8, 12, 16, 20, 24, 32, 40]),
