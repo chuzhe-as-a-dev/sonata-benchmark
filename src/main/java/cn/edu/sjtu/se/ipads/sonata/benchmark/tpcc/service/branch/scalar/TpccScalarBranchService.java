@@ -8,10 +8,10 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.Dumper;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.Restorer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.ScalarLoader;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar.ScalarNewOrder;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar.ScalarPayment;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar.*;
 import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
 import com.scalar.db.exception.transaction.TransactionException;
@@ -30,16 +30,23 @@ public class TpccScalarBranchService extends OutboundService {
 
     private final ScalarNewOrder newOrder;
     private final ScalarPayment payment;
+    private final ScalarOrderStatus orderStatus;
+    private final ScalarDelivery delivery;
+    private final ScalarStockLevel stockLevel;
+
 
     public TpccScalarBranchService(Dumper dumper, Restorer restorer, DistributedTransactionManager manager,
-            Properties dbProps, Path tpccSchemaPath,
+            Properties dbProps, Path tpccSchemaPath, DistributedTransactionManager transactionManager,
             TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager) {
         this.dumper = dumper;
         this.restorer = restorer;
         loader = new ScalarLoader(manager, dbProps, tpccSchemaPath);
 
-        newOrder = new ScalarNewOrder(twoPhaseCommitTransactionManager);
-        payment = new ScalarPayment(twoPhaseCommitTransactionManager);
+        newOrder = new ScalarNewOrder(transactionManager, twoPhaseCommitTransactionManager);
+        payment = new ScalarPayment(transactionManager, twoPhaseCommitTransactionManager);
+        orderStatus = new ScalarOrderStatus(transactionManager, twoPhaseCommitTransactionManager);
+        delivery = new ScalarDelivery(transactionManager, twoPhaseCommitTransactionManager);
+        stockLevel = new ScalarStockLevel(transactionManager, twoPhaseCommitTransactionManager);
     }
 
     public void init(int whCount, boolean skipItemLoad, int concurrency) throws SchemaLoaderException {
@@ -138,6 +145,33 @@ public class TpccScalarBranchService extends OutboundService {
             return WithOkIndicator.okWith(null);
         } catch (TransactionException e) {
             return WithOkIndicator.fail();
+        }
+    }
+
+    public boolean orderStatus(int req) {
+        try {
+            orderStatus.run(req);
+            return true;
+        } catch (TransactionException e) {
+            return false;
+        }
+    }
+
+    public boolean delivery(int req) {
+        try {
+            delivery.run(req);
+            return true;
+        } catch (TransactionException e) {
+            return false;
+        }
+    }
+
+    public boolean stockLevel(Setup.Worker req) {
+        try {
+            stockLevel.run(req);
+            return true;
+        } catch (TransactionException e) {
+            return false;
         }
     }
 

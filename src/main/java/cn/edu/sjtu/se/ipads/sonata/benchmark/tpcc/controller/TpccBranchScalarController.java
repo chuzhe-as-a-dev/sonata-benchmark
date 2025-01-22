@@ -7,6 +7,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.scalar.TpccScalarBranchService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.scalar.TpccScalarMysqlService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.scalar.TpccScalarPgService;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
@@ -82,6 +83,21 @@ public class TpccBranchScalarController {
     @PostMapping("/payment-epilogue")
     public WithOkIndicator<Void> paymentEpilogue(@RequestBody WithTxnId<Payment.Context> req) {
         return service.paymentEpilogue(req);
+    }
+
+    @PostMapping("/order-status")
+    public boolean orderStatus(@RequestBody int req) {
+        return service.orderStatus(req);
+    }
+
+    @PostMapping("/delivery")
+    public boolean delivery(@RequestBody int req) {
+        return service.delivery(req);
+    }
+
+    @PostMapping("/stock-level")
+    public boolean stockLevel(@RequestBody Setup.Worker req) {
+        return service.stockLevel(req);
     }
 
     @RestController

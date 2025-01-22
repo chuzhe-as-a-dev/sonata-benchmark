@@ -13,6 +13,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Transaction;
+import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
 import com.scalar.db.exception.transaction.TransactionException;
@@ -37,36 +38,62 @@ public class TpccScalarPgService extends TpccScalarBranchService {
 
     public TpccScalarPgService(@Qualifier("pgScalarManager") DistributedTransactionManager manager,
             @Qualifier("pgScalarProps") Properties dbProps, Path tpccSchemaPath, ScalarTxnTemplate scalarTxnTemplate,
+            @Qualifier("pgScalarManager") DistributedTransactionManager distributedTransactionManager,
             @Qualifier("pgScalar2pcManager") TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager,
             PgScalarDumper dumper, PgScalarRestorer restorer) {
-        super(dumper, restorer, manager, dbProps, tpccSchemaPath, twoPhaseCommitTransactionManager);
+        super(dumper, restorer, manager, dbProps, tpccSchemaPath, distributedTransactionManager,
+                twoPhaseCommitTransactionManager);
         this.scalarTxnTemplate = scalarTxnTemplate;
     }
 
     public void doWork(Setup setup,
             Transaction.TxnType type) throws TransactionException, ScalarDbCommitFailureException {
-        scalarTxnTemplate.execute(genCallback(setup, type));
+        if (type == Transaction.TxnType.NO || type == Transaction.TxnType.PAY) {
+            doDistributedWork(setup, type);
+        } else {
+            doLocalWork(setup, type);
+        }
     }
 
-    private ScalarTxnTemplate.Callback genCallback(Setup setup, Transaction.TxnType type) {
+    private void doDistributedWork(Setup setup,
+            Transaction.TxnType type) throws TransactionException, ScalarDbCommitFailureException {
         switch (type) {
-            case NO -> {
-                return genNewOrder(setup);
-            }
-            case PAY -> {
-                return genPayment(setup);
-            }
-//            case OS -> {
-//                return genOrderStatus(setup);
-//            }
-//            case DEL -> {
-//                return genDelivery(setup);
-//            }
-//            case SL -> {
-//                return genStockLevel(setup);
-//            }
+            case NO -> scalarTxnTemplate.execute(genNewOrder(setup));
+            case PAY -> scalarTxnTemplate.execute(genPayment(setup));
             default -> throw new IllegalStateException("Unexpected value: " + type);
         }
+    }
+
+    private void doLocalWork(Setup setup, Transaction.TxnType type) {
+        int warehouseId = setup.worker().warehouseId();
+        int numPartitions = setup.workload().numPartitions();
+        int pgPercentage = setup.workload().pgPercentage();
+        int partitionId = getPartitionId(warehouseId, numPartitions);
+
+        boolean callPg = atPg(partitionId, numPartitions, pgPercentage);
+        String url = callPg ? "/tpcc/scalar/pg" : "/tpcc/scalar/mysql";
+        RestClient client = callPg ? pgRestClient : mysqlRestClient;
+        Boolean result;
+        switch (type) {
+            case OS -> {
+                url += "/order-status";
+                result = client.post().uri(url).body(warehouseId).retrieve().body(Boolean.class);
+            }
+            case DEL -> {
+                url += "/delivery";
+                result = client.post().uri(url).body(warehouseId).retrieve().body(Boolean.class);
+            }
+            case SL -> {
+                url += "/stock-level";
+                result = client.post().uri(url).body(setup.worker()).retrieve().body(Boolean.class);
+            }
+            default -> throw new IllegalStateException("Unexpected value: " + type);
+        }
+        Objects.requireNonNull(result, "TPC-C scalar %s response body unavailable".formatted(type));
+        if (!result) {
+            throw new GlobalTransactionRollbackException("TPC-C scalar failed to perform %s".formatted(type));
+        }
+
     }
 
     private ScalarTxnTemplate.Callback genNewOrder(Setup setup) {

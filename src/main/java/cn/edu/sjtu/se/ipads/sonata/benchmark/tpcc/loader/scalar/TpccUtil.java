@@ -5,7 +5,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.CustomerSe
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.District;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.Item;
 import com.scalar.db.api.Result;
-import com.scalar.db.api.TwoPhaseCommitTransaction;
+import com.scalar.db.api.TransactionCrudOperable;
 import com.scalar.db.exception.transaction.TransactionException;
 
 import java.util.List;
@@ -35,7 +35,7 @@ public class TpccUtil {
      * @throws TransactionException if the scan failed
      */
     public static int getCustomerIdBySecondaryIndex(
-            TwoPhaseCommitTransaction tx, int warehouseId, int districtId, String customerLastName)
+            TransactionCrudOperable tx, int warehouseId, int districtId, String customerLastName)
             throws TransactionException {
         List<Result> results = tx.scan(Customer.createScan(warehouseId, districtId, customerLastName));
         results.sort(Customer.FIRST_NAME_COMPARATOR);
@@ -54,7 +54,7 @@ public class TpccUtil {
      * @throws TransactionException if the scan failed
      */
     public static int getCustomerIdByTableIndex(
-            TwoPhaseCommitTransaction tx, int warehouseId, int districtId, String customerLastName)
+            TransactionCrudOperable tx, int warehouseId, int districtId, String customerLastName)
             throws TransactionException {
         List<Result> results =
                 tx.scan(CustomerSecondary.createScan(warehouseId, districtId, customerLastName));
