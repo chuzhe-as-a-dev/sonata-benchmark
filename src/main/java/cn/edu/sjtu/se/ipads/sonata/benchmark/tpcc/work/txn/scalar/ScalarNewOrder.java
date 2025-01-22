@@ -1,6 +1,5 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.*;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
@@ -11,14 +10,12 @@ import com.scalar.db.exception.transaction.TransactionException;
 
 import java.util.*;
 
-import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.TpccRecord.NAMESPACE;
-
 
 public class ScalarNewOrder extends ScalarTransaction {
 
 
-    public ScalarNewOrder(DbType dbType, TwoPhaseCommitTransactionManager manager) {
-        super(dbType, manager);
+    public ScalarNewOrder(TwoPhaseCommitTransactionManager manager) {
+        super(manager);
     }
 
     public NewOrder.PrologueResult prologue(String txnId, NewOrder.Context context) throws TransactionException {
@@ -184,12 +181,6 @@ public class ScalarNewOrder extends ScalarTransaction {
             default:
                 throw new TransactionException("No such district ID", transactionId);
         }
-    }
-
-    private TwoPhaseCommitTransaction joinTransaction(String txnId) throws TransactionException {
-        TwoPhaseCommitTransaction transaction = manager.join(txnId);
-        transaction.withNamespace(NAMESPACE);
-        return transaction;
     }
 
 }

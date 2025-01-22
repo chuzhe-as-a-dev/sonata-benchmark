@@ -11,6 +11,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.PgScalarRestorer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Transaction;
 import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
@@ -38,7 +39,7 @@ public class TpccScalarPgService extends TpccScalarBranchService {
             @Qualifier("pgScalarProps") Properties dbProps, Path tpccSchemaPath, ScalarTxnTemplate scalarTxnTemplate,
             @Qualifier("pgScalar2pcManager") TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager,
             PgScalarDumper dumper, PgScalarRestorer restorer) {
-        super(dumper, restorer, manager, dbProps, tpccSchemaPath, DbType.PG, twoPhaseCommitTransactionManager);
+        super(dumper, restorer, manager, dbProps, tpccSchemaPath, twoPhaseCommitTransactionManager);
         this.scalarTxnTemplate = scalarTxnTemplate;
     }
 
@@ -52,9 +53,9 @@ public class TpccScalarPgService extends TpccScalarBranchService {
             case NO -> {
                 return genNewOrder(setup);
             }
-//            case PAY -> {
-//                return genPayment(setup);
-//            }
+            case PAY -> {
+                return genPayment(setup);
+            }
 //            case OS -> {
 //                return genOrderStatus(setup);
 //            }
@@ -104,33 +105,28 @@ public class TpccScalarPgService extends TpccScalarBranchService {
                         };
                         result = client.post().uri(url).body(req).retrieve().body(typeRef);
                         Objects.requireNonNull(result, "TPC-C scalar new-order-prologue response body unavailable");
-
-                        if (result.ok()) {
-                            if (context.partitionRemoteItems().isEmpty()) {
-                                // when all partition-local, epilogue is included in the prologue call, so we are done
-                                nextStage = Stage.DONE;
-                            } else {
-                                // With order ID, we can now prepare remote works.
-                                var orderId = result.wrapped().orderId();
-                                orderLines.addAll(result.wrapped().partitionLocalOrderLines());
-
-                                int warehouseId = context.warehouseId();
-                                int districtId = context.districtId();
-                                remotePartitionWorks = new ArrayList<>();
-                                for (var entry : context.partitionRemoteItems().entrySet()) {
-                                    NewOrder.PartitionWork partitionWork = new NewOrder.PartitionWork(warehouseId,
-                                            districtId, orderId, entry.getKey(), entry.getValue());
-                                    remotePartitionWorks.add(partitionWork);
-                                }
-
-                                nextStage = Stage.REMOTE;
-                            }
-                        } else {
-                            nextStage = Stage.DONE;
-                        }
-
                         if (!result.ok()) {
                             throw new ScalarDbUserAbortException("TPC-C failed to perform new order prologue");
+                        }
+
+                        if (context.partitionRemoteItems().isEmpty()) {
+                            // when all partition-local, epilogue is included in the prologue call, so we are done
+                            nextStage = Stage.DONE;
+                        } else {
+                            // With order ID, we can now prepare remote works.
+                            var orderId = result.wrapped().orderId();
+                            orderLines.addAll(result.wrapped().partitionLocalOrderLines());
+
+                            int warehouseId = context.warehouseId();
+                            int districtId = context.districtId();
+                            remotePartitionWorks = new ArrayList<>();
+                            for (var entry : context.partitionRemoteItems().entrySet()) {
+                                NewOrder.PartitionWork partitionWork = new NewOrder.PartitionWork(warehouseId,
+                                        districtId, orderId, entry.getKey(), entry.getValue());
+                                remotePartitionWorks.add(partitionWork);
+                            }
+
+                            nextStage = Stage.REMOTE;
                         }
 
                         return callPg ? DbType.PG : DbType.MySQL;
@@ -148,19 +144,14 @@ public class TpccScalarPgService extends TpccScalarBranchService {
                         };
                         result = client.post().uri(url).body(req).retrieve().body(typeRef);
                         Objects.requireNonNull(result, "TPC-C scalar new-order-remote response body unavailable");
-
-                        if (result.ok()) {
-                            orderLines.addAll(result.wrapped());
-                            nextPartitionWork++;
-                            if (nextPartitionWork == remotePartitionWorks.size()) {
-                                nextStage = Stage.EPILOGUE;
-                            }
-                        } else {
-                            nextStage = Stage.DONE;
-                        }
-
                         if (!result.ok()) {
                             throw new ScalarDbUserAbortException("TPC-C failed to perform new order remote");
+                        }
+
+                        orderLines.addAll(result.wrapped());
+                        nextPartitionWork++;
+                        if (nextPartitionWork == remotePartitionWorks.size()) {
+                            nextStage = Stage.EPILOGUE;
                         }
 
                         return callPg ? DbType.PG : DbType.MySQL;
@@ -174,6 +165,9 @@ public class TpccScalarPgService extends TpccScalarBranchService {
                         var req = new WithTxnId<>(new NewOrder.NewOrderEndRequest(context, orderLines), txnId);
                         result = client.post().uri(url).body(req).retrieve().body(WithOkIndicator.VOID_TYPE_REF);
                         Objects.requireNonNull(result, "TPC-C scalar new-order-epilogue response body unavailable");
+                        if (!result.ok()) {
+                            throw new ScalarDbUserAbortException("TPC-C failed to perform new order remote");
+                        }
 
                         nextStage = Stage.DONE;
                         return callPg ? DbType.PG : DbType.MySQL;
@@ -186,5 +180,92 @@ public class TpccScalarPgService extends TpccScalarBranchService {
         };
     }
 
+    private ScalarTxnTemplate.Callback genPayment(Setup setup) {
+        int warehouseId = setup.worker().warehouseId();
+        int numWarehouses = setup.workload().numWarehouses();
+        int numPartitions = setup.workload().numPartitions();
+        int pgPercentage = setup.workload().pgPercentage();
+        int partitionId = getPartitionId(warehouseId, numPartitions);
+
+        return new ScalarTxnTemplate.Callback() {
+            Payment.Context context = Payment.makeContext(warehouseId, numWarehouses, numPartitions);
+            Stage nextStage = Stage.PROLOGUE;
+
+            @Override
+            public boolean hasNext() {
+                return nextStage != Stage.DONE;
+            }
+
+            @Override
+            public DbType doNext(String txnId) throws ScalarDbUserAbortException {
+                switch (nextStage) {
+                    case PROLOGUE -> {
+                        boolean callPg = atPg(partitionId, numPartitions, pgPercentage);
+                        String url = callPg ? "/tpcc/scalar/pg/payment-prologue" : "/tpcc/scalar/mysql/payment-prologue";
+                        RestClient client = callPg ? pgRestClient : mysqlRestClient;
+
+                        WithOkIndicator<Payment.Context> result;
+                        var req = new WithTxnId<>(context, txnId);
+                        var typeRef = new ParameterizedTypeReference<WithOkIndicator<Payment.Context>>() {
+                        };
+                        result = client.post().uri(url).body(req).retrieve().body(typeRef);
+                        Objects.requireNonNull(result, "TPC-C scalar payment-prologue response body unavailable");
+                        if (!result.ok()) {
+                            throw new ScalarDbUserAbortException("TPC-C failed to perform payment prologue");
+                        }
+
+                        if (context.isPartitionLocalCustomer()) {
+                            // when local, handle customer & epilogue is included in the prologue call, so we are done
+                            nextStage = Stage.DONE;
+                        } else {
+                            context = result.wrapped();  // assign after checking partition-locality!
+                            nextStage = Stage.REMOTE;
+                        }
+
+                        return callPg ? DbType.PG : DbType.MySQL;
+                    }
+                    case REMOTE -> {
+                        boolean callPg = atPg(context.customerPartitionId, numPartitions, pgPercentage);
+                        String url = callPg ? "/tpcc/scalar/pg/payment-remote" : "/tpcc/scalar/mysql/payment-remote";
+                        RestClient client = callPg ? pgRestClient : mysqlRestClient;
+
+                        WithOkIndicator<Payment.Context> result;
+                        var req = new WithTxnId<>(context, txnId);
+                        var typeRef = new ParameterizedTypeReference<WithOkIndicator<Payment.Context>>() {
+                        };
+                        result = client.post().uri(url).body(req).retrieve().body(typeRef);
+                        Objects.requireNonNull(result, "TPC-C scalar payment-remote response body unavailable");
+                        if (!result.ok()) {
+                            throw new ScalarDbUserAbortException("TPC-C failed to perform payment remote");
+                        }
+
+                        context = result.wrapped();
+                        nextStage = Stage.EPILOGUE;
+
+                        return callPg ? DbType.PG : DbType.MySQL;
+                    }
+                    case EPILOGUE -> {
+                        boolean callPg = atPg(partitionId, numPartitions, pgPercentage);
+                        String url = callPg ? "/tpcc/scalar/pg/payment-epilogue" : "/tpcc/scalar/mysql/payment-epilogue";
+                        RestClient client = callPg ? pgRestClient : mysqlRestClient;
+
+                        WithOkIndicator<Void> result;
+                        var req = new WithTxnId<>(context, txnId);
+                        result = client.post().uri(url).body(req).retrieve().body(WithOkIndicator.VOID_TYPE_REF);
+                        Objects.requireNonNull(result, "TPC-C scalar payment-epilogue response body unavailable");
+                        if (!result.ok()) {
+                            throw new ScalarDbUserAbortException("TPC-C failed to perform payment epilogue");
+                        }
+
+                        nextStage = Stage.DONE;
+                        return callPg ? DbType.PG : DbType.MySQL;
+                    }
+                    default -> throw new IllegalStateException("Unexpected value: " + nextStage);
+                }
+            }
+
+            enum Stage {PROLOGUE, REMOTE, EPILOGUE, DONE}
+        };
+    }
 
 }

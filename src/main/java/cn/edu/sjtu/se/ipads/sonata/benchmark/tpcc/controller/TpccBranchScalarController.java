@@ -8,6 +8,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.scalar.TpccScal
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.scalar.TpccScalarMysqlService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.scalar.TpccScalarPgService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import com.scalar.db.exception.transaction.TransactionException;
 import com.scalar.db.schemaloader.SchemaLoaderException;
@@ -66,6 +67,21 @@ public class TpccBranchScalarController {
     @PostMapping("/new-order-epilogue")
     public WithOkIndicator<Void> newOrderEpilogue(@RequestBody WithTxnId<NewOrder.NewOrderEndRequest> req) {
         return service.newOrderEpilogue(req);
+    }
+
+    @PostMapping("/payment-prologue")
+    public WithOkIndicator<Payment.Context> paymentPrologue(@RequestBody WithTxnId<Payment.Context> req) {
+        return service.paymentPrologue(req);
+    }
+
+    @PostMapping("/payment-remote")
+    public WithOkIndicator<Payment.Context> paymentRemote(@RequestBody WithTxnId<Payment.Context> req) {
+        return service.paymentRemote(req);
+    }
+
+    @PostMapping("/payment-epilogue")
+    public WithOkIndicator<Void> paymentEpilogue(@RequestBody WithTxnId<Payment.Context> req) {
+        return service.paymentEpilogue(req);
     }
 
     @RestController

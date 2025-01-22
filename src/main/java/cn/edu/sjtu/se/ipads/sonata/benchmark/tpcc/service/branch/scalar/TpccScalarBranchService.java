@@ -1,6 +1,5 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.scalar;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.scalar.WithOkIndicator;
 import cn.edu.sjtu.se.ipads.sonata.baselines.scalar.WithTxnId;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
@@ -10,7 +9,9 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.Restorer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.ScalarLoader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar.ScalarNewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar.ScalarPayment;
 import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
 import com.scalar.db.exception.transaction.TransactionException;
@@ -28,15 +29,17 @@ public class TpccScalarBranchService extends OutboundService {
     private final ScalarLoader loader;
 
     private final ScalarNewOrder newOrder;
+    private final ScalarPayment payment;
 
     public TpccScalarBranchService(Dumper dumper, Restorer restorer, DistributedTransactionManager manager,
-            Properties dbProps, Path tpccSchemaPath, DbType dbType,
+            Properties dbProps, Path tpccSchemaPath,
             TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager) {
         this.dumper = dumper;
         this.restorer = restorer;
         loader = new ScalarLoader(manager, dbProps, tpccSchemaPath);
 
-        newOrder = new ScalarNewOrder(dbType, twoPhaseCommitTransactionManager);
+        newOrder = new ScalarNewOrder(twoPhaseCommitTransactionManager);
+        payment = new ScalarPayment(twoPhaseCommitTransactionManager);
     }
 
     public void init(int whCount, boolean skipItemLoad, int concurrency) throws SchemaLoaderException {
@@ -67,19 +70,19 @@ public class TpccScalarBranchService extends OutboundService {
         try {
             result = newOrder.prologue(req.txnId(), context);
         } catch (ItemNotFoundException | TransactionException e) {
-            return new WithOkIndicator<>(null, false);
+            return WithOkIndicator.fail();
         }
 
         if (context.partitionRemoteItems().isEmpty()) {
             try {
                 newOrder.epilogue(req.txnId(), context, result.partitionLocalOrderLines());
             } catch (TransactionException e) {
-                return new WithOkIndicator<>(null, false);
+                return WithOkIndicator.fail();
             }
-            return new WithOkIndicator<>(null, true);  // reduce unnecessary serialization
+            return WithOkIndicator.okWith(null);  // reduce unnecessary serialization
         }
 
-        return new WithOkIndicator<>(result, true);
+        return WithOkIndicator.okWith(result);
     }
 
     public WithOkIndicator<List<OrderLine>> newOrderRemote(WithTxnId<NewOrder.PartitionWork> req) {
@@ -89,11 +92,10 @@ public class TpccScalarBranchService extends OutboundService {
         var items = req.wrapped().warehouseItems();
 
         try {
-            return new WithOkIndicator<>(
-                    newOrder.handlePartitionItems(req.txnId(), orderWarehouseId, orderDistrictId, orderId, items),
-                    true);
+            return WithOkIndicator.okWith(
+                    newOrder.handlePartitionItems(req.txnId(), orderWarehouseId, orderDistrictId, orderId, items));
         } catch (ItemNotFoundException | TransactionException e) {
-            return new WithOkIndicator<>(null, false);
+            return WithOkIndicator.fail();
         }
     }
 
@@ -101,9 +103,42 @@ public class TpccScalarBranchService extends OutboundService {
         try {
             newOrder.epilogue(req.txnId(), req.wrapped().context(), req.wrapped().orderLines());
         } catch (TransactionException e) {
-            return new WithOkIndicator<>(null, false);
+            return WithOkIndicator.fail();
         }
-        return new WithOkIndicator<>(null, true);
+        return WithOkIndicator.okWith(null);
+    }
+
+    public WithOkIndicator<Payment.Context> paymentPrologue(WithTxnId<Payment.Context> req) {
+        var context = req.wrapped();
+        try {
+            context = payment.prologue(req.txnId(), context);
+            if (context.isPartitionLocalCustomer()) {
+                context = payment.handleCustomer(req.txnId(), context);
+                payment.epilogue(req.txnId(), context);
+                return WithOkIndicator.okWith(null);  // reduce unnecessary serialization
+            }
+        } catch (TransactionException e) {
+            return WithOkIndicator.fail();
+        }
+
+        return WithOkIndicator.okWith(context);
+    }
+
+    public WithOkIndicator<Payment.Context> paymentRemote(WithTxnId<Payment.Context> req) {
+        try {
+            return WithOkIndicator.okWith(payment.handleCustomer(req.txnId(), req.wrapped()));
+        } catch (TransactionException e) {
+            return WithOkIndicator.fail();
+        }
+    }
+
+    public WithOkIndicator<Void> paymentEpilogue(WithTxnId<Payment.Context> req) {
+        try {
+            payment.epilogue(req.txnId(), req.wrapped());
+            return WithOkIndicator.okWith(null);
+        } catch (TransactionException e) {
+            return WithOkIndicator.fail();
+        }
     }
 
 }

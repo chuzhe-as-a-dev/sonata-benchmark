@@ -1,7 +1,6 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.scalar;
 
 import cn.edu.sjtu.se.ipads.sonata.Routines;
-import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.MysqlScalarDumper;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.MysqlScalarRestorer;
 import com.scalar.db.api.DistributedTransactionManager;
@@ -26,7 +25,7 @@ public class TpccScalarMysqlService extends TpccScalarBranchService {
             @Qualifier("mysqlScalarProps") Properties dbProps, Path tpccSchemaPath,
             @Qualifier("mysqlScalar2pcManager") TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager,
             MysqlScalarDumper dumper, MysqlScalarRestorer restorer) {
-        super(dumper, restorer, manager, dbProps, tpccSchemaPath, DbType.MySQL, twoPhaseCommitTransactionManager);
+        super(dumper, restorer, manager, dbProps, tpccSchemaPath, twoPhaseCommitTransactionManager);
         jdbcClient = JdbcClient.create(dataSource);
     }
 
