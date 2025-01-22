@@ -50,6 +50,12 @@ def reset_and_dump(**kwargs):
         raise Exception("warehouses parameter is required")
     if "mode" not in kwargs:
         raise Exception("mode parameter is required")
+    
+    # These are meaningful only for SCALAR; other modes ignore them
+    if "skipItemLoad" not in kwargs:
+        kwargs["skipItemLoad"] = False
+    if "concurrency" not in kwargs:
+        kwargs["concurrency"] = 32
 
     print("Resetting and dumping DB... ", end="")
     response = requests.post(URL_PREFIX + "/reset-and-dump", data={k: str(v) for k, v in kwargs.items()})
