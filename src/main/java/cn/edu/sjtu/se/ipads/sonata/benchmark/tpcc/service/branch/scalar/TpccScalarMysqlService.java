@@ -56,4 +56,12 @@ public class TpccScalarMysqlService extends TpccScalarBranchService {
         Routines.cleanMysqlBinLogs(jdbcClient);
     }
 
+    @Override
+    public void clearTables() throws SchemaLoaderException {
+        super.clearTables();
+
+        Routines.cleanMysqlXaTxns(jdbcClient);
+        Routines.cleanMysqlBinLogs(jdbcClient);
+    }
+
 }
