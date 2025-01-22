@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
 
-import common
 import requests
 
+import common
 
-URL = "http://localhost:4778/micro/run"
+URL_PREFIX = "http://localhost:4778/micro"
 
 
 @common.retry_once
-def drop(tables: int, tableSize: int):
+def drop(**kwargs):
+    required = ["tables", "tableSize", "mode"]
+    for key in kwargs:
+        if key not in required:
+            raise Exception(f"{key} is required")
+    if "drop" not in kwargs:
+        kwargs["drop"] = True
+
     print("Dropping tables... ", end="")
     response = requests.post(
-        "http://localhost:4778/micro/init",
-        data={"tables": str(tables), "tableSize": str(tableSize), "drop": "true"},
+        URL_PREFIX + "/init",
+        data={k: str(v) for k, v in kwargs.items()},
     )
     if response.status_code != 200:
         print("Drop failed with status code", response.status_code)
@@ -87,137 +94,4 @@ if __name__ == "__main__":
     #         }
     #         variants.append((config, lambda: drop(2, int(s))))
 
-    # # [只测了30s] write conflicts, ticket
-    # for s, c in [
-    #     (1e5, [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20]),
-    #     (1e4, [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20]),
-    #     (1e3, [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20]),
-    #     (1e2, [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20]), # 测过1遍120s
-    # ]:
-    #     for m in ["TICKET"]:  # "LOCAL_TXN", "GLOBAL_TXN",
-    #         config = {
-    #             "mode": ("Mode", [m]),
-    #             "branchesPerTxn": ("Branches", [2]),
-    #             "readsPerBranch": ("Reads", [6]),
-    #             "writesPerBranch": ("Writes", [6]),
-    #             "pgPercentage": ("PG %", [50]),
-    #             "tableSize": ("Table Size", [int(s)]),
-    #             "concurrency": ("Concurrency", c),
-    #         }
-    #         variants.append((config, lambda: drop(2, int(s))))
-
-    # [现在的数据只测了30s] write conflicts, others
-    for s, c in [
-        # (1e5, [1, 20, 40, 60, 80, 100, 120, 140]),
-        # (1e4, [1, 20, 40, 60, 80, 100, 120, 140]),
-        # (1e3, [1, 10, 20, 30, 40, 50, 60, 70, 80]),  # local/sonata已经测了1遍120s，暂时忽略了
-        (1e2, range(1, 17)),  # 都测过1遍120s
-    ]:
-        for m in ["GLOBAL_TXN"]:  # , "TICKET", , "GLOBAL_TXN", "LOCAL_TXN"
-            config = {
-                "mode": ("Mode", [m]),
-                "branchesPerTxn": ("Branches", [2]),
-                "readsPerBranch": ("Reads", [6]),
-                "writesPerBranch": ("Writes", [6]),
-                "pgPercentage": ("PG %", [50]),
-                "tableSize": ("Table Size", [int(s)]),
-                "concurrency": ("Concurrency", c),
-            }
-            variants.append((config, lambda: drop(2, int(s))))
-
-    # # [现在的数据只测了30s] single-branch, epoxy, mysql, wo
-    # config = {
-    #     "mode": ("Mode", ["EPOXY"]),
-    #     "branchesPerTxn": ("Branches", [1]),
-    #     "readsPerBranch": ("Reads", [0]),
-    #     "writesPerBranch": ("Writes", [12]),
-    #     "pgPercentage": ("PG %", [0]),
-    #     "concurrency": ("Concurrency", [1, 20, 40, 60, 80, 100]),
-    # }
-    # variants.append((config, lambda: drop(1, 1000000)))
-
-    # # [现在的数据只测了30s] single-branch, epoxy, mysql, ro/rw
-    # for w in [0, 4, 8]:
-    #     config = {
-    #         "mode": ("Mode", ["EPOXY"]),
-    #         "branchesPerTxn": ("Branches", [1]),
-    #         "readsPerBranch": ("Reads", [12 - w]),
-    #         "writesPerBranch": ("Writes", [w]),
-    #         "pgPercentage": ("PG %", [0]),
-    #         "concurrency": ("Concurrency", [1, 5, 10, 15, 20, 25, 30, 35, 40]),
-    #     }
-    #     variants.append((config, lambda: drop(1, 1000000)))
-
-    # # [现在的数据只测了30s] single-branch, epoxy, pg
-    # for w in [0, 4, 8, 12]:
-    #     config = {
-    #         "mode": ("Mode", ["EPOXY"]),
-    #         "branchesPerTxn": ("Branches", [1]),
-    #         "readsPerBranch": ("Reads", [12 - w]),
-    #         "writesPerBranch": ("Writes", [w]),
-    #         "pgPercentage": ("PG %", [100]),
-    #         "concurrency": ("Concurrency", [1, 20, 40, 60, 80, 100]),
-    #     }
-    #     variants.append((config, lambda: drop(1, 1000000)))
-
-    # # [现在的数据只测了30s] single-branch, all others
-    # for w in [0, 4, 8, 12]:
-    #     for m in ["LOCAL_TXN", "GLOBAL_TXN", "TICKET"]:
-    #         config = {
-    #             "mode": ("Mode", [m]),
-    #             "branchesPerTxn": ("Branches", [1]),
-    #             "readsPerBranch": ("Reads", [12 - w]),
-    #             "writesPerBranch": ("Writes", [w]),
-    #             "pgPercentage": ("PG %", [0, 100]),
-    #             "concurrency": ("Concurrency", [1, 20, 40, 60, 80, 100]),
-    #         }
-    #         variants.append((config, lambda: drop(1, 1000000)))
-
-    # ---------------- sonata
-
-    # # [30s 1遍] single-branch
-    # for w in [0, 4, 8, 12]:
-    #     for m in ["GLOBAL_TXN"]:
-    #         config = {
-    #             "mode": ("Mode", [m]),
-    #             "branchesPerTxn": ("Branches", [1]),
-    #             "readsPerBranch": ("Reads", [12 - w]),
-    #             "writesPerBranch": ("Writes", [w]),
-    #             "pgPercentage": ("PG %", [0, 100]),
-    #             "concurrency": ("Concurrency", [1, 20, 40, 60, 80, 100]),
-    #         }
-    #         variants.append((config, lambda: drop(1, 1000000)))
-
-    # # [30s 1遍] various branches, all others
-    # for b in [2, 4, 6, 8]:
-    #     for m in ["GLOBAL_TXN"]:
-    #         config = {
-    #             "mode": ("Mode", [m]),
-    #             "branchesPerTxn": ("Branches", [b]),
-    #             "readsPerBranch": ("Reads", [6]),
-    #             "writesPerBranch": ("Writes", [6]),
-    #             "pgPercentage": ("PG %", [50]),
-    #             "concurrency": ("Concurrency", [1, 20, 40, 60, 80, 100, 120, 140]),
-    #         }
-    #         variants.append((config, lambda: drop(b, 1000000)))
-
-    # # [30s 1遍] write conflicts
-    # for s, c in [
-    #     (1e5, [1, 20, 40, 60, 80, 100, 120, 140]),
-    #     (1e4, [1, 20, 40, 60, 80, 100, 120, 140]),
-    #     (1e3, [1, 10, 20, 30, 40, 50, 60, 70, 80]),
-    #     (1e2, [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20]),
-    # ]:
-    #     for m in ["GLOBAL_TXN"]:
-    #         config = {
-    #             "mode": ("Mode", [m]),
-    #             "branchesPerTxn": ("Branches", [2]),
-    #             "readsPerBranch": ("Reads", [6]),
-    #             "writesPerBranch": ("Writes", [6]),
-    #             "pgPercentage": ("PG %", [50]),
-    #             "tableSize": ("Table Size", [int(s)]),
-    #             "concurrency": ("Concurrency", c),
-    #         }
-    #         variants.append((config, lambda: drop(2, int(s))))
-
-    common.run_benchmark_suits_v2(URL, base_options, variants)
+    common.run_benchmark_suits_v2(URL_PREFIX + "/run", base_options, variants)

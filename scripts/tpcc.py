@@ -1,27 +1,22 @@
 #!/usr/bin/env python3
 
-import common
 import requests
 
+import common
 
-@common.retry_once
-def restore(warehouses: int):
-    print("Restoring DB... ", end="")
-    response = requests.post("http://localhost:4778/tpcc/restore", data={"warehouses": str(warehouses)})
-    if response.status_code != 200:
-        print("Restore failed with status code", response.status_code)
-        print(response.text)
-        return False
-    else:
-        print("Done!")
-        return True
+URL_PREFIX = "http://localhost:4778/tpcc"
 
 
 @common.retry_once
-def init(warehouses: int, clear_histories: bool = True):
+def init(**kwargs):
+    if "warehouses" not in kwargs:
+        raise Exception("warehouses parameter is required")
+    if "clearHistories" not in kwargs:
+        kwargs["clearHistories"] = True
+
     print("Initializing DB... ", end="")
-    response = requests.post("http://localhost:4778/tpcc/init",
-                             data={"warehouses": str(warehouses), "clearHistories": str(clear_histories)})
+    response = requests.post(URL_PREFIX + "/init",
+                             data={k: str(v) for k, v in kwargs.items()})
     if response.status_code != 200:
         print("Restore failed with status code", response.status_code)
         print(response.text)
@@ -32,9 +27,14 @@ def init(warehouses: int, clear_histories: bool = True):
 
 
 @common.retry_once
-def reset_and_dump(warehouses: int):
-    print("Resetting and dumping DB... ", end="")
-    response = requests.post("http://localhost:4778/tpcc/reset-and-dump", data={"warehouses": str(warehouses)})
+def restore(**kwargs):
+    if "warehouses" not in kwargs:
+        raise Exception("warehouses parameter is required")
+    if "mode" not in kwargs:
+        raise Exception("mode parameter is required")
+
+    print("Restoring DB... ", end="")
+    response = requests.post(URL_PREFIX + "/restore", data={k: str(v) for k, v in kwargs.items()})
     if response.status_code != 200:
         print("Restore failed with status code", response.status_code)
         print(response.text)
@@ -44,7 +44,23 @@ def reset_and_dump(warehouses: int):
         return True
 
 
-URL = "http://localhost:4778/tpcc/run"
+@common.retry_once
+def reset_and_dump(**kwargs):
+    if "warehouses" not in kwargs:
+        raise Exception("warehouses parameter is required")
+    if "mode" not in kwargs:
+        raise Exception("mode parameter is required")
+
+    print("Resetting and dumping DB... ", end="")
+    response = requests.post(URL_PREFIX + "/reset-and-dump", data={k: str(v) for k, v in kwargs.items()})
+    if response.status_code != 200:
+        print("Restore failed with status code", response.status_code)
+        print(response.text)
+        return False
+    else:
+        print("Done!")
+        return True
+
 
 if __name__ == "__main__":
     # A warm-up request to bypass Druid MySqlUtils concurrency bug...
@@ -73,7 +89,7 @@ if __name__ == "__main__":
     wh_4 = wh_2
     wh_10 = [2, 4, 6, 8, 10, 12, 16, 20, 30, 40, 50, 60, 70, 80]
     wh_40 = [2, 4, 6, 8, 10, 12, 16, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]
-    all_modes = ["LOCAL_TXN", "EPOXY", "GLOBAL_TXN", "TICKET"]
+    all_modes = ["LOCAL_TXN", "EPOXY", "GLOBAL_TXN", "TICKET", "SCALAR"]
 
     variants = []
 
@@ -95,4 +111,4 @@ if __name__ == "__main__":
     }
     variants.append((config, lambda: restore(40)))
 
-    common.run_benchmark_suits_v2(URL, base_options, variants)
+    common.run_benchmark_suits_v2(URL_PREFIX + "/run", base_options, variants)
