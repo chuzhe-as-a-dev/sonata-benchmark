@@ -21,11 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @SuppressWarnings("unused")
-public class TpccScalarBranchController {
+public class TpccBranchScalarController {
 
     protected final TpccScalarBranchService service;
 
-    public TpccScalarBranchController(TpccScalarBranchService service) {
+    public TpccBranchScalarController(TpccScalarBranchService service) {
         this.service = service;
     }
 
@@ -75,7 +75,7 @@ public class TpccScalarBranchController {
 
     @RestController
     @RequestMapping("/tpcc/scalar/mysql")
-    public static class Mysql extends TpccScalarBranchController {
+    public static class Mysql extends TpccBranchScalarController {
 
         public Mysql(TpccScalarMysqlService service) {
             super(service);
@@ -85,7 +85,7 @@ public class TpccScalarBranchController {
 
     @RestController
     @RequestMapping("/tpcc/scalar/pg")
-    public static class Pg extends TpccScalarBranchController {
+    public static class Pg extends TpccBranchScalarController {
 
         public Pg(TpccScalarPgService service) {
             super(service);

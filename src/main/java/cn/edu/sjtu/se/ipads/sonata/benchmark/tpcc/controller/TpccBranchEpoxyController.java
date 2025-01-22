@@ -18,10 +18,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @SuppressWarnings("unused")
-public class TpccEpoxyBranchController {
+public class TpccBranchEpoxyController {
     protected final TpccEpoxyBranchService service;
 
-    public TpccEpoxyBranchController(TpccEpoxyBranchService service) {
+    public TpccBranchEpoxyController(TpccEpoxyBranchService service) {
         this.service = service;
     }
 
@@ -99,7 +99,7 @@ public class TpccEpoxyBranchController {
 
     @RestController
     @RequestMapping("/tpcc/epoxy/mysql")
-    public static class Mysql extends TpccEpoxyBranchController {
+    public static class Mysql extends TpccBranchEpoxyController {
 
         public Mysql(TpccEpoxyMysqlService service) {
             super(service);
@@ -109,7 +109,7 @@ public class TpccEpoxyBranchController {
 
     @RestController
     @RequestMapping("/tpcc/epoxy/pg")
-    public static class Pg extends TpccEpoxyBranchController {
+    public static class Pg extends TpccBranchEpoxyController {
 
         public Pg(TpccEpoxyPgService service) {
             super(service);
