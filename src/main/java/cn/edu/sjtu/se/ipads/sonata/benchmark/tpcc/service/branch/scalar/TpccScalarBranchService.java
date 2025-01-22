@@ -11,12 +11,9 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.ScalarLoader;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar.ScalarNewOrder;
-import cn.edu.sjtu.se.ipads.sonata.exception.UserAbortException;
 import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
-import com.scalar.db.exception.transaction.CrudException;
 import com.scalar.db.exception.transaction.TransactionException;
-import com.scalar.db.exception.transaction.TransactionNotFoundException;
 import com.scalar.db.schemaloader.SchemaLoaderException;
 
 import java.io.IOException;
@@ -64,26 +61,28 @@ public class TpccScalarBranchService extends OutboundService {
         loader.clearTables();
     }
 
-    public WithOkIndicator<NewOrder.PrologueResult> newOrderPrologue(
-            WithTxnId<NewOrder.Context> req) throws TransactionException {
+    public WithOkIndicator<NewOrder.PrologueResult> newOrderPrologue(WithTxnId<NewOrder.Context> req) {
         var context = req.wrapped();
         NewOrder.PrologueResult result;
         try {
             result = newOrder.prologue(req.txnId(), context);
-        } catch (ItemNotFoundException e) {
-            throw new UserAbortException("Abort due to invalid TPC-C item ID", e);
+        } catch (ItemNotFoundException | TransactionException e) {
+            return new WithOkIndicator<>(null, false);
         }
 
         if (context.partitionRemoteItems().isEmpty()) {
-            newOrder.epilogue(req.txnId(), context, result.partitionLocalOrderLines());
-            return null;  // reduce unnecessary serialization
+            try {
+                newOrder.epilogue(req.txnId(), context, result.partitionLocalOrderLines());
+            } catch (TransactionException e) {
+                return new WithOkIndicator<>(null, false);
+            }
+            return new WithOkIndicator<>(null, true);  // reduce unnecessary serialization
         }
 
         return new WithOkIndicator<>(result, true);
     }
 
-    public WithOkIndicator<List<OrderLine>> newOrderRemote(
-            WithTxnId<NewOrder.PartitionWork> req) throws TransactionException {
+    public WithOkIndicator<List<OrderLine>> newOrderRemote(WithTxnId<NewOrder.PartitionWork> req) {
         int orderWarehouseId = req.wrapped().orderWarehouseId();
         int orderDistrictId = req.wrapped().orderDistrictId();
         int orderId = req.wrapped().orderId();
@@ -93,14 +92,17 @@ public class TpccScalarBranchService extends OutboundService {
             return new WithOkIndicator<>(
                     newOrder.handlePartitionItems(req.txnId(), orderWarehouseId, orderDistrictId, orderId, items),
                     true);
-        } catch (ItemNotFoundException e) {
-            throw new UserAbortException("Abort due to invalid TPC-C item ID", e);
+        } catch (ItemNotFoundException | TransactionException e) {
+            return new WithOkIndicator<>(null, false);
         }
     }
 
-    public WithOkIndicator<Void> newOrderEpilogue(
-            WithTxnId<NewOrder.NewOrderEndRequest> req) throws TransactionNotFoundException, CrudException {
-        newOrder.epilogue(req.txnId(), req.wrapped().context(), req.wrapped().orderLines());
+    public WithOkIndicator<Void> newOrderEpilogue(WithTxnId<NewOrder.NewOrderEndRequest> req) {
+        try {
+            newOrder.epilogue(req.txnId(), req.wrapped().context(), req.wrapped().orderLines());
+        } catch (TransactionException e) {
+            return new WithOkIndicator<>(null, false);
+        }
         return new WithOkIndicator<>(null, true);
     }
 

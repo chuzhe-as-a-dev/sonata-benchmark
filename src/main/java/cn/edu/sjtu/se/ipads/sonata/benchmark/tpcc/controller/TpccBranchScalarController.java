@@ -9,9 +9,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.scalar.TpccScal
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service.branch.scalar.TpccScalarPgService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
-import com.scalar.db.exception.transaction.CrudException;
 import com.scalar.db.exception.transaction.TransactionException;
-import com.scalar.db.exception.transaction.TransactionNotFoundException;
 import com.scalar.db.schemaloader.SchemaLoaderException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -56,20 +54,17 @@ public class TpccBranchScalarController {
     }
 
     @PostMapping("/new-order-prologue")
-    public WithOkIndicator<NewOrder.PrologueResult> newOrderPrologue(
-            @RequestBody WithTxnId<NewOrder.Context> req) throws TransactionException {
+    public WithOkIndicator<NewOrder.PrologueResult> newOrderPrologue(@RequestBody WithTxnId<NewOrder.Context> req) {
         return service.newOrderPrologue(req);
     }
 
     @PostMapping("/new-order-remote")
-    public WithOkIndicator<List<OrderLine>> newOrderRemote(
-            @RequestBody WithTxnId<NewOrder.PartitionWork> req) throws TransactionException {
+    public WithOkIndicator<List<OrderLine>> newOrderRemote(@RequestBody WithTxnId<NewOrder.PartitionWork> req) {
         return service.newOrderRemote(req);
     }
 
     @PostMapping("/new-order-epilogue")
-    public WithOkIndicator<Void> newOrderEpilogue(
-            @RequestBody WithTxnId<NewOrder.NewOrderEndRequest> req) throws TransactionNotFoundException, CrudException {
+    public WithOkIndicator<Void> newOrderEpilogue(@RequestBody WithTxnId<NewOrder.NewOrderEndRequest> req) {
         return service.newOrderEpilogue(req);
     }
 
