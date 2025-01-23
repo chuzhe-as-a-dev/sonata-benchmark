@@ -36,17 +36,17 @@ public class TpccScalarBranchService extends OutboundService {
 
 
     public TpccScalarBranchService(Dumper dumper, Restorer restorer, DistributedTransactionManager manager,
-            Properties dbProps, Path tpccSchemaPath, DistributedTransactionManager transactionManager,
+            Properties dbProps, Path tpccSchemaPath,
             TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager) {
         this.dumper = dumper;
         this.restorer = restorer;
         loader = new ScalarLoader(manager, dbProps, tpccSchemaPath);
 
-        newOrder = new ScalarNewOrder(transactionManager, twoPhaseCommitTransactionManager);
-        payment = new ScalarPayment(transactionManager, twoPhaseCommitTransactionManager);
-        orderStatus = new ScalarOrderStatus(transactionManager, twoPhaseCommitTransactionManager);
-        delivery = new ScalarDelivery(transactionManager, twoPhaseCommitTransactionManager);
-        stockLevel = new ScalarStockLevel(transactionManager, twoPhaseCommitTransactionManager);
+        newOrder = new ScalarNewOrder(twoPhaseCommitTransactionManager);
+        payment = new ScalarPayment(twoPhaseCommitTransactionManager);
+        orderStatus = new ScalarOrderStatus(twoPhaseCommitTransactionManager);
+        delivery = new ScalarDelivery(twoPhaseCommitTransactionManager);
+        stockLevel = new ScalarStockLevel(twoPhaseCommitTransactionManager);
     }
 
     public void init(int whCount, boolean skipItemLoad, int concurrency) throws SchemaLoaderException {
@@ -148,31 +148,16 @@ public class TpccScalarBranchService extends OutboundService {
         }
     }
 
-    public boolean orderStatus(int req) {
-        try {
-            orderStatus.run(req);
-            return true;
-        } catch (TransactionException e) {
-            return false;
-        }
+    public boolean orderStatus(int req) throws TransactionException {
+        return orderStatus.run(req);
     }
 
-    public boolean delivery(int req) {
-        try {
-            delivery.run(req);
-            return true;
-        } catch (TransactionException e) {
-            return false;
-        }
+    public boolean delivery(int req) throws TransactionException {
+        return delivery.run(req);
     }
 
-    public boolean stockLevel(Setup.Worker req) {
-        try {
-            stockLevel.run(req);
-            return true;
-        } catch (TransactionException e) {
-            return false;
-        }
+    public boolean stockLevel(Setup.Worker req) throws TransactionException {
+        return stockLevel.run(req);
     }
 
 }

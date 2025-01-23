@@ -86,17 +86,17 @@ public class TpccBranchScalarController {
     }
 
     @PostMapping("/order-status")
-    public boolean orderStatus(@RequestBody int req) {
+    public boolean orderStatus(@RequestBody int req) throws TransactionException {
         return service.orderStatus(req);
     }
 
     @PostMapping("/delivery")
-    public boolean delivery(@RequestBody int req) {
+    public boolean delivery(@RequestBody int req) throws TransactionException {
         return service.delivery(req);
     }
 
     @PostMapping("/stock-level")
-    public boolean stockLevel(@RequestBody Setup.Worker req) {
+    public boolean stockLevel(@RequestBody Setup.Worker req) throws TransactionException {
         return service.stockLevel(req);
     }
 

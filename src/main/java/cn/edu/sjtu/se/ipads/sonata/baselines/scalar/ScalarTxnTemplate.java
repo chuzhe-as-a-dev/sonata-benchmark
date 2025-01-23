@@ -23,8 +23,7 @@ public class ScalarTxnTemplate extends OutboundService {
 
     protected final TwoPhaseCommitTransactionManager manager;
 
-    public ScalarTxnTemplate(
-            @Qualifier("pgScalar2pcManager") TwoPhaseCommitTransactionManager manager) {
+    public ScalarTxnTemplate(@Qualifier("pgScalar2pcManager") TwoPhaseCommitTransactionManager manager) {
         this.manager = manager;
     }
 

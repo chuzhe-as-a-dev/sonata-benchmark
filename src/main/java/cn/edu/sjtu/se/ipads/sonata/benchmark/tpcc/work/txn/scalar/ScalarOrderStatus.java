@@ -2,9 +2,8 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.TpccUtil;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.*;
-import com.scalar.db.api.DistributedTransaction;
-import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.Result;
+import com.scalar.db.api.TwoPhaseCommitTransaction;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
 import com.scalar.db.exception.transaction.TransactionException;
 
@@ -14,60 +13,59 @@ import java.util.Optional;
 
 public class ScalarOrderStatus extends ScalarTransaction {
 
-    public ScalarOrderStatus(DistributedTransactionManager distributedTransactionManager,
-            TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager) {
-        super(distributedTransactionManager, twoPhaseCommitTransactionManager);
+    public ScalarOrderStatus(TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager) {
+        super(twoPhaseCommitTransactionManager);
     }
 
-    public void run(int warehouseId) throws TransactionException {
-        DistributedTransaction transaction = beginLocal();
-
-        int districtId = TpccUtil.randomInt(1, Warehouse.DISTRICTS);
-        boolean byLastName = TpccUtil.randomInt(1, 100) <= 60;
-        int customerId;
-        if (byLastName) {
-            String lastName = TpccUtil.getNonUniformRandomLastNameForRun();
-            if (useTableIndex) {
-                customerId = TpccUtil.getCustomerIdByTableIndex(transaction, warehouseId, districtId, lastName);
+    public boolean run(int warehouseId) throws TransactionException {
+        return runLocally(transaction -> {
+            int districtId = TpccUtil.randomInt(1, Warehouse.DISTRICTS);
+            boolean byLastName = TpccUtil.randomInt(1, 100) <= 60;
+            int customerId;
+            if (byLastName) {
+                String lastName = TpccUtil.getNonUniformRandomLastNameForRun();
+                if (useTableIndex) {
+                    customerId = TpccUtil.getCustomerIdByTableIndex(transaction, warehouseId, districtId, lastName);
+                } else {
+                    customerId = TpccUtil.getCustomerIdBySecondaryIndex(transaction, warehouseId, districtId, lastName);
+                }
             } else {
-                customerId = TpccUtil.getCustomerIdBySecondaryIndex(transaction, warehouseId, districtId, lastName);
+                customerId = TpccUtil.getCustomerId();
             }
-        } else {
-            customerId = TpccUtil.getCustomerId();
-        }
 
-        // Get customer
-        Optional<Result> result = transaction.get(Customer.createGet(warehouseId, districtId, customerId));
-        if (!result.isPresent()) {
-            throw new TransactionException("Customer not found", transaction.getId());
-        }
+            // Get customer
+            Optional<Result> result = transaction.get(Customer.createGet(warehouseId, districtId, customerId));
+            if (!result.isPresent()) {
+                throw new TransactionException("Customer not found", transaction.getId());
+            }
 
-        // Find the last order of the customer
-        int orderId;
-        if (useTableIndex) {
-            orderId = getOrderIdByTableIndex(transaction, warehouseId, districtId, customerId);
-        } else {
-            orderId = getOrderIdBySecondaryIndex(transaction, warehouseId, districtId, customerId);
-        }
+            // Find the last order of the customer
+            int orderId;
+            if (useTableIndex) {
+                orderId = getOrderIdByTableIndex(transaction, warehouseId, districtId, customerId);
+            } else {
+                orderId = getOrderIdBySecondaryIndex(transaction, warehouseId, districtId, customerId);
+            }
 
-        // Get order
-        result = transaction.get(Order.createGet(warehouseId, districtId, orderId));
-        if (!result.isPresent()) {
-            throw new TransactionException("Order not found", transaction.getId());
-        }
+            // Get order
+            result = transaction.get(Order.createGet(warehouseId, districtId, orderId));
+            if (!result.isPresent()) {
+                throw new TransactionException("Order not found", transaction.getId());
+            }
 
-        // Get order-line
-        List<Result> orderLines = transaction.scan(OrderLine.createScan(warehouseId, districtId, orderId));
-        orderLines.forEach(line -> {
-            int supplyWarehouseId = line.getValue(OrderLine.KEY_SUPPLY_W_ID).get().getAsInt();
-            int itemId = line.getValue(OrderLine.KEY_ITEM_ID).get().getAsInt();
-            int quantity = line.getValue(OrderLine.KEY_QUANTITY).get().getAsInt();
-            double amount = line.getValue(OrderLine.KEY_AMOUNT).get().getAsDouble();
-            Date deliveryDate = new Date(line.getValue(OrderLine.KEY_DELIVERY_D).get().getAsLong());
+            // Get order-line
+            List<Result> orderLines = transaction.scan(OrderLine.createScan(warehouseId, districtId, orderId));
+            orderLines.forEach(line -> {
+                int supplyWarehouseId = line.getValue(OrderLine.KEY_SUPPLY_W_ID).get().getAsInt();
+                int itemId = line.getValue(OrderLine.KEY_ITEM_ID).get().getAsInt();
+                int quantity = line.getValue(OrderLine.KEY_QUANTITY).get().getAsInt();
+                double amount = line.getValue(OrderLine.KEY_AMOUNT).get().getAsDouble();
+                Date deliveryDate = new Date(line.getValue(OrderLine.KEY_DELIVERY_D).get().getAsLong());
+            });
         });
     }
 
-    private int getOrderIdByTableIndex(DistributedTransaction tx, int warehouseId, int districtId,
+    private int getOrderIdByTableIndex(TwoPhaseCommitTransaction tx, int warehouseId, int districtId,
             int customerId) throws TransactionException {
         List<Result> results = tx.scan(OrderSecondary.createScan(warehouseId, districtId, customerId));
         if (results.size() != 1) {
@@ -76,7 +74,7 @@ public class ScalarOrderStatus extends ScalarTransaction {
         return results.get(0).getValue(OrderSecondary.KEY_ORDER_ID).get().getAsInt();
     }
 
-    private int getOrderIdBySecondaryIndex(DistributedTransaction tx, int warehouseId, int districtId,
+    private int getOrderIdBySecondaryIndex(TwoPhaseCommitTransaction tx, int warehouseId, int districtId,
             int customerId) throws TransactionException {
         List<Result> results = tx.scan(Order.createScan(warehouseId, districtId, customerId));
         if (results.size() < 1) {
