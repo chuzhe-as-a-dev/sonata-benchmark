@@ -68,19 +68,29 @@ def reset_and_dump(**kwargs):
         return True
 
 
+def add_set(variants, mode, wh, pt, conc, pre_func=None):
+    config = {
+        "mode": ("Mode", [mode]),
+        "warehouses": ("WH#", [wh]),
+        "partitions": ("PT#", [pt]),
+        "concurrency": ("Concurrency", conc),
+    }
+    if pre_func is not None:
+        variants.append((config, pre_func))
+    else:
+        variants.append((config, lambda: restore(warehouses=wh, mode=mode)))
+
+
 if __name__ == "__main__":
     # A warm-up request to bypass Druid MySqlUtils concurrency bug...
     common.mysql_druid_warm_up("http://localhost:4778/micro/run")
 
     base_options = {
-        "mode": ("Mode", ["EPOXY"]),  # GLOBAL_TXN, TICKET, EPOXY, LOCAL_TXN, NO_TXN
         "initDb": ("Init", [False]),
         "clearHistories": ("Clear", [True]),
         "warmUp": ("Warm", [30]),
         "measure": ("Measure", [120]),
         "coolDown": ("Cool", [10]),
-        "warehouses": ("WH#", [2]),
-        "partitions": ("PT#", [2]),
         "newOrderPercentage": ("NO%", [45]),  # 45
         "paymentPercentage": ("PAY%", [43]),  # 43
         "orderStatusPercentage": ("OS%", [4]),  # 4
@@ -88,7 +98,6 @@ if __name__ == "__main__":
         "stockLevelPercentage": ("SL%", [4]),  # 4
         "pgPercentage": ("PG%", [50]),  # 0, 100, 50
         "remoteItemChance": ("Remote Item Prob", [1]),  # 0, 100, 50
-        "concurrency": ("Concurrency", [2, 4, 8, 12, 16, 20, 24, 32, 40]),
     }
 
     wh_2 = [2, 4, 6, 8, 10, 12, 16, 20, 24, 32, 48, 64, 80]
