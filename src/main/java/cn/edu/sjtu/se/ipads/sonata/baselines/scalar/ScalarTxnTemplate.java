@@ -60,11 +60,9 @@ public class ScalarTxnTemplate extends OutboundService {
             }
 
         } catch (ScalarDbUserAbortException | ScalarDbPrepareFailureException | ScalarDbValidateFailureException e) {
-            transaction.rollback();
             rollbackEndpoints(dbTouched, transaction.getId());
             throw new GlobalTransactionRollbackException(e);
         } catch (ScalarDbCommitFailureException e) {
-            transaction.rollback();
             rollbackEndpoints(dbTouched, transaction.getId());
             throw e;
         }
