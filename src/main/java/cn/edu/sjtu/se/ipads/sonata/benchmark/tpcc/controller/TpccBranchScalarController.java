@@ -119,7 +119,7 @@ public class TpccBranchScalarController {
         }
 
         @PostMapping("/unit-of-work")
-        public boolean epoxyWorkUnit(
+        public boolean scalarWorkUnit(
                 @RequestBody TpccRootController.WorkRequest request) throws TransactionException, ScalarDbCommitFailureException {
             try {
                 ((TpccScalarPgService) service).doWork(request.setup(), request.type());
