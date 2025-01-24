@@ -1,10 +1,12 @@
+import copy
+import dataclasses
+import functools
 import itertools
 import json
+import time
+from typing import Callable
 
 import requests
-import functools
-import copy
-import time
 
 MEASUREMENT_FIELDS = [
     "Ok TPS",
@@ -20,6 +22,13 @@ MEASUREMENT_FIELDS = [
     "Fail P99 (ms)",
     "Fail Max (ms)",
 ]
+
+
+@dataclasses.dataclass
+class RunSet:
+    options: dict
+    before_set: Callable[[], None | bool] | None
+    before_run: Callable[[], None | bool] | None
 
 
 def print_header(headers):
@@ -92,7 +101,7 @@ def mysql_druid_warm_up(url):
 
 
 def run_benchmark_set(url, options, before_set, before_run, dry=False):
-    if not dry:
+    if not dry and before_set is not None:
         before_set()
 
     names = [o[0] for o in options]
@@ -109,7 +118,8 @@ def run_benchmark_set(url, options, before_set, before_run, dry=False):
             continue
 
         # This is originally for restarting the backends when running ScalarDB
-        before_run()
+        if before_run is not None:
+            before_run()
 
         response = requests.post(url, data=data)
         json_result = json.loads(response.text)
@@ -130,14 +140,11 @@ def run_benchmark_set(url, options, before_set, before_run, dry=False):
             print(response.text)
 
 
-def run_benchmark_sets(url, base_options: dict, variants, dry=False):
+def run_benchmark_sets(url, base_options: dict, variants: list[RunSet], dry=False):
     for variant in variants:
-        options_dict = copy.deepcopy(base_options) | variant[0]
+        options_dict = copy.deepcopy(base_options) | variant.options
         options_list = [(key, value[0], value[1]) for key, value in options_dict.items()]
-        if len(variant) == 3:
-            run_benchmark_set(url, options_list, variant[1], variant[2], dry)
-        else:
-            run_benchmark_set(url, options_list, variant[1], lambda: None, dry)
+        run_benchmark_set(url, options_list, variant.before_set, variant.before_run, dry)
 
 
 def retry_once(func):
@@ -153,4 +160,5 @@ def retry_once(func):
             else:
                 return retry_result
         return result  # Return the result if it succeeded on the first attempt
+
     return wrapper
