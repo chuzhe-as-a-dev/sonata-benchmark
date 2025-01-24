@@ -31,6 +31,24 @@ def init(**kwargs):
 
 
 @common.retry_once
+def restore(**kwargs):
+    required = ["tables", "tableSize", "mode"]
+    for key in kwargs:
+        if key not in required:
+            raise Exception(f"{key} is required")
+
+    print("Restoring DB... ", end="")
+    response = requests.post(URL_PREFIX + "/restore", data={k: str(v) for k, v in kwargs.items()})
+    if response.status_code != 200:
+        print("Restore failed with status code", response.status_code)
+        print(response.text)
+        return False
+    else:
+        print("Done!")
+        return True
+
+
+@common.retry_once
 def dump(**kwargs):
     required = ["tables", "tableSize", "mode"]
     for key in kwargs:
