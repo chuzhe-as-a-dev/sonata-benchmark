@@ -1,6 +1,5 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.service;
 
-import cn.edu.sjtu.se.ipads.sonata.Routines;
 import cn.edu.sjtu.se.ipads.sonata.baselines.ticket.WithTicket;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.Mode;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
@@ -13,7 +12,6 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Service
@@ -176,36 +174,6 @@ public class TpccRootService extends OutboundService {
         Objects.requireNonNull(ok, "TPC-C %s call response body unavailable".formatted(url));
 
         return ok;
-    }
-
-    private void parallelPost(MultiValueMap<String, String> params, List<Map.Entry<RestClient, String>> targets,
-            String taskName) throws Exception {
-        Routines.timeIt(() -> {
-            AtomicBoolean error = new AtomicBoolean(false);
-
-            List<Thread> threads = new ArrayList<>();
-            for (Map.Entry<RestClient, String> entry : targets) {
-                RestClient restClient = entry.getKey();
-                String url = entry.getValue();
-                var thread = new Thread(() -> restClient.post().uri(url).body(params).retrieve().toBodilessEntity());
-                thread.setUncaughtExceptionHandler((t, e) -> {
-                    log.error(e.getMessage(), e);
-                    error.set(true);
-                });
-
-                threads.add(thread);
-            }
-
-            threads.forEach(Thread::start);
-            for (Thread thread : threads) {
-                thread.join();
-            }
-
-            if (error.get()) {
-                throw new RuntimeException("parallelPost failed");
-            }
-            return null;
-        }, taskName, getClass());
     }
 
 }
