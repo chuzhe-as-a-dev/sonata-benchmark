@@ -23,7 +23,7 @@ public class MicroBenchmarkService extends BenchmarkService {
     private int writesPerBranch;
 
     public void init(Duration warmUp, Duration measure, Duration coolDown, int concurrency, int pgPercentage, Mode mode,
-            int tableSize, int branchesPerTxn, int readsPerBranch, int writesPerBranch) {
+            int tableSize, int branchesPerTxn, int readsPerBranch, int writesPerBranch, boolean initDb) {
         init(warmUp, measure, coolDown, concurrency, pgPercentage, mode);
 
         if ((readsPerBranch + writesPerBranch) * branchesPerTxn > tableSize) {
@@ -36,12 +36,14 @@ public class MicroBenchmarkService extends BenchmarkService {
         this.readsPerBranch = readsPerBranch;
         this.writesPerBranch = writesPerBranch;
 
-        MultiValueMap<String, String> initParams = new LinkedMultiValueMap<>();
-        initParams.add("tables", String.valueOf(branchesPerTxn));
-        initParams.add("tableSize", String.valueOf(tableSize));
-        initParams.add("drop", String.valueOf(false));
-        initParams.add("mode", String.valueOf(mode));
-        aggregateClient.post().uri("/micro/init").body(initParams).retrieve().toBodilessEntity();
+        if (initDb) {
+            MultiValueMap<String, String> initParams = new LinkedMultiValueMap<>();
+            initParams.add("tables", String.valueOf(branchesPerTxn));
+            initParams.add("tableSize", String.valueOf(tableSize));
+            initParams.add("drop", String.valueOf(false));
+            initParams.add("mode", String.valueOf(mode));
+            aggregateClient.post().uri("/micro/init").body(initParams).retrieve().toBodilessEntity();
+        }
     }
 
     @Override

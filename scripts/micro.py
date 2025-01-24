@@ -71,6 +71,7 @@ if __name__ == "__main__":
     common.mysql_druid_warm_up("http://localhost:4778/micro/run")
 
     base_options = {
+        "initDb": ("Init", [False]),
         "mode": ("Mode", ["NO_TXN"]),  # NO_TXN, TXN, EPOXY, TICKET
         "warmUp": ("Warm Up", [20]),
         "measure": ("Duration", [30]),
