@@ -6,8 +6,8 @@ import cn.edu.sjtu.se.ipads.sonata.baselines.scalar.WithOkIndicator;
 import cn.edu.sjtu.se.ipads.sonata.baselines.scalar.WithTxnId;
 import cn.edu.sjtu.se.ipads.sonata.baselines.scalar.exception.ScalarDbCommitFailureException;
 import cn.edu.sjtu.se.ipads.sonata.baselines.scalar.exception.ScalarDbUserAbortException;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.PgRestorer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.PgScalarDumper;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk.PgScalarRestorer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
@@ -40,7 +40,7 @@ public class TpccScalarPgService extends TpccScalarBranchService {
             @Qualifier("pgScalarProps") Properties dbProps, Path tpccSchemaPath, ScalarTxnTemplate scalarTxnTemplate,
             @Qualifier("pgScalar2pcManager") TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager,
             @Qualifier("pgScalarManager") DistributedTransactionManager distributedTransactionManager,
-            PgScalarDumper dumper, PgScalarRestorer restorer) {
+            PgScalarDumper dumper, PgRestorer.Scalar restorer) {
         super(dumper, restorer, manager, dbProps, tpccSchemaPath, twoPhaseCommitTransactionManager,
                 distributedTransactionManager);
         this.scalarTxnTemplate = scalarTxnTemplate;

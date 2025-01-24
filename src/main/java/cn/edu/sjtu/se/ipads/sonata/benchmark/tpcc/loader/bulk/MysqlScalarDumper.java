@@ -39,7 +39,7 @@ public class MysqlScalarDumper implements Dumper {
         command.add("--databases");
         command.add(DbName);
 
-        File outFile = new File(dumpFile(warehouses));
+        File outFile = new File(dumpFileImpl(warehouses));
         CommandRunner.run("MySQL dump", command, null, outFile, Collections.emptyMap());
     }
 
