@@ -30,6 +30,24 @@ def drop(**kwargs):
         return True
 
 
+@common.retry_once
+def dump(**kwargs):
+    required = ["tables", "tableSize", "mode"]
+    for key in kwargs:
+        if key not in required:
+            raise Exception(f"{key} is required")
+
+    print("Dumping DB... ", end="")
+    response = requests.post(URL_PREFIX + "/dump", data={k: str(v) for k, v in kwargs.items()})
+    if response.status_code != 200:
+        print("Dump failed with status code", response.status_code)
+        print(response.text)
+        return False
+    else:
+        print("Done!")
+        return True
+
+
 if __name__ == "__main__":
     # A warm-up request to bypass Druid MySqlUtils concurrency bug...
     common.mysql_druid_warm_up("http://localhost:4778/micro/run")
