@@ -8,7 +8,7 @@ URL_PREFIX = "http://localhost:4778/micro"
 
 
 @common.retry_once
-def drop(**kwargs):
+def init(**kwargs):
     required = ["tables", "tableSize", "mode"]
     for key in kwargs:
         if key not in required:

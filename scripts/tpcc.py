@@ -53,7 +53,7 @@ def reset_and_dump(**kwargs):
         raise Exception("warehouses parameter is required")
     if "mode" not in kwargs:
         raise Exception("mode parameter is required")
-    
+
     # These are meaningful only for SCALAR; other modes ignore them
     if "skipItemLoad" not in kwargs:
         kwargs["skipItemLoad"] = False
