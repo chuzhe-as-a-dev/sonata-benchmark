@@ -91,9 +91,9 @@ def mysql_druid_warm_up(url):
         print("Done!")
 
 
-def run_benchmark_suits(url, options, before_run, dry=False):
+def run_benchmark_set(url, options, before_set, before_run, dry=False):
     if not dry:
-        before_run()
+        before_set()
 
     names = [o[0] for o in options]
     aliases = [o[1] for o in options]
@@ -107,6 +107,9 @@ def run_benchmark_suits(url, options, before_run, dry=False):
 
         if dry:
             continue
+
+        # This is originally for restarting the backends when running ScalarDB
+        before_run()
 
         response = requests.post(url, data=data)
         json_result = json.loads(response.text)
@@ -127,11 +130,11 @@ def run_benchmark_suits(url, options, before_run, dry=False):
             print(response.text)
 
 
-def run_benchmark_suits_v2(url, base_options: dict, variants, dry=False):
+def run_benchmark_sets(url, base_options: dict, variants, dry=False):
     for variant in variants:
         options_dict = copy.deepcopy(base_options) | variant[0]
         options_list = [(key, value[0], value[1]) for key, value in options_dict.items()]
-        run_benchmark_suits(url, options_list, variant[1], dry)
+        run_benchmark_set(url, options_list, variant[1], variant[2], dry)
 
 
 def retry_once(func):
