@@ -2,8 +2,9 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.TpccUtil;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.*;
+import com.scalar.db.api.DistributedTransaction;
+import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.Result;
-import com.scalar.db.api.TwoPhaseCommitTransaction;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
 import com.scalar.db.exception.transaction.TransactionException;
 
@@ -13,8 +14,9 @@ import java.util.Optional;
 
 public class ScalarOrderStatus extends ScalarTransaction {
 
-    public ScalarOrderStatus(TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager) {
-        super(twoPhaseCommitTransactionManager);
+    public ScalarOrderStatus(TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager,
+            DistributedTransactionManager distributedTransactionManager) {
+        super(twoPhaseCommitTransactionManager, distributedTransactionManager);
     }
 
     public boolean run(int warehouseId) throws TransactionException {
@@ -65,7 +67,7 @@ public class ScalarOrderStatus extends ScalarTransaction {
         });
     }
 
-    private int getOrderIdByTableIndex(TwoPhaseCommitTransaction tx, int warehouseId, int districtId,
+    private int getOrderIdByTableIndex(DistributedTransaction tx, int warehouseId, int districtId,
             int customerId) throws TransactionException {
         List<Result> results = tx.scan(OrderSecondary.createScan(warehouseId, districtId, customerId));
         if (results.size() != 1) {
@@ -74,7 +76,7 @@ public class ScalarOrderStatus extends ScalarTransaction {
         return results.get(0).getValue(OrderSecondary.KEY_ORDER_ID).get().getAsInt();
     }
 
-    private int getOrderIdBySecondaryIndex(TwoPhaseCommitTransaction tx, int warehouseId, int districtId,
+    private int getOrderIdBySecondaryIndex(DistributedTransaction tx, int warehouseId, int districtId,
             int customerId) throws TransactionException {
         List<Result> results = tx.scan(Order.createScan(warehouseId, districtId, customerId));
         if (results.size() < 1) {

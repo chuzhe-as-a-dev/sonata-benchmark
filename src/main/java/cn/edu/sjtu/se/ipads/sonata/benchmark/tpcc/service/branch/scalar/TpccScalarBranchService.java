@@ -36,17 +36,17 @@ public class TpccScalarBranchService extends OutboundService {
 
 
     public TpccScalarBranchService(Dumper dumper, Restorer restorer, DistributedTransactionManager manager,
-            Properties dbProps, Path tpccSchemaPath,
-            TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager) {
+            Properties dbProps, Path tpccSchemaPath, TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager,
+            DistributedTransactionManager distributedTransactionManager) {
         this.dumper = dumper;
         this.restorer = restorer;
         loader = new ScalarLoader(manager, dbProps, tpccSchemaPath);
 
-        newOrder = new ScalarNewOrder(twoPhaseCommitTransactionManager);
-        payment = new ScalarPayment(twoPhaseCommitTransactionManager);
-        orderStatus = new ScalarOrderStatus(twoPhaseCommitTransactionManager);
-        delivery = new ScalarDelivery(twoPhaseCommitTransactionManager);
-        stockLevel = new ScalarStockLevel(twoPhaseCommitTransactionManager);
+        newOrder = new ScalarNewOrder(twoPhaseCommitTransactionManager, distributedTransactionManager);
+        payment = new ScalarPayment(twoPhaseCommitTransactionManager, distributedTransactionManager);
+        orderStatus = new ScalarOrderStatus(twoPhaseCommitTransactionManager, distributedTransactionManager);
+        delivery = new ScalarDelivery(twoPhaseCommitTransactionManager, distributedTransactionManager);
+        stockLevel = new ScalarStockLevel(twoPhaseCommitTransactionManager, distributedTransactionManager);
     }
 
     public void init(int whCount, boolean skipItemLoad, int concurrency) throws SchemaLoaderException {

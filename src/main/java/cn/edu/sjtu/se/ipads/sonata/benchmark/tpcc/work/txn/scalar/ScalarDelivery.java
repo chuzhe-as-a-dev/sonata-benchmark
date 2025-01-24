@@ -2,6 +2,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.TpccUtil;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.*;
+import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.Result;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
 import com.scalar.db.exception.transaction.TransactionException;
@@ -12,9 +13,9 @@ import java.util.Optional;
 
 public class ScalarDelivery extends ScalarTransaction {
 
-
-    public ScalarDelivery(TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager) {
-        super(twoPhaseCommitTransactionManager);
+    public ScalarDelivery(TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager,
+            DistributedTransactionManager distributedTransactionManager) {
+        super(twoPhaseCommitTransactionManager, distributedTransactionManager);
     }
 
     public boolean run(int warehouseId) throws TransactionException {

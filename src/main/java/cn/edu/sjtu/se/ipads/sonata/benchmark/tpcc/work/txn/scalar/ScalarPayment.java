@@ -6,6 +6,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.District;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.History;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.Warehouse;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
+import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.Result;
 import com.scalar.db.api.TwoPhaseCommitTransaction;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
@@ -16,9 +17,9 @@ import java.util.Optional;
 
 public class ScalarPayment extends ScalarTransaction {
 
-
-    public ScalarPayment(TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager) {
-        super(twoPhaseCommitTransactionManager);
+    public ScalarPayment(TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager,
+            DistributedTransactionManager distributedTransactionManager) {
+        super(twoPhaseCommitTransactionManager, distributedTransactionManager);
     }
 
     public Payment.Context prologue(String txnId, Payment.Context context) throws TransactionException {

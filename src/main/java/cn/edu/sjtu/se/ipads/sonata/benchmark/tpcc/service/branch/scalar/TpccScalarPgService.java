@@ -39,8 +39,10 @@ public class TpccScalarPgService extends TpccScalarBranchService {
     public TpccScalarPgService(@Qualifier("pgScalarManager") DistributedTransactionManager manager,
             @Qualifier("pgScalarProps") Properties dbProps, Path tpccSchemaPath, ScalarTxnTemplate scalarTxnTemplate,
             @Qualifier("pgScalar2pcManager") TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager,
+            @Qualifier("pgScalarManager") DistributedTransactionManager distributedTransactionManager,
             PgScalarDumper dumper, PgScalarRestorer restorer) {
-        super(dumper, restorer, manager, dbProps, tpccSchemaPath, twoPhaseCommitTransactionManager);
+        super(dumper, restorer, manager, dbProps, tpccSchemaPath, twoPhaseCommitTransactionManager,
+                distributedTransactionManager);
         this.scalarTxnTemplate = scalarTxnTemplate;
     }
 

@@ -6,6 +6,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.Stock;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
+import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.Result;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
 import com.scalar.db.exception.transaction.TransactionException;
@@ -19,8 +20,9 @@ public class ScalarStockLevel extends ScalarTransaction {
 
     private static final int NUM_LATEST_ORDERS = 20;
 
-    public ScalarStockLevel(TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager) {
-        super(twoPhaseCommitTransactionManager);
+    public ScalarStockLevel(TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager,
+            DistributedTransactionManager distributedTransactionManager) {
+        super(twoPhaseCommitTransactionManager, distributedTransactionManager);
     }
 
     public boolean run(Setup.Worker input) throws TransactionException {

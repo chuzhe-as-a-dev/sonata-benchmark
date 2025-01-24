@@ -24,8 +24,10 @@ public class TpccScalarMysqlService extends TpccScalarBranchService {
             @Qualifier("mysqlScalarManager") DistributedTransactionManager manager,
             @Qualifier("mysqlScalarProps") Properties dbProps, Path tpccSchemaPath,
             @Qualifier("mysqlScalar2pcManager") TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager,
+            @Qualifier("mysqlScalarManager") DistributedTransactionManager distributedTransactionManager,
             MysqlScalarDumper dumper, MysqlScalarRestorer restorer) {
-        super(dumper, restorer, manager, dbProps, tpccSchemaPath, twoPhaseCommitTransactionManager);
+        super(dumper, restorer, manager, dbProps, tpccSchemaPath, twoPhaseCommitTransactionManager,
+                distributedTransactionManager);
         jdbcClient = JdbcClient.create(dataSource);
     }
 

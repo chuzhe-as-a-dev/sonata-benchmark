@@ -3,6 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.*;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
+import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.Result;
 import com.scalar.db.api.TwoPhaseCommitTransaction;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
@@ -13,9 +14,9 @@ import java.util.*;
 
 public class ScalarNewOrder extends ScalarTransaction {
 
-
-    public ScalarNewOrder(TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager) {
-        super(twoPhaseCommitTransactionManager);
+    public ScalarNewOrder(TwoPhaseCommitTransactionManager twoPhaseCommitTransactionManager,
+            DistributedTransactionManager distributedTransactionManager) {
+        super(twoPhaseCommitTransactionManager, distributedTransactionManager);
     }
 
     public NewOrder.PrologueResult prologue(String txnId, NewOrder.Context context) throws TransactionException {
