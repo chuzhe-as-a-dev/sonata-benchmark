@@ -134,7 +134,10 @@ def run_benchmark_sets(url, base_options: dict, variants, dry=False):
     for variant in variants:
         options_dict = copy.deepcopy(base_options) | variant[0]
         options_list = [(key, value[0], value[1]) for key, value in options_dict.items()]
-        run_benchmark_set(url, options_list, variant[1], variant[2], dry)
+        if len(variant) == 3:
+            run_benchmark_set(url, options_list, variant[1], variant[2], dry)
+        else:
+            run_benchmark_set(url, options_list, variant[1], lambda: None, dry)
 
 
 def retry_once(func):
