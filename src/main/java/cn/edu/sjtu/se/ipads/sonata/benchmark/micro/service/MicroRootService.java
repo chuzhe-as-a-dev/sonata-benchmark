@@ -35,9 +35,7 @@ public class MicroRootService extends OutboundService {
         return workingSet;
     }
 
-    public void init(int tables, int tableSize, boolean drop, Mode mode) {
-        long loadStart = System.currentTimeMillis();
-
+    public void init(int tables, int tableSize, boolean drop, Mode mode) throws Exception {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("tableSize", String.valueOf(tableSize));
         params.add("tables", String.valueOf(tables));
@@ -54,10 +52,60 @@ public class MicroRootService extends OutboundService {
             mysqlUri = "/micro/mysql/init";
             pgUri = "/micro/pg/init";
         }
-        mysqlRestClient.post().uri(mysqlUri).body(params).retrieve().toBodilessEntity();
-        pgRestClient.post().uri(pgUri).body(params).retrieve().toBodilessEntity();
 
-        log.info("Done loading micro benchmark database in {}ms", System.currentTimeMillis() - loadStart);
+        List<Map.Entry<RestClient, String>> targets = new ArrayList<>();
+        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, mysqlUri));
+        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, pgUri));
+
+        parallelPost(params, targets, "loading micro benchmark database");
+    }
+
+    public void restore(int tables, int tableSize, Mode mode) throws Exception {
+        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+        params.add("tableSize", String.valueOf(tableSize));
+        params.add("tables", String.valueOf(tables));
+
+        String mysqlUri, pgUri;
+        if (mode == Mode.EPOXY) {
+            mysqlUri = "/micro/epoxy/mysql/restore";
+            pgUri = "/micro/epoxy/pg/restore";
+        } else if (mode == Mode.SCALAR) {
+            mysqlUri = "/micro/scalar/mysql/restore";
+            pgUri = "/micro/scalar/pg/restore";
+        } else {
+            mysqlUri = "/micro/mysql/restore";
+            pgUri = "/micro/pg/restore";
+        }
+
+        List<Map.Entry<RestClient, String>> targets = new ArrayList<>();
+        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, mysqlUri));
+        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, pgUri));
+
+        parallelPost(params, targets, "restoring micro benchmark database");
+    }
+
+    public void dump(int tables, int tableSize, Mode mode) throws Exception {
+        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+        params.add("tableSize", String.valueOf(tableSize));
+        params.add("tables", String.valueOf(tables));
+
+        String mysqlUri, pgUri;
+        if (mode == Mode.EPOXY) {
+            mysqlUri = "/micro/epoxy/mysql/dump";
+            pgUri = "/micro/epoxy/pg/dump";
+        } else if (mode == Mode.SCALAR) {
+            mysqlUri = "/micro/scalar/mysql/dump";
+            pgUri = "/micro/scalar/pg/dump";
+        } else {
+            mysqlUri = "/micro/mysql/dump";
+            pgUri = "/micro/pg/dump";
+        }
+
+        List<Map.Entry<RestClient, String>> targets = new ArrayList<>();
+        targets.add(new AbstractMap.SimpleEntry<>(mysqlRestClient, mysqlUri));
+        targets.add(new AbstractMap.SimpleEntry<>(pgRestClient, pgUri));
+
+        parallelPost(params, targets, "dumping micro benchmark database");
     }
 
     public void doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize,

@@ -34,6 +34,16 @@ public class MicroScalarPgController {
         service.init(tables, tableSize, drop);
     }
 
+    @PostMapping("/restore")
+    public void restore(int tables, int tableSize) throws IOException, InterruptedException {
+        service.restore(tables, tableSize);
+    }
+
+    @PostMapping("/dump")
+    public void dump(int tables, int tableSize) throws IOException, InterruptedException {
+        service.dump(tables, tableSize);
+    }
+
     @PostMapping("/unit-of-work")
     public boolean workUnit(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
             int tableSize) throws TransactionException, ScalarDbCommitFailureException {

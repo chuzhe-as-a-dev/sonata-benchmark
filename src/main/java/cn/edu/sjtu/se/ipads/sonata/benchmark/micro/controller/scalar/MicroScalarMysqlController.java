@@ -32,6 +32,16 @@ public class MicroScalarMysqlController {
         service.init(tables, tableSize, drop);
     }
 
+    @PostMapping("/restore")
+    public void restore(int tables, int tableSize) throws IOException, InterruptedException {
+        service.restore(tables, tableSize);
+    }
+
+    @PostMapping("/dump")
+    public void dump(int tables, int tableSize) throws IOException, InterruptedException {
+        service.dump(tables, tableSize);
+    }
+
     @PostMapping("/branch")
     public boolean branch(@RequestBody WithTxnId<BranchRequest> requestWithTxnId) {
         try {
