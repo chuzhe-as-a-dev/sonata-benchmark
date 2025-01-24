@@ -14,7 +14,6 @@ import org.springframework.stereotype.Service;
 
 import javax.sql.DataSource;
 import java.io.IOException;
-import java.util.List;
 
 @Service
 public class MicroScalarMysqlService extends MicroScalarBaseService {
@@ -48,10 +47,5 @@ public class MicroScalarMysqlService extends MicroScalarBaseService {
 
     public void dump(int tables, int tableSize) throws IOException, InterruptedException {
         dumper.dump(tables, tableSize);
-    }
-
-    public void doBranch(int tableId, List<Integer> readSet, List<Integer> writeSet,
-            String txnId) throws TransactionException {
-
     }
 }
