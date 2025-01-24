@@ -40,6 +40,13 @@ public class ScalarTxnTemplate extends OutboundService {
             }
 
             // Prepare the transaction
+            if (!dbTouched.contains(DbType.PG)) {
+                try {
+                    transaction.prepare();
+                } catch (TransactionException e) {
+                    throw new ScalarDbPrepareFailureException(e);
+                }
+            }
             if (!prepareEndpoints(dbTouched, transaction.getId())) {
                 throw new ScalarDbPrepareFailureException();
             }
@@ -48,20 +55,42 @@ public class ScalarTxnTemplate extends OutboundService {
             // validate(). Currently, you need to call it when you use the Consensus Commit transaction
             // manager and EXTRA_READ serializable strategy in SERIALIZABLE isolation level. In other
             // cases, validate() does nothing.
+            if (!dbTouched.contains(DbType.PG)) {
+                try {
+                    transaction.validate();
+                } catch (TransactionException e) {
+                    throw new ScalarDbValidateFailureException(e);
+                }
+            }
             if (!validateEndpoints(dbTouched, transaction.getId())) {
                 throw new ScalarDbValidateFailureException();
             }
 
             // Commit the transaction. If any of services succeed in committing the transaction, you can
             // consider the transaction as committed.
-            if (!commitEndpoints(dbTouched, transaction.getId())) {
+            boolean coordinatorCommitted = false;
+            if (!dbTouched.contains(DbType.PG)) {
+                try {
+                    transaction.commit();
+                    coordinatorCommitted = true;
+                } catch (TransactionException ignored) {
+                }
+            }
+            boolean someEndpointCommitted = commitEndpoints(dbTouched, transaction.getId());
+            if (!coordinatorCommitted && !someEndpointCommitted) {
                 throw new ScalarDbCommitFailureException();
             }
 
         } catch (ScalarDbUserAbortException | ScalarDbPrepareFailureException | ScalarDbValidateFailureException e) {
+            if (!dbTouched.contains(DbType.PG)) {
+                transaction.rollback();
+            }
             rollbackEndpoints(dbTouched, transaction.getId());
             throw new GlobalTransactionRollbackException(e);
         } catch (ScalarDbCommitFailureException e) {
+            if (!dbTouched.contains(DbType.PG)) {
+                transaction.rollback();
+            }
             rollbackEndpoints(dbTouched, transaction.getId());
             throw e;
         }
