@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 
+from time import sleep
 import requests
 
 import common
+import subprocess
+import shlex
 
 URL_PREFIX = "http://localhost:4778/tpcc"
 
@@ -68,17 +71,55 @@ def reset_and_dump(**kwargs):
         return True
 
 
-def add_set(variants, mode, wh, pt, conc, pre_func=None):
+@common.retry_once
+def restart_backends(hosts, mode):
+    for host in hosts:
+        command = f"ssh {host} '~/sonata-server/start.sh -m {mode} -b'"
+        process = subprocess.Popen(shlex.split(command), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        _, stderr = process.communicate()
+
+        if process.returncode != 0:
+            print(f"Failed to restart {host}. Error: {stderr.decode()}")
+            return False
+
+    sleep(10) # wait for the backend to start
+    return True
+
+
+def add_set(variants, mode, wh, pt, conc, pre_set_func=None, pre_run_func=lambda: None):
     config = {
         "mode": ("Mode", [mode]),
         "warehouses": ("WH#", [wh]),
         "partitions": ("PT#", [pt]),
         "concurrency": ("Concurrency", conc),
     }
-    if pre_func is not None:
-        variants.append((config, pre_func))
+    if pre_set_func is not None:
+        variants.append((config, pre_set_func, pre_run_func))
     else:
-        variants.append((config, lambda: restore(warehouses=wh, mode=mode)))
+        variants.append((config, lambda: restore(warehouses=wh, mode=mode), pre_run_func))
+
+
+def add_scalar_sets(variants):
+    # WH=2, PT=2
+    add_set(variants, "SCALAR", 2, 2, [4,5,6,7,8])
+
+    # WH=4, PT=2
+    add_set(variants, "SCALAR", 4, 2, [4,6,7,8,10])
+
+    # WH=4, PT=4
+    add_set(variants, "SCALAR", 4, 4, [4,6,7,8,10], pre_set_func=lambda: None)
+
+    # WH=10, PT=2
+    add_set(variants, "SCALAR", 10, 2, [6,8,10,12,14])
+
+    # WH=10, PT=10
+    add_set(variants, "SCALAR", 10, 10, [6,8,10,12,14], pre_set_func=lambda: None)
+
+    # WH=40, PT=2
+    add_set(variants, "SCALAR", 40, 2, [12,16,20,24,28])
+
+    # WH=40, PT=40
+    add_set(variants, "SCALAR", 40, 40, [32,36,40,44,48], pre_set_func=lambda: None)
 
 
 if __name__ == "__main__":
@@ -100,30 +141,7 @@ if __name__ == "__main__":
         "remoteItemChance": ("Remote Item Prob", [1]),  # 0, 100, 50
     }
 
-    wh_2 = [2, 4, 6, 8, 10, 12, 16, 20, 24, 32, 48, 64, 80]
-    wh_4 = wh_2
-    wh_10 = [2, 4, 6, 8, 10, 12, 16, 20, 30, 40, 50, 60, 70, 80]
-    wh_40 = [2, 4, 6, 8, 10, 12, 16, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]
-    all_modes = ["LOCAL_TXN", "EPOXY", "GLOBAL_TXN", "TICKET", "SCALAR"]
-
     variants = []
+    add_scalar_sets(variants)
 
-    # WH=10, PT=0, Sonata
-    config = {
-        "mode": ("Mode", ["GLOBAL_TXN"]),
-        "warehouses": ("WH#", [10, 10, 10, 10]),
-        "partitions": ("PT#", [0]),
-        "concurrency": ("Concurrency", wh_10),
-    }
-    variants.append((config, lambda: restore(10)))
-
-    # WH=40, PT=0, Sonata
-    config = {
-        "mode": ("Mode", ["GLOBAL_TXN"]),
-        "warehouses": ("WH#", [40, 40, 40]),
-        "partitions": ("PT#", [0]),
-        "concurrency": ("Concurrency", wh_40),
-    }
-    variants.append((config, lambda: restore(40)))
-
-    common.run_benchmark_suits_v2(URL_PREFIX + "/run", base_options, variants)
+    common.run_benchmark_sets(URL_PREFIX + "/run", base_options, variants)
