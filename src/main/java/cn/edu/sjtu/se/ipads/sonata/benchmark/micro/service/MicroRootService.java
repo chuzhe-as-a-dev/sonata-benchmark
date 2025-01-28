@@ -49,6 +49,8 @@ public class MicroRootService extends OutboundService {
     }
 
     public void init(int tables, int tableSize, boolean drop, Mode mode) throws Exception {
+        log.info("Initializing micro benchmark database with {} tables of size {} for mode {}", tables, tableSize, mode);
+
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("tableSize", String.valueOf(tableSize));
         params.add("tables", String.valueOf(tables));
