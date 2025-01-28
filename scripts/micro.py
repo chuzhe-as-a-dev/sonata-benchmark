@@ -10,8 +10,8 @@ URL_PREFIX = "http://localhost:4778/micro"
 @common.retry_once
 def init(**kwargs):
     required = ["tables", "tableSize", "mode"]
-    for key in kwargs:
-        if key not in required:
+    for key in required:
+        if key not in kwargs:
             raise Exception(f"{key} is required")
     if "drop" not in kwargs:
         kwargs["drop"] = True
@@ -33,8 +33,8 @@ def init(**kwargs):
 @common.retry_once
 def restore(**kwargs):
     required = ["tables", "tableSize", "mode"]
-    for key in kwargs:
-        if key not in required:
+    for key in required:
+        if key not in kwargs:
             raise Exception(f"{key} is required")
 
     print("Restoring DB... ", end="")
@@ -51,8 +51,8 @@ def restore(**kwargs):
 @common.retry_once
 def dump(**kwargs):
     required = ["tables", "tableSize", "mode"]
-    for key in kwargs:
-        if key not in required:
+    for key in required:
+        if key not in kwargs:
             raise Exception(f"{key} is required")
 
     print("Dumping DB... ", end="")
