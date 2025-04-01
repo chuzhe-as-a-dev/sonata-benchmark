@@ -36,9 +36,11 @@ public class MicroRootController {
     }
 
     @PostMapping("/unit-of-work")
-    public boolean workUnit(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
+    public boolean workUnit(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, double skewness,
+            int tableSize) {
         try {
-            workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize, Mode.NO_TXN);
+            workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, skewness, tableSize,
+                    Mode.NO_TXN);
             return true;
         } catch (BranchFailureException e) {
             return false;
@@ -47,9 +49,10 @@ public class MicroRootController {
 
     @PostMapping("/unit-of-work-local-txn")
     public boolean workUnitLocalTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
-            int tableSize) {
+            double skewness, int tableSize) {
         try {
-            workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize, Mode.LOCAL_TXN);
+            workService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, skewness, tableSize,
+                    Mode.LOCAL_TXN);
             return true;
         } catch (BranchFailureException e) {
             return false;
@@ -58,9 +61,9 @@ public class MicroRootController {
 
     @PostMapping("/unit-of-work-global-txn")
     public boolean workUnitGlobalTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
-            int tableSize) {
+            double skewness, int tableSize) {
         try {
-            workService.doWorkGlobalTxn(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize,
+            workService.doWorkGlobalTxn(pgPercentage, branches, readsPerBranch, writesPerBranch, skewness, tableSize,
                     Mode.GLOBAL_TXN);
             return true;
         } catch (BranchFailureException e) {
@@ -70,9 +73,9 @@ public class MicroRootController {
 
     @PostMapping("/unit-of-work-ticket")
     public boolean workUnitTicket(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
-            int tableSize) {
+            double skewness, int tableSize) {
         try {
-            workService.doWorkGlobalTxn(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize,
+            workService.doWorkGlobalTxn(pgPercentage, branches, readsPerBranch, writesPerBranch, skewness, tableSize,
                     Mode.TICKET);
             return true;
         } catch (BranchFailureException e) {

@@ -22,16 +22,29 @@ public class MicroRootService extends OutboundService {
 
     private final AtomicLong counter = new AtomicLong(0);
 
-    public static List<Integer> makeWorkingSet(int opsPerBranch, int tableSize, Set<Integer> usedKeys) {
+    public static List<Integer> makeWorkingSet(int opsPerBranch, int tableSize, Set<Integer> usedKeys,
+            double skewness) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         List<Integer> workingSet = new ArrayList<>();
-        while (workingSet.size() < opsPerBranch) {
-            int candidate = random.nextInt(tableSize);
+
+        // Hot keys: skewness of the keys are from a (1-skewness)-size range
+        while (workingSet.size() < opsPerBranch * skewness) {
+            int candidate = random.nextInt(0, (int) (tableSize * (1 - skewness)));
             if (!usedKeys.contains(candidate)) {
                 usedKeys.add(candidate);
                 workingSet.add(candidate);
             }
         }
+
+        // Cold keys: the rest of the keys are from the rest, skewness-size range
+        while (workingSet.size() < opsPerBranch) {
+            int candidate = random.nextInt((int) (tableSize * (1 - skewness)), tableSize);
+            if (!usedKeys.contains(candidate)) {
+                usedKeys.add(candidate);
+                workingSet.add(candidate);
+            }
+        }
+
         return workingSet;
     }
 
@@ -108,8 +121,8 @@ public class MicroRootService extends OutboundService {
         parallelPost(params, targets, "dumping micro benchmark database");
     }
 
-    public void doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize,
-            Mode mode) {
+    public void doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, double skewness,
+            int tableSize, Mode mode) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
 
         long ts = 0;
@@ -120,8 +133,8 @@ public class MicroRootService extends OutboundService {
         Set<Integer> usedKeys = new HashSet<>();
 
         for (int i = 0; i < branches; i++) {
-            var readSet = makeWorkingSet(readsPerBranch, tableSize, usedKeys);
-            var writeSet = makeWorkingSet(writesPerBranch, tableSize, usedKeys);
+            var readSet = makeWorkingSet(readsPerBranch, tableSize, usedKeys, skewness);
+            var writeSet = makeWorkingSet(writesPerBranch, tableSize, usedKeys, skewness);
 
             boolean callPg = random.nextInt(100) < pgPercentage;
             RestClient client = callPg ? pgRestClient : mysqlRestClient;
@@ -149,13 +162,13 @@ public class MicroRootService extends OutboundService {
     }
 
     @GlobalTransactional(timeoutMills = 10000)
-    public void doWorkGlobalTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize,
-            Mode mode) {
+    public void doWorkGlobalTxn(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
+            double skewness, int tableSize, Mode mode) {
         if (Objects.requireNonNull(mode) != Mode.GLOBAL_TXN && mode != Mode.TICKET) {
             throw new IllegalStateException("Unexpected value: " + mode);
         }
 
-        doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize, mode);
+        doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, skewness, tableSize, mode);
     }
 
 }

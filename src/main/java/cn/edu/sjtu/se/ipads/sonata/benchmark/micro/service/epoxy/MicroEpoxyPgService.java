@@ -124,8 +124,10 @@ public class MicroEpoxyPgService extends OutboundService {
         }
     }
 
-    public void doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, int tableSize) {
-        EpoxyTxnCallbackV2 callback = genCallbackV2(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
+    public void doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, double skewness,
+            int tableSize) {
+        EpoxyTxnCallbackV2 callback = genCallbackV2(pgPercentage, branches, readsPerBranch, writesPerBranch, skewness,
+                tableSize);
 
         boolean readOnlyExecuted = false;
         if (writesPerBranch == 0 && epoxyProperties.isReadOnlyOptimized()) {
@@ -139,7 +141,7 @@ public class MicroEpoxyPgService extends OutboundService {
     }
 
     private EpoxyTxnCallbackV2 genCallbackV2(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
-            int tableSize) {
+            double skewness, int tableSize) {
         return new EpoxyTxnCallbackV2() {
             private final Set<Integer> usedKeys = new HashSet<>();
             private int currentBranch = 0;
@@ -152,8 +154,8 @@ public class MicroEpoxyPgService extends OutboundService {
 
             @Override
             protected WithBranchResult<DbType> doNext() {
-                var readSet = makeWorkingSet(readsPerBranch, tableSize, usedKeys);
-                var writeSet = makeWorkingSet(writesPerBranch, tableSize, usedKeys);
+                var readSet = makeWorkingSet(readsPerBranch, tableSize, usedKeys, skewness);
+                var writeSet = makeWorkingSet(writesPerBranch, tableSize, usedKeys, skewness);
 
                 boolean callPg = ThreadLocalRandom.current().nextInt(100) < pgPercentage;
                 WithBranchResult<Void> branchResult;

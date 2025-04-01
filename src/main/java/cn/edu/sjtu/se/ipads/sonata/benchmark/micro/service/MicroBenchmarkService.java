@@ -21,20 +21,33 @@ public class MicroBenchmarkService extends BenchmarkService {
     private int branchesPerTxn;
     private int readsPerBranch;
     private int writesPerBranch;
+    private double skewness;
 
     public void init(Duration warmUp, Duration measure, Duration coolDown, int concurrency, int pgPercentage, Mode mode,
-            int tableSize, int branchesPerTxn, int readsPerBranch, int writesPerBranch, boolean initDb) {
+            int tableSize, int branchesPerTxn, int readsPerBranch, int writesPerBranch, double skewness,
+            boolean initDb) {
         init(warmUp, measure, coolDown, concurrency, pgPercentage, mode);
 
-        if ((readsPerBranch + writesPerBranch) * branchesPerTxn > tableSize) {
+        if (skewness < 0.5 || skewness >= 1.0) {
             throw new IllegalArgumentException(
-                    "(reads + writes) * branches > table size, intra-txn conflicts will occur");
+                    "skewness must be between 0.5 (inclusive) and 1.0 (exclusive) but was " + skewness);
         }
+
+        if ((int) ((1 - skewness) * tableSize) == 0) {
+            throw new IllegalArgumentException("skewed access range, (1-skewness)*tableSize, must be greater than 0");
+        }
+
+        if ((readsPerBranch + writesPerBranch) * branchesPerTxn * skewness > (int) ((1 - skewness) * tableSize)) {
+            throw new IllegalArgumentException(
+                    "(reads + writes) * branches * skewness > (1-skewness) * table size, intra-txn conflicts will occur");
+        }
+
 
         this.tableSize = tableSize;
         this.branchesPerTxn = branchesPerTxn;
         this.readsPerBranch = readsPerBranch;
         this.writesPerBranch = writesPerBranch;
+        this.skewness = skewness;
 
         if (initDb) {
             MultiValueMap<String, String> initParams = new LinkedMultiValueMap<>();
@@ -58,12 +71,13 @@ public class MicroBenchmarkService extends BenchmarkService {
 
             long nowInMs = System.currentTimeMillis();
             while (nowInMs < endTimeInMs && !stop.get()) {
-                MultiValueMap<String, Integer> params = new LinkedMultiValueMap<>();
-                params.add("pgPercentage", pgPercentage);
-                params.add("branches", branchesPerTxn);
-                params.add("readsPerBranch", readsPerBranch);
-                params.add("writesPerBranch", writesPerBranch);
-                params.add("tableSize", tableSize);
+                MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+                params.add("pgPercentage", String.valueOf(pgPercentage));
+                params.add("branches", String.valueOf(branchesPerTxn));
+                params.add("readsPerBranch", String.valueOf(readsPerBranch));
+                params.add("writesPerBranch", String.valueOf(writesPerBranch));
+                params.add("skewness", String.valueOf(skewness));
+                params.add("tableSize", String.valueOf(tableSize));
 
                 long t0 = System.nanoTime();
                 Boolean ok;
@@ -108,8 +122,8 @@ public class MicroBenchmarkService extends BenchmarkService {
 
     @Override
     protected String runInfo() {
-        return "SZ=%d, PG=%d, BR=%d, R=%d, W=%d".formatted(tableSize, pgPercentage, branchesPerTxn, readsPerBranch,
-                writesPerBranch);
+        return "SZ=%d, PG=%d, BR=%d, R=%d, W=%d, SKEW=%.02f".formatted(tableSize, pgPercentage, branchesPerTxn,
+                readsPerBranch, writesPerBranch, skewness);
     }
 
     @Override

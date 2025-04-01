@@ -89,6 +89,7 @@ def mysql_druid_warm_up(url):
         "branchesPerTxn": "1",
         "readsPerBranch": "1",
         "writesPerBranch": "1",
+        "skewness": "0.5",
     }
 
     print("Running warm-up request... ", end="")

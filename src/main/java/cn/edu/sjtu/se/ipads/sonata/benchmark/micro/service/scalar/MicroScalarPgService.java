@@ -48,7 +48,7 @@ public class MicroScalarPgService extends MicroScalarBaseService {
         dumper.dump(tables, tableSize);
     }
 
-    public void doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
+    public void doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, double skewness,
             int tableSize) throws TransactionException, ScalarDbCommitFailureException {
         scalarTxnTemplate.execute(new ScalarTxnTemplate.Callback() {
             private final Set<Integer> usedKeys = new HashSet<>();
@@ -61,8 +61,8 @@ public class MicroScalarPgService extends MicroScalarBaseService {
 
             @Override
             public DbType doNext(String txnId) throws ScalarDbUserAbortException {
-                var readSet = makeWorkingSet(readsPerBranch, tableSize, usedKeys);
-                var writeSet = makeWorkingSet(writesPerBranch, tableSize, usedKeys);
+                var readSet = makeWorkingSet(readsPerBranch, tableSize, usedKeys, skewness);
+                var writeSet = makeWorkingSet(writesPerBranch, tableSize, usedKeys, skewness);
                 boolean callPg = ThreadLocalRandom.current().nextInt(100) < pgPercentage;
                 String url = callPg ? "/micro/scalar/pg/branch" : "/micro/scalar/mysql/branch";
                 RestClient client = callPg ? pgRestClient : mysqlRestClient;

@@ -28,9 +28,9 @@ public class MicroEpoxyPgController extends MindfulController {
 
     @PostMapping("/unit-of-work")
     public boolean epoxyWorkUnit(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
-            int tableSize) {
+            double skewness, int tableSize) {
         try {
-            pgEpoxyService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
+            pgEpoxyService.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, skewness, tableSize);
             return true;
         } catch (GlobalTransactionRollbackException ignored) {
             return false;
@@ -38,8 +38,7 @@ public class MicroEpoxyPgController extends MindfulController {
     }
 
     @PostMapping("/branch")
-    public WithBranchResult<Void> epoxyBranch(
-            @RequestBody WithTxnContext<BranchRequest> requestWithTxnContext) {
+    public WithBranchResult<Void> epoxyBranch(@RequestBody WithTxnContext<BranchRequest> requestWithTxnContext) {
         var req = requestWithTxnContext.wrapped();
         var ctx = requestWithTxnContext.txnContext();
         return pgEpoxyService.doEpoxyBranch(req.tableId(), req.readSet(), req.writeSet(), ctx);

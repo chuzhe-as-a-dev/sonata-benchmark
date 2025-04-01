@@ -29,10 +29,10 @@ public class MicroBenchmarkController {
     public ResponseEntity<RunResult> run(@RequestParam("warmUp") Duration warmUp,
             @RequestParam("measure") Duration measure, @RequestParam("coolDown") Duration coolDown, int concurrency,
             int pgPercentage, Mode mode, int tableSize, int branchesPerTxn, int readsPerBranch, int writesPerBranch,
-            boolean initDb) {
+            double skewness, boolean initDb) {
         try {
             microBenchmarkService.init(warmUp, measure, coolDown, concurrency, pgPercentage, mode, tableSize,
-                    branchesPerTxn, readsPerBranch, writesPerBranch, initDb);
+                    branchesPerTxn, readsPerBranch, writesPerBranch, skewness, initDb);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(new RunResult(e.getMessage(), 0, null));
         }

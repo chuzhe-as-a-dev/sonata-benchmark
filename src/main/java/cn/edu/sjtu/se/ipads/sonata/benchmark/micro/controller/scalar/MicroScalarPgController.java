@@ -45,10 +45,10 @@ public class MicroScalarPgController {
     }
 
     @PostMapping("/unit-of-work")
-    public boolean workUnit(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
+    public boolean workUnit(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, double skewness,
             int tableSize) throws TransactionException, ScalarDbCommitFailureException {
         try {
-            service.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, tableSize);
+            service.doWork(pgPercentage, branches, readsPerBranch, writesPerBranch, skewness, tableSize);
             return true;
         } catch (GlobalTransactionRollbackException e) {
             return false;
