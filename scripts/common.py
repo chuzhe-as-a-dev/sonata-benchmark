@@ -85,7 +85,7 @@ def mysql_druid_warm_up(url):
         "concurrency": "1",
         # Must be 1 (we use this template to send an initial req to non-concurrently init Druid's MySqlUtils
         "pgPercentage": "0",
-        "tableSize": "100000",
+        "tableSize": "100",
         "branchesPerTxn": "1",
         "readsPerBranch": "1",
         "writesPerBranch": "1",
