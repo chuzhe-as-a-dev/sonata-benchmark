@@ -95,9 +95,10 @@ public class SecondaryTxnContext {
         }
     }
 
+    // returns 0 if no version overwritten (an insert), or 1 if some version is hidden (an update)
     public int upsert(DbType dbType, String tableName, String id, Object... input) {
 
-        delete(dbType, tableName, id);
+        int versionsHidden = delete(dbType, tableName, id);
 
         String insert = "insert into %s values (?, ?, ?".formatted(tableName) + ", ?".repeat(input.length) + ");";
         Object[] apiaryInput = new Object[input.length + 3];
@@ -112,7 +113,7 @@ public class SecondaryTxnContext {
                     "Inserting new version to table %s (id: %s) affected %d row(s)".formatted(tableName, id, result));
         }
 
-        return result;
+        return versionsHidden == 0 ? 0 : 1;
     }
 
     public int delete(DbType dbType, String tableName, String id) {
