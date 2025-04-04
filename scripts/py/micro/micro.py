@@ -2,7 +2,7 @@
 
 import requests
 
-import common
+from py import common
 
 URL_PREFIX = "http://localhost:4778/micro"
 
@@ -72,11 +72,11 @@ if __name__ == "__main__":
 
     base_options = {
         "initDb": ("Init", [False]),
-        "mode": ("Mode", ["NO_TXN"]),  # NO_TXN, TXN, EPOXY, TICKET
-        "warmUp": ("Warm Up", [20]),
-        "measure": ("Duration", [30]),
-        "coolDown": ("Cool Down", [10]),
-        "tableSize": ("Table Size", [1000000]),
+        "mode": ("Mode", ["SCALAR"]),  # NO_TXN, TXN, EPOXY, TICKET
+        "warmUp": ("Warm Up", [2]),
+        "measure": ("Duration", [2]),
+        "coolDown": ("Cool Down", [2]),
+        "tableSize": ("Table Size", [1000]),
         "branchesPerTxn": ("Branches", [1]),
         "readsPerBranch": ("Reads", [10]),
         "writesPerBranch": ("Writes", [10]),
@@ -84,6 +84,7 @@ if __name__ == "__main__":
         "concurrency": ("Concurrency", [8]),  # 1, 4,, 12, 16
     }
 
-    variants = [common.RunSet({}, lambda: init(tables=2, tableSize=1000, mode="SCALAR"), None)]
+    variants = [common.RunSet({}, None, None)]
+    # variants = [common.RunSet({}, lambda: init(tables=2, tableSize=1000, mode="SCALAR"), None)]
 
     common.run_benchmark_sets(URL_PREFIX + "/run", base_options, variants)

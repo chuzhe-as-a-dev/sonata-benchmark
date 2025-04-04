@@ -163,3 +163,10 @@ def retry_once(func):
         return result  # Return the result if it succeeded on the first attempt
 
     return wrapper
+
+def check_done(done, this_config: list):
+    if done is True:
+        return True
+    if len(this_config) > 0 and this_config[0] in done:
+        return check_done(done[this_config[0]], this_config[1:])
+    return False

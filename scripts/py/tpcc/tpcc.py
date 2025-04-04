@@ -6,7 +6,7 @@ from time import sleep
 
 import requests
 
-import common
+from py import common
 
 URL_PREFIX = "http://localhost:4778/tpcc"
 
@@ -101,31 +101,6 @@ def add_set(variants, mode, wh, pt, conc, pre_set_func=None, pre_run_func=None):
     variants.append(common.RunSet(config, pre_set_func, pre_run_func))
 
 
-def add_scalar_sets(variants):
-    # WH=2, PT=2
-    add_set(variants, "SCALAR", 2, 2, [4, 5, 6, 7, 8])
-    # add_set(variants, "SCALAR", 2, 2, [1,2,3,9,10,11], pre_set_func=lambda: None) # for tput-lat plot
-
-    # WH=4, PT=2
-    add_set(variants, "SCALAR", 4, 2, [4, 6, 7, 8, 10])
-
-    # WH=4, PT=4
-    add_set(variants, "SCALAR", 4, 4, [4, 6, 7, 8, 10], pre_set_func=lambda: None)
-
-    # WH=10, PT=2
-    add_set(variants, "SCALAR", 10, 2, [6, 8, 10, 12, 14])
-
-    # WH=10, PT=10
-    add_set(variants, "SCALAR", 10, 10, [6, 8, 10, 12, 14], pre_set_func=lambda: None)
-    # add_set(variants, "SCALAR", 10, 10, [1,2,3,4,16,18], pre_set_func=lambda: None) # for tput-lat plot
-
-    # WH=40, PT=2
-    add_set(variants, "SCALAR", 40, 2, [12, 16, 20, 24, 28])
-
-    # WH=40, PT=40
-    add_set(variants, "SCALAR", 40, 40, [24, 28, 32, 36, 40, 44, 48], pre_set_func=lambda: None)
-
-
 if __name__ == "__main__":
     # A warm-up request to bypass Druid MySqlUtils concurrency bug...
     common.mysql_druid_warm_up("http://localhost:4778/micro/run")
@@ -145,7 +120,5 @@ if __name__ == "__main__":
         "remoteItemChance": ("Remote Item Prob", [1]),  # 0, 100, 50
     }
 
-    variants = []
-    add_scalar_sets(variants)
-
-    common.run_benchmark_sets(URL_PREFIX + "/run", base_options, variants)
+    filler_set = common.RunSet({}, None, None)
+    common.run_benchmark_sets(URL_PREFIX + "/run", base_options, [filler_set], dry=True)
