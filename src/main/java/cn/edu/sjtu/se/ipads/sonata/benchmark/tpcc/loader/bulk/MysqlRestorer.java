@@ -16,6 +16,8 @@ import java.util.List;
 @Slf4j
 public abstract class MysqlRestorer implements Restorer {
 
+    private final String DbName = "sonata";
+
     private DataSourceProperties dataSourceProperties;
 
     @Autowired
@@ -29,6 +31,7 @@ public abstract class MysqlRestorer implements Restorer {
         command.add("mysql");
         command.add("--user=" + dataSourceProperties.getUsername());
         command.add("--password=" + dataSourceProperties.getPassword());
+        command.add(DbName);
 
         File inFile = new File(dumpFile(warehouses));
         CommandRunner.run("MySQL restore", command, inFile, null, Collections.emptyMap());
