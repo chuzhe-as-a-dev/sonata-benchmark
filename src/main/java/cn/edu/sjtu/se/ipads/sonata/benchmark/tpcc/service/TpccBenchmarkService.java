@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
@@ -174,7 +175,16 @@ public class TpccBenchmarkService extends BenchmarkService {
                         case SCALAR -> url = "/tpcc/scalar/pg/unit-of-work";
                         default -> throw new IllegalStateException("Unexpected value: " + mode);
                     }
-                    var client = mode == Mode.EPOXY ? pgRestClient : aggregateClient;
+                    RestClient client;
+
+                    // For epoxy, this avoids additional rt from a mysql node to the pg node to start txn.
+                    // For scalar, this makes sure coordinator is always the pg node, for a fair comparison.
+                    if (mode == Mode.EPOXY || mode == Mode.SCALAR) {
+                        client = pgRestClient;
+                    } else {
+                        client = aggregateClient;
+                    }
+
                     ok = client.post()
                             .uri(url)
                             .body(new WorkRequest(setups.get(workerId), nextTxn))
