@@ -109,7 +109,7 @@ public abstract class BenchmarkService extends OutboundService {
 
     public void resetTickets() {
         Routines.timeIt(() -> {
-            pgRestClient.post().uri("/helper/reset-tickets/mysql").retrieve().toBodilessEntity();
+            mysqlRestClient.post().uri("/helper/reset-tickets/mysql").retrieve().toBodilessEntity();
             pgRestClient.post().uri("/helper/reset-tickets/pg").retrieve().toBodilessEntity();
         }, "resetting tickets", getClass());
     }
