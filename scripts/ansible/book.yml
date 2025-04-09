@@ -21,16 +21,27 @@
         remote_src: false
       when: inventory_hostname != 'localhost'
 
-    - name: Ensure the repo is up to date
+    - name: Ensure the repo is up to date with git module except localhost
       ansible.builtin.git:
         repo: "{{ repo_url }}"
         dest: "{{ repo_dir }}"
         version: "{{ repo_version }}"
+      when: inventory_hostname != 'localhost'
+    
+    # git module does not allow local modifications that are expected in this
+    # root server.
+    - name: Ensure local repo is up to date with shell command
+      ansible.builtin.shell:
+        cmd: >
+          git pull
+        chdir: "{{ repo_dir }}"
+        executable: bash
+      when: inventory_hostname == 'localhost'
     
     - name: "Wait for port(s) of any IP to close active connections"
       wait_for:
         host: 0.0.0.0
-        port: "{{ server.port }}"
+        port: "{{ server['port'] }}"
         state: stopped
     
     # Note: The io redirection order matters! Look it up!
@@ -45,5 +56,5 @@
     - name: "Wait for port(s) to become open to any IP"
       wait_for:
         host: 0.0.0.0
-        port: "{{ server.port }}"
+        port: "{{ server['port'] }}"
         state: started

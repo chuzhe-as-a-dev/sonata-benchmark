@@ -1,5 +1,6 @@
 spring.application.name: "Sonata Server"
-server.port: 4778
+server:
+  port: 4778 # not keyed as 'server.port' as ansible playbook cannot recognize that name
 
 sonata:
   datasource: # Assume Hikari in use
