@@ -1,0 +1,49 @@
+- name: Ensure repo exists and is up to date
+  hosts: "{{ ','.join( sonata['benchmark']['dbHosts'] + ['localhost'] ) }}"
+  any_errors_fatal: true
+  vars_files:
+    - "{{ playbook_dir }}/config.yml"
+    - "{{ repo_dir }}/src/main/resources/application.yml"
+  tasks:
+    - name: Kill remaining SonataServer process(es), if any
+      ansible.builtin.shell:
+        cmd: >
+          ps -U root -u root -f |
+          grep '[S]onataServer' |
+          awk '{print $2}' |
+          xargs --no-run-if-empty -n 1 kill -9
+        executable: bash
+    
+    - name: Copy the local application.yml file to hosts except localhost
+      ansible.builtin.copy:
+        src: "{{ repo_dir }}/src/main/resources/application.yml"
+        dest: "{{ repo_dir }}/src/main/resources/application.yml"
+        remote_src: false
+      when: inventory_hostname != 'localhost'
+
+    - name: Ensure the repo is up to date
+      ansible.builtin.git:
+        repo: "{{ repo_url }}"
+        dest: "{{ repo_dir }}"
+        version: "{{ repo_version }}"
+    
+    - name: "Wait for port(s) of any IP to close active connections"
+      wait_for:
+        host: 0.0.0.0
+        port: "{{ server.port }}"
+        state: stopped
+    
+    # Note: The io redirection order matters! Look it up!
+    - name: Start the server as an async task and save its pid
+      ansible.builtin.shell:
+        cmd: >
+          ulimit -c unlimited;
+          bash -c 'exec {{ repo_dir }}/start.sh --mode {{ server_mode }} --background' || /bin/true
+        chdir: "{{ repo_dir }}"
+        executable: bash
+
+    - name: "Wait for port(s) to become open to any IP"
+      wait_for:
+        host: 0.0.0.0
+        port: "{{ server.port }}"
+        state: started
