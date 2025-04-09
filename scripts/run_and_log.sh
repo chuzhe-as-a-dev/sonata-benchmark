@@ -12,5 +12,5 @@ PYTHON_SCRIPT="$1"
 # Define the log file name
 LOG_FILE="$PYTHON_SCRIPT.log"
 
-# Run the Python script with unbuffered output, directing output to tee and the log file
-python3 -m "$PYTHON_SCRIPT" | tee -a "$LOG_FILE"
+# Run the Python script with unbuffered output, directing both stdout and stderr to tee and the log file
+python3 -m "$PYTHON_SCRIPT" 2>&1 | tee -a "$LOG_FILE"
