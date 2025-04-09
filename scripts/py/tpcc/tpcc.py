@@ -101,6 +101,33 @@ def add_set(variants, mode, wh, pt, conc, pre_set_func=None, pre_run_func=None):
     variants.append(common.RunSet(config, pre_set_func, pre_run_func))
 
 
+def mysql_druid_warm_up(hostname):
+    request_data = {
+        "setup": {
+            "worker": {
+                "warehouseId": 1,
+                "lowerDistrictId": 0,
+                "upperDistrictId": 10,
+            },
+            "workload": {
+                "numWarehouses": 1,
+                "numPartitions": 1,
+                "pgPercentage": 0,
+                "remoteItemChance": 0,
+            },
+        },
+        "type": "NO",
+    }
+
+    print("Running warm-up request... ", end="")
+    response = requests.post(f"http://{hostname}:4778/tpcc/unit-of-work-global-txn", json=request_data)
+    if response.status_code != 200:
+        print("Warm-up failed with status code", response.status_code)
+        print(response.text)
+    else:
+        print("Done!")
+
+
 if __name__ == "__main__":
     # A warm-up request to bypass Druid MySqlUtils concurrency bug...
     common.mysql_druid_warm_up("http://localhost:4778/micro/run")
