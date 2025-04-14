@@ -49,6 +49,24 @@ def restore(**kwargs):
 
 
 @common.retry_once
+def drop(**kwargs):
+    if "warehouses" not in kwargs:
+        raise Exception("warehouses parameter is required")
+    if "mode" not in kwargs:
+        raise Exception("mode parameter is required")
+
+    print("Dropping DB... ", end="")
+    response = requests.post(URL_PREFIX + "/drop-tables", data={k: str(v) for k, v in kwargs.items()})
+    if response.status_code != 200:
+        print("Drop failed with status code", response.status_code)
+        print(response.text)
+        return False
+    else:
+        print("Done!")
+        return True
+
+
+@common.retry_once
 def reset_and_dump(**kwargs):
     if "warehouses" not in kwargs:
         raise Exception("warehouses parameter is required")
