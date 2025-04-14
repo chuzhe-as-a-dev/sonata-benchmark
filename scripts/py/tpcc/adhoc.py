@@ -8,7 +8,7 @@ URL_PREFIX = "http://localhost:4778/tpcc"
 
 if __name__ == "__main__":
     # A warm-up request to bypass Druid MySqlUtils concurrency bug...
-    utils.mysql_druid_warm_up("http://localhost:4778/micro/run")
+    utils.mysql_druid_warm_up("localhost")
 
     base_options = {
         "initDb": ("Init", [False]),
