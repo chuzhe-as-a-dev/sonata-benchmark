@@ -5,15 +5,18 @@
     - "{{ playbook_dir }}/config.yml"
     - "{{ repo_dir }}/src/main/resources/application.yml"
   tasks:
-    - name: Kill remaining SonataServer process(es), if any
+    - name: Restart MySQL and PostgreSQL; kill remaining SonataServer process(es), if any; start seata server
       ansible.builtin.shell:
         cmd: >
+          service mysql restart &&
+          service postgresql restart &&
           ps -U root -u root -f |
           grep '[S]onataServer' |
           awk '{print $2}' |
-          xargs --no-run-if-empty -n 1 kill -9
+          xargs --no-run-if-empty -n 1 kill -9 &&
+          ~/seata-server-2.0.0/bin/seata-server.sh start
         executable: bash
-    
+
     - name: Copy the local application.yml file to hosts except localhost
       ansible.builtin.copy:
         src: "{{ repo_dir }}/src/main/resources/application.yml"
@@ -27,28 +30,35 @@
         dest: "{{ repo_dir }}"
         version: "{{ repo_version }}"
       when: inventory_hostname != 'localhost'
-    
+
     # git module does not allow local modifications that are expected in this
     # root server.
     - name: Ensure local repo is up to date with shell command
       ansible.builtin.shell:
         cmd: >
+          git checkout {{ repo_version }} &&
           git pull
         chdir: "{{ repo_dir }}"
         executable: bash
       when: inventory_hostname == 'localhost'
-    
+
     - name: "Wait for port(s) of any IP to close active connections"
       wait_for:
         host: 0.0.0.0
         port: "{{ server['port'] }}"
         state: stopped
-    
+
+    - name: "Wait for seata port to become open to any IP"
+      wait_for:
+        host: 0.0.0.0
+        port: "{{ 8091 }}"
+        state: started
+
     # Note: The io redirection order matters! Look it up!
-    - name: Start the server as an async task and save its pid
+    - name: Start the server in background
       ansible.builtin.shell:
         cmd: >
-          ulimit -c unlimited;
+          ulimit -c unlimited &&
           bash -c 'exec {{ repo_dir }}/start.sh --mode {{ server_mode }} --background' || /bin/true
         chdir: "{{ repo_dir }}"
         executable: bash
