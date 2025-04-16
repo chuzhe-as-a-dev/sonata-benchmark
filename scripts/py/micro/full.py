@@ -34,9 +34,9 @@ def add_single_branch(variants, pre_set_init=True):
         "skewness": ("Skew", [0.5]),
     }
 
-    for m in ALL_MODES:
-        for p in [0, 100]:
-            for w in [0, 4, 8, 12]:
+    for m in ranges["ratios"]["modes"]:
+        for p in ranges["ratios"]["modes"][m]:
+            for w in ranges["ratios"]["modes"][m][p]:
                 if common.check_done(ranges["ratios"]["done"], [m, p, w]):
                     continue
 
@@ -48,9 +48,8 @@ def add_single_branch(variants, pre_set_init=True):
                 }
 
                 range_params = ranges["ratios"]["modes"][m][p][w]
-                config["concurrency"] = ("Concurrency", [1] + list(range(*range_params)))
+                config["concurrency"] = ("Concurrency", list(range(*range_params)))
 
-                
                 before_set = None
                 if pre_set_init:
                     before_set = lambda branch_num=branch_num, table_size=table_size, m=m: micro.init(tables=branch_num, tableSize=table_size, mode=m)
@@ -131,8 +130,8 @@ def add_skewness(variants, pre_set_init=False):
         "tableSize": ("Table Size", [table_size]),
     }
 
-    for m in ALL_MODES:
-        for s in [0.8, 0.9, 0.95, 0.99]:
+    for m in ranges["skewness"]["modes"]:
+        for s in ranges["skewness"]["modes"][m]:
             if common.check_done(ranges["skewness"]["done"], [m, s]):
                 continue
 
@@ -157,8 +156,8 @@ if __name__ == "__main__":
 
     base = {
         "initDb": ("Init", [False]),
-        "warmUp": ("Warm Up", [30]),
-        "measure": ("Duration", [120]),
+        "warmUp":   ("Warm Up",   [30]),
+        "measure":  ("Duration",  [120]),
         "coolDown": ("Cool Down", [10]),
     }
 
@@ -166,9 +165,8 @@ if __name__ == "__main__":
     add_single_branch(variants, pre_set_init=False)
     add_multi_branch(variants, pre_set_init=False)
     add_sizes(variants, pre_set_init=False)
-    add_skewness(variants, pre_set_init=True)
+    add_skewness(variants, pre_set_init=False)
 
     # Always run a dry run first
-    # micro.init(tables=8, tableSize=1000000, mode="EPOXY")
     common.run_benchmark_sets(URL_PREFIX + "/run", base, variants, dry=True)
-    # common.run_benchmark_sets(URL_PREFIX + "/run", base, variants)
+    common.run_benchmark_sets(URL_PREFIX + "/run", base, variants)
