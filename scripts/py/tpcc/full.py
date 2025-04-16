@@ -26,18 +26,12 @@ def add_two_node_sets(variants):
 
 def add_scale(variants):
     for m in ranges["scale"]["modes"]:
-        first_set_added = False
         for wh, pt in ranges["scale"]["modes"][m]:
             if common.check_done(ranges["scale"]["done"], [m, (wh,pt)]):
                 continue
 
             range_params = ranges["scale"]["modes"][m][(wh,pt)]
-            if not first_set_added:
-                utils.add_set(variants, m, wh, pt, range_params)
-                first_set_added = True
-            else:
-                # Skip database init
-                utils.add_set(variants, m, wh, pt, range_params, pre_set_func=lambda: None)
+            utils.add_set(variants, m, wh, pt, range_params)
 
 
 if __name__ == "__main__":
