@@ -2,3 +2,4 @@ server_mode: sonata
 repo_url: https://gitlab:uMBpkxywSaxU7H_DRyC3@ipads.se.sjtu.edu.cn:1312/ipads-storage/codebase/concerto-plus/sonata-server.git
 repo_version: tpcc-scale
 repo_dir: ~/sonata-server
+full_seata: false

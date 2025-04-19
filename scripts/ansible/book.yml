@@ -5,7 +5,7 @@
     - "{{ playbook_dir }}/config.yml"
     - "{{ repo_dir }}/src/main/resources/application.yml"
   tasks:
-    - name: Restart MySQL and PostgreSQL; kill remaining SonataServer process(es), if any; start seata server
+    - name: Restart MySQL and PostgreSQL; kill remaining SonataServer process(es), if any
       ansible.builtin.shell:
         cmd: >
           service mysql restart &&
@@ -16,6 +16,13 @@
           xargs --no-run-if-empty -n 1 kill -9 &&
           ~/seata-server-2.0.0/bin/seata-server.sh start
         executable: bash
+
+    - name: Start seata server
+      ansible.builtin.shell:
+        cmd: >
+          ~/seata-server-2.0.0/bin/seata-server.sh restart
+        executable: bash
+      when: "full_seata or inventory_hostname == sonata['benchmark']['dbHosts'][0]"
 
     - name: Copy the local application.yml file to hosts except localhost
       ansible.builtin.copy:
@@ -53,13 +60,14 @@
         host: 0.0.0.0
         port: "{{ 8091 }}"
         state: started
+      when: "full_seata or inventory_hostname == sonata['benchmark']['dbHosts'][0]"
 
     # Note: The io redirection order matters! Look it up!
     - name: Start the server in background
       ansible.builtin.shell:
         cmd: >
           ulimit -c unlimited &&
-          bash -c 'exec {{ repo_dir }}/start.sh --mode {{ server_mode }} --background' || /bin/true
+          bash -c 'exec {{ repo_dir }}/start.sh --mode {{ server_mode }} --background'
         chdir: "{{ repo_dir }}"
         executable: bash
 
