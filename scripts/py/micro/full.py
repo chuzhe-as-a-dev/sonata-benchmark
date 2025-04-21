@@ -172,7 +172,10 @@ def add_compare(variants, pre_set_init=False):
                 }
 
                 range_params = ranges["compare"]["pg%"][p][s][(r,w)]
-                config["concurrency"] = ("Concurrency", list(range(*range_params)))
+                conc = list(range(*range_params))
+                if 1 not in conc: 
+                    conc = [1] + conc
+                config["concurrency"] = ("Concurrency", conc)
 
                 before_set = None
                 if pre_set_init:
