@@ -149,6 +149,37 @@ def add_skewness(variants, pre_set_init=False):
 
             variants.append(common.RunSet(config, before_set, None))
 
+def add_compare(variants, pre_set_init=False):
+    branch_num = 1
+    mode = "GLOBAL_TXN"
+    base = {
+        "branchesPerTxn": ("Branches", [branch_num]),
+        "skewness": ("Skew", [0.5]),
+        "mode": ("Mode", [mode]),
+    }
+
+    for p in ranges["compare"]["pg%"]:
+        for s in ranges["compare"]["pg%"][p]:
+            for r,w in ranges["compare"]["pg%"][p][s]:
+                if common.check_done(ranges["compare"]["done"], [p, s, (r, w)]):
+                    continue
+
+                config = copy.deepcopy(base) | {
+                    "pgPercentage": ("PG %", [p]),
+                    "tableSize": ("Table Size", [s]),
+                    "readsPerBranch": ("Reads", [r]),
+                    "writesPerBranch": ("Writes", [w]),
+                }
+
+                range_params = ranges["compare"]["pg%"][p][s][(r,w)]
+                config["concurrency"] = ("Concurrency", list(range(*range_params)))
+
+                before_set = None
+                if pre_set_init:
+                    before_set = lambda table_size=s: micro.init(tables=branch_num, tableSize=table_size, mode=mode)
+
+                variants.append(common.RunSet(config, before_set, None))
+
 
 if __name__ == "__main__":
     # A warm-up request to bypass Druid MySqlUtils concurrency bug...
@@ -166,6 +197,7 @@ if __name__ == "__main__":
     add_multi_branch(variants, pre_set_init=False)
     add_sizes(variants, pre_set_init=False)
     add_skewness(variants, pre_set_init=False)
+    add_compare(variants, pre_set_init=True)
 
     # Always run a dry run first
     common.run_benchmark_sets(URL_PREFIX + "/run", base, variants, dry=True)
