@@ -10,6 +10,7 @@ sonata:
       password: sonata
       hikari:
         maximum-pool-size: 200
+        max-lifetime: 300000
         data-source-properties:
           rewriteBatchedStatements: true
     pg:
