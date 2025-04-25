@@ -32,7 +32,7 @@ public class HelperMysqlService {
     }
 
     public void populateDummyTable() {
-        List<Integer> cntMinMax = jdbcClient.sql("select count(*), min(key), max(key) from `" + dummyTableName + "`")
+        List<Integer> cntMinMax = jdbcClient.sql("select count(*), min(`key`), max(`key`) from `" + dummyTableName + "`")
                 .query((rs, rowNum) -> List.of(rs.getInt(1), rs.getInt(2), rs.getInt(3)))
                 .single();
         int existingSize = cntMinMax.getFirst();
