@@ -28,7 +28,7 @@ sonata:
     pg-service-host: localhost
   epoxy:
     read-only-optimized: true
-    colocating-one-pg-branch: false
+    colocating-one-pg-branch: true
 
 logging:
   level:
@@ -45,7 +45,7 @@ seata:
   enable-auto-data-source-proxy: false
   sonata-mysql-update-retry-limit: 5
   sonata-dummy-table-size: 1000000
-  sonata-pg-helper-batch-size: 100
+  sonata-pg-helper-batch-size: 10
   sonata-mysql-dummy-table: sonata_dummy
   sonata-pg-dummy-table: sonata_dummy
   tx-service-group: default-group
