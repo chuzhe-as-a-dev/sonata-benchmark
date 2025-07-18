@@ -6,12 +6,6 @@ create table if not exists sonata.sonata_dummy
     value int not null
 );
 
-create table if not exists sonata.mtsm_gts
-(
-    ts     bigint not null,
-    setter text   not null
-);
-
 create table if not exists sonata.ticket
 (
     partition_id int    not null primary key,
