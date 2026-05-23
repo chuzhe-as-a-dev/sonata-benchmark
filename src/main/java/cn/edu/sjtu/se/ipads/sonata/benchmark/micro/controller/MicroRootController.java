@@ -68,6 +68,11 @@ public class MicroRootController {
             return true;
         } catch (BranchFailureException e) {
             return false;
+        } catch (RuntimeException e) {
+            if (e.getCause() instanceof BranchFailureException) {
+                return false;
+            }
+            throw e;
         }
     }
 

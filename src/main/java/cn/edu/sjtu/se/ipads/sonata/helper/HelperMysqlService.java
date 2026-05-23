@@ -26,8 +26,8 @@ public class HelperMysqlService {
             HelperProperties properties) {
         this.jdbcClient = JdbcClient.create(mysqlDataSource);
         this.jdbcTemplate = new JdbcTemplate(mysqlDataSource);
-        this.dummyTableName = properties.getSonataMysqlDummyTable();
-        this.dummyTableSize = properties.getSonataDummyTableSize();
+        this.dummyTableName = properties.getDummyTable();
+        this.dummyTableSize = properties.getDummyTableSize();
         this.ticketRoutines = new TicketRoutines(mysqlDataSource);
     }
 

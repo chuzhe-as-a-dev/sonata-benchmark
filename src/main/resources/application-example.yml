@@ -37,17 +37,15 @@ logging:
     com.scalar.db.transaction.consensuscommit.RecoveryHandler: error
     com.scalar.db.transaction.consensuscommit.ParallelExecutor: error
     com.scalar.db.transaction.consensuscommit.CommitHandler: error
-    io.seata: warn
+    org.apache.seata: warn
     root: info
 
 seata:
   data-source-proxy-mode: XA
   enable-auto-data-source-proxy: false
-  sonata-mysql-update-retry-limit: 5
-  sonata-dummy-table-size: 1000000
-  sonata-pg-helper-batch-size: 10
-  sonata-mysql-dummy-table: sonata_dummy
-  sonata-pg-dummy-table: sonata_dummy
+  sonata:
+    dummy-table: sonata_dummy
+    dummy-table-size: 1000000
   tx-service-group: default-group
   service:
     vgroup-mapping.default-group: default-tc

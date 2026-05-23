@@ -4,8 +4,8 @@ import cn.edu.sjtu.se.ipads.sonata.baselines.ticket.TicketSerializationException
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.exception.GlobalTransactionRollbackException;
 import com.mysql.cj.jdbc.exceptions.MySQLTimeoutException;
-import io.seata.core.exception.TmTransactionException;
-import io.seata.core.exception.TransactionExceptionCode;
+import org.apache.seata.core.exception.TmTransactionException;
+import org.apache.seata.core.exception.TransactionExceptionCode;
 import lombok.extern.slf4j.Slf4j;
 import org.postgresql.util.PSQLException;
 import org.springframework.dao.DataAccessResourceFailureException;

@@ -37,3 +37,6 @@ build/
 dumps/*.sql
 
 sonata.log
+
+# Python
+__pycache__/
