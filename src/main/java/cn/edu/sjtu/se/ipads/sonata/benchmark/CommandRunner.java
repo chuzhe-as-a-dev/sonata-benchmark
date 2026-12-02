@@ -2,10 +2,8 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark;
 
 import lombok.extern.slf4j.Slf4j;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.util.List;
 import java.util.Map;
 
@@ -21,7 +19,10 @@ public class CommandRunner {
         }
         if (outFile != null) {
             pb.redirectOutput(outFile);
+        } else {
+            pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
         }
+        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
         for (Map.Entry<String, String> entry : env.entrySet()) {
             pb.environment().put(entry.getKey(), entry.getValue());
         }
@@ -35,14 +36,6 @@ public class CommandRunner {
             log.info("{} completed successfully.", name);
         } else {
             log.error("{} failed with exit code: {}", exitCode, name);
-
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getErrorStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    // Print each line of the error output
-                    log.error("stderr: {}", line);
-                }
-            }
 
             throw new IOException("%s failed".formatted(name));
         }

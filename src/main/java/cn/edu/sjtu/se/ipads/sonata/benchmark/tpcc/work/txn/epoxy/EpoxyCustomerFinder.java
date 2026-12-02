@@ -2,8 +2,8 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Customer;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.CustomerSelector;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import javax.sql.DataSource;
@@ -36,21 +36,12 @@ public class EpoxyCustomerFinder {
     }
 
     public Customer getCustomer(SecondaryTxnContext secondaryTxnContext, int customerDistrictId,
-            int customerWarehouseId) {
-        int y = Routines.randomNumber(1, 100);
-
-        Customer c;
-
-        if (y <= 60) {
-            // 60% lookups by last name
-            c = getCustomerByName(secondaryTxnContext, customerWarehouseId, customerDistrictId,
-                    Routines.getNonUniformRandomLastNameForRun());
-        } else {
-            // 40% lookups by customer ID
-            c = getCustomerById(secondaryTxnContext, customerWarehouseId, customerDistrictId, Routines.getCustomerId());
-        }
-
-        return c;
+            int customerWarehouseId, CustomerSelector selector) {
+        return switch (selector.kind()) {
+            case ID -> getCustomerById(secondaryTxnContext, customerWarehouseId, customerDistrictId, selector.id());
+            case LAST_NAME -> getCustomerByName(secondaryTxnContext, customerWarehouseId, customerDistrictId,
+                    selector.lastName());
+        };
     }
 
     private Customer getCustomerByName(SecondaryTxnContext secondaryTxnContext, int c_w_id, int c_d_id,

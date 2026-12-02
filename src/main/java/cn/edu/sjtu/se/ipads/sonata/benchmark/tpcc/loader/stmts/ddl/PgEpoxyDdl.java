@@ -8,6 +8,7 @@ import java.util.List;
 
 // Due to multi versioning, and PG requires columns referenced to be unique, we have to drop all foreign keys.
 @Component
+@cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
 public class PgEpoxyDdl implements Ddl {
     //language=PostgreSQL
     static final public String SCHEMA_DDL = "create schema if not exists %s";

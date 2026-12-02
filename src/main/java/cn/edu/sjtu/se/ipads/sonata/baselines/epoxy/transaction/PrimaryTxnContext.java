@@ -8,7 +8,6 @@ import org.springframework.web.client.RestClient;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -47,7 +46,7 @@ public class PrimaryTxnContext {
                 }
             }
         }
-        this.txc = new WithTxnContext.TxnContext(txID, xmin, xmax, activeTxIDs, new AtomicInteger(0));
+        this.txc = new WithTxnContext.TxnContext(txID, xmin, xmax, activeTxIDs);
 
         ACTIVE_TRANSACTIONS.add(txc);
         latestTransactionContext.set(txc);
@@ -62,8 +61,7 @@ public class PrimaryTxnContext {
         ACTIVE_TRANSACTIONS_LOCK.writeLock().lock();
         var txSnapshot = new HashSet<>(ACTIVE_TRANSACTIONS);
         if (txSnapshot.isEmpty()) {
-            txSnapshot.add(new WithTxnContext.TxnContext(0, biggestxmin, biggestxmin, new ArrayList<>(),
-                    new AtomicInteger(0)));
+            txSnapshot.add(new WithTxnContext.TxnContext(0, biggestxmin, biggestxmin, new ArrayList<>()));
         }
         ACTIVE_TRANSACTIONS_LOCK.writeLock().unlock();
         return txSnapshot;

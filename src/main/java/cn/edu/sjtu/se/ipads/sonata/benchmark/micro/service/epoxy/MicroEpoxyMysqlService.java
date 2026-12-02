@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
+@cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE)
 public class MicroEpoxyMysqlService {
     private final JdbcClient jdbcClient;
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
@@ -34,7 +35,6 @@ public class MicroEpoxyMysqlService {
     }
 
     public void init(int tables, int tableSize, boolean drop) {
-        Routines.cleanMysqlXaTxns(jdbcClient);
         Routines.cleanMysqlBinLogs(jdbcClient);
 
         numTable = tables;
@@ -75,11 +75,14 @@ public class MicroEpoxyMysqlService {
                                    and m.__beginVersion__ = n.b
                                    and n.rn > 1)""".formatted(i, i)).update();
             jdbcClient.sql("""
-                    update `micro-epoxy-0`
+                    update `micro-epoxy-%d`
                     set __beginVersion__ = :begin,
                         __endVersion__   = :end
                     where __beginVersion__ != :begin
-                       or __endVersion__ != :end""").param("begin", 0).param("end", Long.MAX_VALUE).update();
+                       or __endVersion__ != :end""".formatted(i))
+                    .param("begin", 0)
+                    .param("end", Long.MAX_VALUE)
+                    .update();
 
             // then add new rows if necessary
             int existingSize = jdbcClient.sql("select count(distinct `key`) from `micro-epoxy-" + i + "`")

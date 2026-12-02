@@ -1,6 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.CommandRunner;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.DatabaseEndpoint;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -15,6 +16,7 @@ import java.util.List;
 
 @Slf4j
 @Component
+@cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE)
 public class MysqlScalarDumper implements Dumper {
 
     private final String DbName = "tpcc_scalar";
@@ -35,6 +37,9 @@ public class MysqlScalarDumper implements Dumper {
         command.add("mysqldump");
         command.add("--user=" + dataSourceProperties.getUsername());
         command.add("--password=" + dataSourceProperties.getPassword());
+        DatabaseEndpoint endpoint = DatabaseEndpoint.from(dataSourceProperties, 3306);
+        command.add("--host=" + endpoint.host());
+        command.add("--port=" + endpoint.port());
         command.add("--no-tablespaces");
         command.add("--databases");
         command.add(DbName);

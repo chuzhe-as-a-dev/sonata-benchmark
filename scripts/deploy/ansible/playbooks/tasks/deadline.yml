@@ -1,0 +1,7 @@
+---
+# The playbooks of one invocation share the deadline that the first of them sets
+- name: Set the deadline of this run
+  ansible.builtin.set_fact:
+    deadline: "{{ (now().timestamp() | int) + (run_timeout | int) }}"
+  when: deadline is not defined
+  tags: always

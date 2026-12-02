@@ -1,0 +1,44 @@
+set -eu
+
+# Docker creates the bind-mounted subdirectories, but would own anything above them as root
+mkdir -p "$HOME/.docker/cli-plugins" "{{ sonata_volume_root }}" \
+    "{{ sonata_deploy_dir }}/config" "{{ sonata_deploy_dir }}/init/mysql" "{{ sonata_deploy_dir }}/init/postgres"
+
+compose_plugin="$HOME/.docker/cli-plugins/docker-compose"
+compose_checksum="{{ docker_compose_sha256 }}  $compose_plugin"
+if ! echo "$compose_checksum" | sha256sum --check --status; then
+    curl --fail --silent --show-error --location --output "$compose_plugin" \
+        "https://github.com/docker/compose/releases/download/v{{ docker_compose_version }}/docker-compose-linux-x86_64"
+    echo "$compose_checksum" | sha256sum --check --status
+    chmod 755 "$compose_plugin"
+fi
+
+cd "{{ sonata_deploy_dir }}"
+{% for file in provisioned_files %}
+
+cat >"{{ file.dest }}" <<'SONATA_PROVISIONED_FILE'
+{{ file.content | trim('\n') }}
+SONATA_PROVISIONED_FILE
+{% endfor %}
+
+docker compose rm -sf {{ unselected_components | join(' ') }}
+{% for image in images %}
+
+if [ "$(docker image inspect --format '{% raw %}{{with index . "Descriptor"}}{{index .annotations "config.digest"}}{{else}}{{.Id}}{{end}}{% endraw %}' {{ image.name }} 2>/dev/null)" != "{{ image.digest }}" ]; then
+    echo "stale {{ image.name }}"
+fi
+{% endfor %}
+{% if database_components %}
+
+docker compose up -d --wait --wait-timeout {{ seconds_left }} {{ database_components | join(' ') }}
+{% endif %}
+{% if 'mysql-db' in components %}
+
+# The entrypoint runs the init SQL only on an empty data directory, so schema changes are reapplied here
+docker compose exec -T mysql-db mysql -uroot -e 'source /docker-entrypoint-initdb.d/10-schema.sql'
+{% endif %}
+{% if 'postgres-db' in components %}
+
+docker compose exec -T postgres-db psql -q -v ON_ERROR_STOP=1 -U sonata -d sonata -p {{ pg_port }} \
+    -f /docker-entrypoint-initdb.d/10-schema.sql
+{% endif %}

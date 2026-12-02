@@ -1,6 +1,12 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.scalar;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
+import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
+import cn.edu.sjtu.se.ipads.sonata.baselines.scalar.ScalarTxnTemplate;
+import cn.edu.sjtu.se.ipads.sonata.baselines.scalar.WithTxnId;
+import cn.edu.sjtu.se.ipads.sonata.baselines.scalar.exception.ScalarDbCommitFailureException;
+import cn.edu.sjtu.se.ipads.sonata.baselines.scalar.exception.ScalarDbUserAbortException;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.MicroWorkRequest;
 import com.scalar.db.api.*;
 import com.scalar.db.exception.storage.ExecutionException;
 import com.scalar.db.exception.transaction.TransactionException;
@@ -13,6 +19,8 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.Objects;
+import org.springframework.web.client.RestClient;
 
 public class MicroScalarBaseService extends OutboundService {
 
@@ -94,6 +102,39 @@ public class MicroScalarBaseService extends OutboundService {
                     .intValue("value", ThreadLocalRandom.current().nextInt())
                     .build());
         }
+    }
+
+    protected void doWork(MicroWorkRequest request, ScalarTxnTemplate scalarTxnTemplate)
+            throws TransactionException, ScalarDbCommitFailureException {
+        scalarTxnTemplate.execute(new ScalarTxnTemplate.Callback() {
+            private int nextBranch;
+
+            @Override
+            public boolean hasNext() {
+                return nextBranch < request.branches().size();
+            }
+
+            @Override
+            public DbType nextDb() {
+                return request.branches().get(nextBranch).pg() ? DbType.PG : DbType.MySQL;
+            }
+
+            @Override
+            public void doNext(String txnId) throws ScalarDbUserAbortException {
+                MicroWorkRequest.TargetedBranch target = request.branches().get(nextBranch++);
+                RestClient client = target.pg() ? pgRestClient : mysqlRestClient;
+                String database = target.pg() ? "pg" : "mysql";
+                Boolean ok = client.post()
+                        .uri("/micro/scalar/%s/branches".formatted(database))
+                        .body(new WithTxnId<>(target.branch(), txnId))
+                        .retrieve()
+                        .body(Boolean.class);
+                Objects.requireNonNull(ok, "Micro Scalar branch response body unavailable");
+                if (!ok) {
+                    throw new ScalarDbUserAbortException("Micro");
+                }
+            }
+        });
     }
 
 }

@@ -5,7 +5,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.Customer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.District;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.History;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.Warehouse;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.Payment;
 import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.Result;
 import com.scalar.db.api.TwoPhaseCommitTransaction;
@@ -22,12 +22,12 @@ public class ScalarPayment extends ScalarTransaction {
         super(twoPhaseCommitTransactionManager, distributedTransactionManager);
     }
 
-    public Payment.Context prologue(String txnId, Payment.Context context) throws TransactionException {
+    public Payment.PrologueResult prologue(String txnId, Payment.PrologueInput input) throws TransactionException {
         TwoPhaseCommitTransaction transaction = joinTransaction(txnId);
 
-        int warehouseId = context.warehouseId;
-        int districtId = context.districtId;
-        float paymentAmount = context.paymentAmount;
+        int warehouseId = input.warehouseId();
+        int districtId = input.districtId();
+        float paymentAmount = input.paymentAmount();
 
         // Get and update warehouse
         Optional<Result> result = transaction.get(Warehouse.createGet(warehouseId));
@@ -49,68 +49,49 @@ public class ScalarPayment extends ScalarTransaction {
         District district = new District(warehouseId, districtId, districtYtd);
         transaction.put(district.createPut());
 
-        context.warehouseName = warehouseName;
-        context.districtName = districtName;
-
-        return context;
+        Payment.CustomerHandlingResult customerHandlingResult = input.partitionLocalCustomer()
+                ? handleCustomer(txnId, Payment.makeCustomerHandlingInput(input))
+                : null;
+        return new Payment.PrologueResult(warehouseName, districtName, customerHandlingResult);
     }
 
-    public Payment.Context handleCustomer(String txnId, Payment.Context context) throws TransactionException {
-        int warehouseId = context.warehouseId;
-        int districtId = context.districtId;
-        float paymentAmount = context.paymentAmount;
-        int customerDistrictId = context.customerDistrictId;
-        int customerWarehouseId = context.customerWarehouseId;
-
-        context.customerId = handleCustomer(txnId, customerWarehouseId, customerDistrictId, paymentAmount, warehouseId,
-                districtId);
-
-        return context;
+    public Payment.CustomerHandlingResult handleCustomer(String txnId, Payment.CustomerHandlingInput input)
+            throws TransactionException {
+        int customerId = handleCustomer(txnId, input.customerWarehouseId(), input.customerDistrictId(),
+                input.paymentAmount(), input.paymentWarehouseId(), input.paymentDistrictId(), input.customer());
+        return new Payment.CustomerHandlingResult(customerId);
     }
 
-    public void epilogue(String txnId, Payment.Context context) throws TransactionException {
+    public void epilogue(String txnId, Payment.EpilogueInput input) throws TransactionException {
         TwoPhaseCommitTransaction transaction = joinTransaction(txnId);
 
-        int warehouseId = context.warehouseId;
-        int districtId = context.districtId;
-        float paymentAmount = context.paymentAmount;
-        String warehouseName = context.warehouseName;
-        String districtName = context.districtName;
-        int customerDistrictId = context.customerDistrictId;
-        int customerWarehouseId = context.customerWarehouseId;
-        int customerId = context.customerId;
-
-        final History history = new History(customerId, customerDistrictId, customerWarehouseId, districtId,
-                warehouseId, new Date(), paymentAmount, generateHistoryData(warehouseName, districtName));
+        final History history = new History(input.customerId(), input.customerDistrictId(),
+                input.customerWarehouseId(), input.districtId(), input.warehouseId(), new Date(),
+                input.paymentAmount(), generateHistoryData(input.warehouseName(), input.districtName()));
         transaction.put(history.createPut());
     }
 
     private int handleCustomer(String txnId, int customerWarehouseId, int customerDistrictId, float paymentAmount,
-            int paymentWarehouseId, int paymentDistrictId) throws TransactionException {
+            int paymentWarehouseId, int paymentDistrictId,
+            cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.CustomerSelector selector)
+            throws TransactionException {
         TwoPhaseCommitTransaction transaction = joinTransaction(txnId);
 
-        int y = TpccUtil.randomInt(1, 100);
         int customerId;
-        if (y <= 60) {
-            // by last name
-            String customerLastName = TpccUtil.getNonUniformRandomLastNameForRun();
-            if (useTableIndex) {
-                customerId = TpccUtil.getCustomerIdByTableIndex(transaction, customerWarehouseId, customerDistrictId,
-                        customerLastName);
-            } else {
-                customerId = TpccUtil.getCustomerIdBySecondaryIndex(transaction, customerWarehouseId,
-                        customerDistrictId, customerLastName);
-            }
-        } else {
-            // by customer id
-            customerId = TpccUtil.getCustomerId();
-        }
+        customerId = switch (selector.kind()) {
+            case ID -> selector.id();
+            case LAST_NAME -> useTableIndex
+                    ? TpccUtil.getCustomerIdByTableIndex(transaction, customerWarehouseId, customerDistrictId,
+                            selector.lastName())
+                    : TpccUtil.getCustomerIdBySecondaryIndex(transaction, customerWarehouseId, customerDistrictId,
+                            selector.lastName());
+        };
         Optional<Result> result = transaction.get(
                 Customer.createGet(customerWarehouseId, customerDistrictId, customerId));
         if (!result.isPresent()) {
             throw new TransactionException("Customer not found", transaction.getId());
         }
-        final double balance = result.get().getValue(Customer.KEY_BALANCE).get().getAsDouble() + paymentAmount;
+        final double balance = result.get().getValue(Customer.KEY_BALANCE).get().getAsDouble() - paymentAmount;
         final double ytdPayment = result.get().getValue(Customer.KEY_YTD_PAYMENT).get().getAsDouble() + paymentAmount;
         final int count = result.get().getValue(Customer.KEY_PAYMENT_CNT).get().getAsInt() + 1;
         final String credit = result.get().getValue(Customer.KEY_CREDIT).get().getAsString().get();

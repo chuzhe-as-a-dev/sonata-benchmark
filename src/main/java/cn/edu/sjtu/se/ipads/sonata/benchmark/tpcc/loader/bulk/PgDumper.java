@@ -1,6 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.CommandRunner;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.DatabaseEndpoint;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.PgEpoxyTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.PgTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
@@ -39,7 +40,9 @@ public abstract class PgDumper implements Dumper {
         command.add("pg_dump");
         command.add("--user=" + dataSourceProperties.getUsername());
         command.add("--dbname=" + DbName);
-        command.add("--host=localhost");
+        DatabaseEndpoint endpoint = DatabaseEndpoint.from(dataSourceProperties, 5432);
+        command.add("--host=" + endpoint.host());
+        command.add("--port=" + endpoint.port());
         command.add("--file=" + dumpFile(warehouses));
 
         for (int wId = 1; wId <= warehouses; wId++) {
@@ -59,6 +62,7 @@ public abstract class PgDumper implements Dumper {
     }
 
     @Component
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
     public static class Ordinary extends PgDumper {
 
         public Ordinary(PgTables tables) {
@@ -76,6 +80,7 @@ public abstract class PgDumper implements Dumper {
     }
 
     @Component
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
     public static class Epoxy extends PgDumper {
 
         public Epoxy(PgEpoxyTables tables) {

@@ -1,0 +1,16 @@
+---
+- name: Copy {{ image }} to the node
+  ansible.builtin.copy:
+    src: "{{ image_archive }}"
+    dest: "{{ staged_archive }}"
+    mode: "0600"
+  timeout: "{{ seconds_left }}"
+
+- name: Load {{ image }}
+  ansible.builtin.command: docker load --input {{ staged_archive }}
+  timeout: "{{ seconds_left }}"
+
+- name: Remove transferred {{ image }} archive
+  ansible.builtin.file:
+    path: "{{ staged_archive }}"
+    state: absent

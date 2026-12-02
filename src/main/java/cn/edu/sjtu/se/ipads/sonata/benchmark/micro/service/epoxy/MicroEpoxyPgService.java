@@ -1,12 +1,12 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.epoxy;
 
-import cn.edu.sjtu.se.ipads.sonata.Routines;
 import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.EpoxyProperties;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.*;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.base.OutboundService;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.BranchRequest;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.EpoxyRow;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.MicroWorkRequest;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroPgService;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
@@ -21,9 +21,8 @@ import javax.sql.DataSource;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
-import static cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service.MicroRootService.makeWorkingSet;
-
 @Service
+@cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
 public class MicroEpoxyPgService extends OutboundService {
     private final JdbcClient jdbcClient;
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
@@ -41,10 +40,6 @@ public class MicroEpoxyPgService extends OutboundService {
         this.transactionManager = transactionManager;
         this.epoxyTxnTemplate = epoxyTxnTemplate;
         this.epoxyProperties = epoxyProperties;
-
-        // Aborting uncommitted prepared only here (not every time init is called), due to sharing helpers whose life
-        // span exceeds individual transactions.
-        Routines.cleanPgXaTxns(jdbcClient);
     }
 
     public void init(int tables, int tableSize, boolean drop) {
@@ -124,13 +119,12 @@ public class MicroEpoxyPgService extends OutboundService {
         }
     }
 
-    public void doWork(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch, double skewness,
-            int tableSize) {
-        EpoxyTxnCallbackV2 callback = genCallbackV2(pgPercentage, branches, readsPerBranch, writesPerBranch, skewness,
-                tableSize);
+    public void doWork(MicroWorkRequest request) {
+        EpoxyTxnCallbackV2 callback = genCallbackV2(request);
 
         boolean readOnlyExecuted = false;
-        if (writesPerBranch == 0 && epoxyProperties.isReadOnlyOptimized()) {
+        boolean readOnly = request.branches().stream().allMatch(target -> target.branch().writeSet().isEmpty());
+        if (readOnly && epoxyProperties.readOnlyOptimized()) {
             // return false if no snapshot is available
             readOnlyExecuted = epoxyTxnTemplate.executeReadOnlyV2(callback);
         }
@@ -140,38 +134,35 @@ public class MicroEpoxyPgService extends OutboundService {
         }
     }
 
-    private EpoxyTxnCallbackV2 genCallbackV2(int pgPercentage, int branches, int readsPerBranch, int writesPerBranch,
-            double skewness, int tableSize) {
+    private EpoxyTxnCallbackV2 genCallbackV2(MicroWorkRequest request) {
         return new EpoxyTxnCallbackV2() {
-            private final Set<Integer> usedKeys = new HashSet<>();
             private int currentBranch = 0;
             private boolean colocatedPgBranchDone = false;
 
             @Override
             protected boolean hasNext() {
-                return currentBranch < branches;
+                return currentBranch < request.branches().size();
             }
 
             @Override
             protected WithBranchResult<DbType> doNext() {
-                var readSet = makeWorkingSet(readsPerBranch, tableSize, usedKeys, skewness);
-                var writeSet = makeWorkingSet(writesPerBranch, tableSize, usedKeys, skewness);
-
-                boolean callPg = ThreadLocalRandom.current().nextInt(100) < pgPercentage;
+                MicroWorkRequest.TargetedBranch target = request.branches().get(currentBranch);
+                BranchRequest branch = target.branch();
+                boolean callPg = target.pg();
                 WithBranchResult<Void> branchResult;
-                if (callPg && epoxyProperties.isColocatingOnePgBranch() && !colocatedPgBranchDone) {
-                    MicroPgService.doBranchImpl(currentBranch, readSet, writeSet, jdbcClient);
+                if (callPg && epoxyProperties.colocatingOnePgBranch() && !colocatedPgBranchDone) {
+                    MicroPgService.doBranchImpl(branch.tableId(), branch.readSet(), branch.writeSet(), jdbcClient);
                     branchResult = WithBranchResult.BranchResult.EMPTY_SUCCESS.wrap(null);
                     colocatedPgBranchDone = true;
                 } else {
-                    String url = callPg ? "/micro/epoxy/pg/branch" : "/micro/epoxy/mysql/branch";
+                    String url = callPg ? "/micro/epoxy/pg/branches" : "/micro/epoxy/mysql/branches";
                     RestClient client = callPg ? pgRestClient : mysqlRestClient;
 
                     var typeRef = new ParameterizedTypeReference<WithBranchResult<Void>>() {
                     };
                     branchResult = client.post()
                             .uri(url)
-                            .body(txnContext.wrap(new BranchRequest(currentBranch, readSet, writeSet)))
+                            .body(txnContext.wrap(branch))
                             .retrieve()
                             .body(typeRef);
                     Objects.requireNonNull(branchResult,

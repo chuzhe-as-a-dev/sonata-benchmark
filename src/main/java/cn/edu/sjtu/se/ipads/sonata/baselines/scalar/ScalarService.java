@@ -58,6 +58,7 @@ public class ScalarService {
     }
 
     @Service
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE)
     public static class Mysql extends ScalarService {
         public Mysql(@Qualifier("mysqlScalar2pcManager") TwoPhaseCommitTransactionManager manager) {
             super(manager);
@@ -65,6 +66,7 @@ public class ScalarService {
     }
 
     @Service
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
     public static class Pg extends ScalarService {
         public Pg(@Qualifier("pgScalar2pcManager") TwoPhaseCommitTransactionManager manager) {
             super(manager);

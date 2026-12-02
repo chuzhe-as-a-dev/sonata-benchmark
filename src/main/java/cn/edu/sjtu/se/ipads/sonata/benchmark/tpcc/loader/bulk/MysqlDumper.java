@@ -1,6 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.CommandRunner;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.DatabaseEndpoint;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.MysqlEpoxyTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.MysqlTables;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
@@ -39,6 +40,9 @@ public abstract class MysqlDumper implements Dumper {
         command.add("mysqldump");
         command.add("--user=" + dataSourceProperties.getUsername());
         command.add("--password=" + dataSourceProperties.getPassword());
+        DatabaseEndpoint endpoint = DatabaseEndpoint.from(dataSourceProperties, 3306);
+        command.add("--host=" + endpoint.host());
+        command.add("--port=" + endpoint.port());
         command.add("--no-tablespaces");
         command.add(DbName);
 
@@ -59,6 +63,7 @@ public abstract class MysqlDumper implements Dumper {
     }
 
     @Component
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE)
     public static class Ordinary extends MysqlDumper {
 
         public Ordinary(MysqlTables tables) {
@@ -76,6 +81,7 @@ public abstract class MysqlDumper implements Dumper {
     }
 
     @Component
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE)
     public static class Epoxy extends MysqlDumper {
 
         public Epoxy(MysqlEpoxyTables tables) {

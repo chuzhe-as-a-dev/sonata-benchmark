@@ -1,0 +1,13 @@
+---
+- name: Inspect Sonata cluster containers
+  hosts: all
+  tasks:
+    - name: Show Compose status
+      ansible.builtin.command:
+        cmd: docker compose ps
+        chdir: "{{ sonata_deploy_dir }}"
+      register: compose_status
+
+    - name: Print Compose status
+      ansible.builtin.debug:
+        var: compose_status.stdout_lines

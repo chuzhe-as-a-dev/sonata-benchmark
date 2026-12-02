@@ -3,9 +3,8 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy;
 import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.SecondaryTxnContext;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Customer;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.OrderStatus;
 
 import javax.sql.DataSource;
 
@@ -31,9 +30,10 @@ public class EpoxyOrderStatus extends EpoxyTransaction {
         customerFinder = new EpoxyCustomerFinder(tables, dataSource);
     }
 
-    public void run(SecondaryTxnContext secondaryTxnContext, int w_id) throws Exception {
-        int d_id = Routines.randomNumber(1, Constants.DIST_PER_WH);
-        Customer c = customerFinder.getCustomer(secondaryTxnContext, d_id, w_id);
+    public void run(SecondaryTxnContext secondaryTxnContext, OrderStatus.Input input) throws Exception {
+        int w_id = input.warehouseId();
+        int d_id = input.districtId();
+        Customer c = customerFinder.getCustomer(secondaryTxnContext, d_id, w_id, input.customer());
         int o_id = getOrderDetails(secondaryTxnContext, w_id, d_id, c.c_id());
         getOrderLines(secondaryTxnContext, w_id, d_id, o_id);
     }

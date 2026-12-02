@@ -12,6 +12,7 @@ import java.util.Map;
 
 
 @RestController
+@cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
 @RequestMapping("/epoxy/pg")
 public class EpoxyPgController {
     private final EpoxyPrimaryService primaryService;

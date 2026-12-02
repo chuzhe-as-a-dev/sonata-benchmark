@@ -3,6 +3,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table;
 import org.springframework.stereotype.Component;
 
 @Component
+@cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE)
 public class MysqlEpoxyTables implements Tables {
     static private final String ITEM = "tpcc_item_epoxy";
     static private final String WAREHOUSE = "tpcc_warehouse_epoxy";

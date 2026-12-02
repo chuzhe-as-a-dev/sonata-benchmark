@@ -1,0 +1,107 @@
+---
+# Every task runs only when its tag is given
+- name: Manage the data directories and their snapshots
+  hosts: all
+  vars:
+    seconds_left: "{{ deadline - (now().timestamp() | int) }}"
+    sql_dir: "{{ playbook_dir }}/../.."
+    data_directory_of_component:
+      mysql-db: mysql
+      postgres-db: postgres
+      seata: seata-data
+    data_directories: >-
+      {{ data_directory_of_component | dict2items | selectattr('key', 'in', components) | map(attribute='value')
+         | join(' ') }}
+    # The data files belong to the containers' users, so only a container can copy them
+    in_volume_root:
+      - docker
+      - run
+      - --rm
+      - --volume
+      - "{{ sonata_volume_root }}:/volumes"
+      - --workdir
+      - /volumes
+      - --entrypoint
+      - sh
+      - "{{ mysql_image }}"
+      - -ec
+  tasks:
+    - name: Set the deadline
+      ansible.builtin.import_tasks: tasks/deadline.yml
+
+    - name: Find the snapshots
+      ansible.builtin.find:
+        paths: "{{ sonata_volume_root }}/snapshots"
+        file_type: directory
+      register: snapshots
+      tags: [never, list]
+
+    - name: Print the snapshots
+      ansible.builtin.debug:
+        msg: "snapshots: {{ snapshots.files | map(attribute='path') | map('basename') | sort | join(' ') }}"
+      tags: [never, list]
+
+    - name: Save the data directories of stopped containers as a snapshot
+      ansible.builtin.command:
+        argv: "{{ in_volume_root + [command] }}"
+      vars:
+        command: >-
+          mkdir -p snapshots && mkdir snapshots/{{ snapshot }} && cp -a {{ data_directories }} snapshots/{{ snapshot }}
+      when: data_directories | length > 0
+      timeout: "{{ seconds_left }}"
+      tags: [never, save]
+
+    - name: Replace the data directories of stopped containers with a snapshot
+      ansible.builtin.command:
+        argv: "{{ in_volume_root + [command] }}"
+      vars:
+        command: >-
+          cd snapshots/{{ snapshot }} && (cd ../.. && rm -rf {{ data_directories }}) && cp -a {{ data_directories }} ../..
+      when: data_directories | length > 0
+      timeout: "{{ seconds_left }}"
+      tags: [never, restore]
+
+    - name: Delete the data directories of stopped containers
+      ansible.builtin.command:
+        argv: "{{ in_volume_root + ['rm -rf ' + data_directories] }}"
+      when: data_directories | length > 0
+      timeout: "{{ seconds_left }}"
+      tags: [never, clear-data]
+
+    - name: Shrink the MySQL logs
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, mysql-db, mysql, -uroot]
+        stdin: "{{ lookup('ansible.builtin.file', sql_dir + '/mysql_shrink_logs.sql') }}"
+        chdir: "{{ sonata_deploy_dir }}"
+      when: "'mysql-db' in components"
+      timeout: "{{ seconds_left }}"
+      tags: [never, shrink-logs]
+
+    # Shrinking waits for the dirty pages to be flushed, after which MySQL also stops quickly
+    - name: Wait for the MySQL redo log to shrink
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - exec
+          - -T
+          - mysql-db
+          - sh
+          - -c
+          - >-
+            until mysql -uroot -N -e "SHOW GLOBAL STATUS LIKE 'Innodb_redo_log_capacity_resized'" | grep -q 8388608;
+            do sleep 1; done
+        chdir: "{{ sonata_deploy_dir }}"
+      when: "'mysql-db' in components"
+      timeout: "{{ seconds_left }}"
+      tags: [never, shrink-logs]
+
+    - name: Shrink the PostgreSQL logs
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, postgres-db, psql, -q, -v, ON_ERROR_STOP=1, -U, sonata, -d, sonata,
+               -p, "{{ pg_port }}"]
+        stdin: "{{ lookup('ansible.builtin.file', sql_dir + '/pg_shrink_logs.sql') }}"
+        chdir: "{{ sonata_deploy_dir }}"
+      when: "'postgres-db' in components"
+      timeout: "{{ seconds_left }}"
+      tags: [never, shrink-logs]

@@ -2,8 +2,9 @@ package cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction;
 
 import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxySnapshotIsolationAnomalyException;
+import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxyUserAbortException;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.exception.EpoxyWriteLockUnavailableException;
-import cn.edu.sjtu.se.ipads.sonata.exception.UserAbortException;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.base.AttemptOutcome;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -79,10 +80,11 @@ public class SecondaryTxnContext {
                 return transactionTemplate.execute(status -> {
                     try {
                         var result = callable.call();
-                        return new BranchResult(true, getWrittenKeys()).wrap(result);
-                    } catch (EpoxyWriteLockUnavailableException | EpoxySnapshotIsolationAnomalyException |
-                             UserAbortException e) {
-                        return new BranchResult(false, getWrittenKeys()).wrap(null);
+                        return new BranchResult(AttemptOutcome.SUCCESS, getWrittenKeys()).wrap(result);
+                    } catch (EpoxyUserAbortException e) {
+                        return new BranchResult(e.outcome(), getWrittenKeys()).wrap(null);
+                    } catch (EpoxyWriteLockUnavailableException | EpoxySnapshotIsolationAnomalyException e) {
+                        return new BranchResult(AttemptOutcome.RETRYABLE_FAILURE, getWrittenKeys()).wrap(null);
                     } catch (PessimisticLockingFailureException e) {
                         throw e;  // let outer loop retry
                     } catch (Throwable e) {

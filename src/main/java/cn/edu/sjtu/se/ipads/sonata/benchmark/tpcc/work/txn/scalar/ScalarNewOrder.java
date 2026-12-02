@@ -2,7 +2,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.exception.ItemNotFoundException;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.*;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.NewOrder;
 import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.Result;
 import com.scalar.db.api.TwoPhaseCommitTransaction;
@@ -19,18 +19,21 @@ public class ScalarNewOrder extends ScalarTransaction {
         super(twoPhaseCommitTransactionManager, distributedTransactionManager);
     }
 
-    public NewOrder.PrologueResult prologue(String txnId, NewOrder.Context context) throws TransactionException {
+    public NewOrder.PrologueResult prologue(String txnId, NewOrder.PrologueInput input) throws TransactionException {
         TwoPhaseCommitTransaction transaction = joinTransaction(txnId);
 
-        var warehouseId = context.warehouseId();
-        var districtId = context.districtId();
-        var customerId = context.customerId();
-        var numItems = context.numItems();
-        var allLocal = context.allLocal();
-        var partitionLocalItems = context.partitionLocalItems();
+        var warehouseId = input.warehouseId();
+        var districtId = input.districtId();
+        var customerId = input.customerId();
+
+        // Get customer
+        Optional<Result> result = transaction.get(Customer.createGet(warehouseId, districtId, customerId));
+        if (!result.isPresent()) {
+            throw new TransactionException("Customer not found", transaction.getId());
+        }
 
         // Get warehouse
-        Optional<Result> result = transaction.get(Warehouse.createGet(warehouseId));
+        result = transaction.get(Warehouse.createGet(warehouseId));
         if (!result.isPresent()) {
             throw new TransactionException("Warehouse not found", transaction.getId());
         }
@@ -45,19 +48,14 @@ public class ScalarNewOrder extends ScalarTransaction {
         District district = new District(warehouseId, districtId, nextOrderId);
         transaction.put(district.createPut());
 
-        // Get customer
-        result = transaction.get(Customer.createGet(warehouseId, districtId, customerId));
-        if (!result.isPresent()) {
-            throw new TransactionException("Customer not found", transaction.getId());
-        }
-
         // Insert new-order
         var newOrder = new cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.NewOrder(warehouseId,
                 districtId, orderId);
         transaction.put(newOrder.createPut());
 
         // Insert order
-        Order order = new Order(warehouseId, districtId, orderId, customerId, 0, numItems, allLocal, new Date());
+        Order order = new Order(warehouseId, districtId, orderId, customerId, 0, input.numItems(), input.allLocal(),
+                new Date());
         if (!useTableIndex) {
             order.buildIndexColumn();
         }
@@ -70,18 +68,18 @@ public class ScalarNewOrder extends ScalarTransaction {
         }
 
         // Handle partition-local items
-        var orderLines = handlePartitionItems(transaction, warehouseId, districtId, nextOrderId, partitionLocalItems);
+        var orderLines = handlePartitionItems(transaction, warehouseId, districtId, orderId,
+                input.partitionLocalItems());
 
-        return new NewOrder.PrologueResult(nextOrderId, orderLines);
+        return new NewOrder.PrologueResult(orderId, orderLines);
     }
 
-    public void epilogue(String txnId, NewOrder.Context context,
-            List<cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine> orderLines) throws TransactionException {
+    public void epilogue(String txnId, NewOrder.EpilogueInput input) throws TransactionException {
         TwoPhaseCommitTransaction transaction = joinTransaction(txnId);
 
-        var warehouseId = context.warehouseId();
+        var warehouseId = input.warehouseId();
 
-        for (var orderLine : orderLines) {
+        for (var orderLine : input.orderLines()) {
             transaction.put(new OrderLine(warehouseId, orderLine.ol_d_id(), orderLine.ol_o_id(), orderLine.ol_number(),
                     orderLine.ol_supply_w_id(), orderLine.ol_amount(), orderLine.ol_quantity(), orderLine.ol_i_id(),
                     orderLine.ol_dist_info()).createPut());
@@ -140,7 +138,7 @@ public class ScalarNewOrder extends ScalarTransaction {
         int stockOrderCount = result.get().getValue(Stock.KEY_ORDER_CNT).get().getAsInt() + 1;
         int stockRemoteCount = result.get().getValue(Stock.KEY_REMOTE_CNT).get().getAsInt();
         int stockQuantity = result.get().getValue(Stock.KEY_QUANTITY).get().getAsInt();
-        if (stockQuantity > ol_quantity + 10) {
+        if (stockQuantity >= ol_quantity + 10) {
             stockQuantity -= ol_quantity;
         } else {
             stockQuantity = (stockQuantity - ol_quantity) + 91;

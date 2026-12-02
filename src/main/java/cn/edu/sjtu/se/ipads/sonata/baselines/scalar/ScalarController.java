@@ -37,6 +37,7 @@ public class ScalarController {
 
     @RestController
     @RequestMapping("/scalar/mysql")
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE)
     public static class Mysql extends ScalarController {
         public Mysql(ScalarService.Mysql service) {
             super(service);
@@ -45,6 +46,7 @@ public class ScalarController {
 
     @RestController
     @RequestMapping("/scalar/pg")
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
     public static class Pg extends ScalarController {
         public Pg(ScalarService.Pg service) {
             super(service);

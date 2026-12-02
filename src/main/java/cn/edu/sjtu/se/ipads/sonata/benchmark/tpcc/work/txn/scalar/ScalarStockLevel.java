@@ -4,8 +4,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.District;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.Item;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.Stock;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.StockLevel;
 import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.Result;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
@@ -25,14 +24,11 @@ public class ScalarStockLevel extends ScalarTransaction {
         super(twoPhaseCommitTransactionManager, distributedTransactionManager);
     }
 
-    public boolean run(Setup.Worker input) throws TransactionException {
+    public boolean run(StockLevel.Input input) throws TransactionException {
         return runLocally(transaction -> {
             int warehouseId = input.warehouseId();
-            int lowerDistrictId = input.lowerDistrictId();
-            int upperDistrictId = input.upperDistrictId();
-
-            int threshold = Routines.randomNumber(10, 20);
-            int districtId = Routines.randomNumber(lowerDistrictId, upperDistrictId);
+            int threshold = input.threshold();
+            int districtId = input.districtId();
 
             // Get next order ID in the district
             Optional<Result> result = transaction.get(District.createGet(warehouseId, districtId));

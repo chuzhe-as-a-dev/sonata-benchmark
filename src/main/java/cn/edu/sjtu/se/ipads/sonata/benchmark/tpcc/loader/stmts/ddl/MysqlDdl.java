@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.List;
 
 @Component
+@cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE)
 public class MysqlDdl implements Ddl {
     //language=MySQL
     static final public String WH_DDL = """

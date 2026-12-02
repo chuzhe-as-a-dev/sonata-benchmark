@@ -2,9 +2,8 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.epoxy;
 
 import cn.edu.sjtu.se.ipads.sonata.baselines.DbType;
 import cn.edu.sjtu.se.ipads.sonata.baselines.epoxy.transaction.SecondaryTxnContext;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.Setup;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.StockLevel;
 
 import javax.sql.DataSource;
 
@@ -37,13 +36,10 @@ public class EpoxyStockLevel extends EpoxyTransaction {
         super(tables, dataSource, dbType);
     }
 
-    public void run(SecondaryTxnContext secondaryTxnContext, Setup.Worker input) throws Exception {
+    public void run(SecondaryTxnContext secondaryTxnContext, StockLevel.Input input) throws Exception {
         int warehouseId = input.warehouseId();
-        int lowerDistrictId = input.lowerDistrictId();
-        int upperDistrictId = input.upperDistrictId();
-
-        int threshold = Routines.randomNumber(10, 20);
-        int d_id = Routines.randomNumber(lowerDistrictId, upperDistrictId);
+        int threshold = input.threshold();
+        int d_id = input.districtId();
 
         int o_id = getOrderId(secondaryTxnContext, warehouseId, d_id);
         getStockCount(secondaryTxnContext, warehouseId, threshold, d_id, o_id);

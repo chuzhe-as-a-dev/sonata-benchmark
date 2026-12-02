@@ -17,6 +17,7 @@ import java.util.Map;
 
 
 @RestController
+@cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE)
 @RequestMapping("/epoxy/mysql")
 public class EpoxyMysqlController {
     private final EpoxySecondaryService secondaryService;

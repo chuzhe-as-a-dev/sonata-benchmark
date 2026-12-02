@@ -5,7 +5,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-public record RunResult(String warning, double totalRunTimeInSec, Map<String, Entry> entries) {
+public record RunResult(String warning, double totalRunTimeInSec, Map<String, Entry> entries,
+        ThroughputTimeline throughputTimeline) {
     public record Entry(String summary, int totalOps, LatencyInUs latency) {
         static public Entry make(Collection<Long> unsortedLatenciesInNs, Duration measure, String label) {
             List<Long> sortedInUs = unsortedLatenciesInNs.stream().map(i -> i / 1000).sorted().toList();
@@ -34,5 +35,10 @@ public record RunResult(String warning, double totalRunTimeInSec, Map<String, En
     }
 
     public record LatencyInUs(long avg, long p50, long p90, long p99, long max) {
+    }
+
+    public record ThroughputTimeline(double intervalInSec, List<Double> success,
+            List<Double> retryableFailure, List<Double> expectedFailure,
+            List<Double> indeterminateOutcome, List<Double> overall) {
     }
 }

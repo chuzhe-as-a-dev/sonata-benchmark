@@ -18,12 +18,13 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
-@Component
 public class ScalarTxnTemplate extends OutboundService {
 
+    private final DbType coordinatorType;
     protected final TwoPhaseCommitTransactionManager manager;
 
-    public ScalarTxnTemplate(@Qualifier("pgScalar2pcManager") TwoPhaseCommitTransactionManager manager) {
+    protected ScalarTxnTemplate(DbType coordinatorType, TwoPhaseCommitTransactionManager manager) {
+        this.coordinatorType = coordinatorType;
         this.manager = manager;
     }
 
@@ -35,12 +36,13 @@ public class ScalarTxnTemplate extends OutboundService {
             transaction = manager.start();
 
             while (callback.hasNext()) {
-                DbType type = callback.doNext(transaction.getId());
+                DbType type = callback.nextDb();
                 dbTouched.add(type);
+                callback.doNext(transaction.getId());
             }
 
             // Prepare the transaction
-            if (!dbTouched.contains(DbType.PG)) {
+            if (!dbTouched.contains(coordinatorType)) {
                 try {
                     transaction.prepare();
                 } catch (TransactionException e) {
@@ -55,7 +57,7 @@ public class ScalarTxnTemplate extends OutboundService {
             // validate(). Currently, you need to call it when you use the Consensus Commit transaction
             // manager and EXTRA_READ serializable strategy in SERIALIZABLE isolation level. In other
             // cases, validate() does nothing.
-            if (!dbTouched.contains(DbType.PG)) {
+            if (!dbTouched.contains(coordinatorType)) {
                 try {
                     transaction.validate();
                 } catch (TransactionException e) {
@@ -69,7 +71,7 @@ public class ScalarTxnTemplate extends OutboundService {
             // Commit the transaction. If any of services succeed in committing the transaction, you can
             // consider the transaction as committed.
             boolean coordinatorCommitted = false;
-            if (!dbTouched.contains(DbType.PG)) {
+            if (!dbTouched.contains(coordinatorType)) {
                 try {
                     transaction.commit();
                     coordinatorCommitted = true;
@@ -81,14 +83,20 @@ public class ScalarTxnTemplate extends OutboundService {
                 throw new ScalarDbCommitFailureException();
             }
 
-        } catch (ScalarDbUserAbortException | ScalarDbPrepareFailureException | ScalarDbValidateFailureException e) {
-            if (!dbTouched.contains(DbType.PG)) {
+        } catch (ScalarDbUserAbortException e) {
+            if (!dbTouched.contains(coordinatorType)) {
+                transaction.rollback();
+            }
+            rollbackEndpoints(dbTouched, transaction.getId());
+            throw new GlobalTransactionRollbackException(e.outcome(), e);
+        } catch (ScalarDbPrepareFailureException | ScalarDbValidateFailureException e) {
+            if (!dbTouched.contains(coordinatorType)) {
                 transaction.rollback();
             }
             rollbackEndpoints(dbTouched, transaction.getId());
             throw new GlobalTransactionRollbackException(e);
         } catch (ScalarDbCommitFailureException e) {
-            if (!dbTouched.contains(DbType.PG)) {
+            if (!dbTouched.contains(coordinatorType)) {
                 transaction.rollback();
             }
             rollbackEndpoints(dbTouched, transaction.getId());
@@ -167,6 +175,26 @@ public class ScalarTxnTemplate extends OutboundService {
     public interface Callback {
         boolean hasNext();
 
-        DbType doNext(String txnId) throws ScalarDbUserAbortException;
+        DbType nextDb();
+
+        void doNext(String txnId) throws ScalarDbUserAbortException;
+    }
+
+    @Component
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(
+            cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE)
+    public static final class Mysql extends ScalarTxnTemplate {
+        public Mysql(@Qualifier("mysqlScalar2pcManager") TwoPhaseCommitTransactionManager manager) {
+            super(DbType.MySQL, manager);
+        }
+    }
+
+    @Component
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(
+            cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
+    public static final class Pg extends ScalarTxnTemplate {
+        public Pg(@Qualifier("pgScalar2pcManager") TwoPhaseCommitTransactionManager manager) {
+            super(DbType.PG, manager);
+        }
     }
 }

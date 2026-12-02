@@ -63,7 +63,7 @@ public abstract class Loader {
     }
 
     final public void init(int whCount, boolean clearHistories) throws Exception {
-        preInit();
+        createSchema();
 
         for (int wId = 1; wId <= whCount; wId++) {
             ddl.item(wId).forEach((stmt) -> jdbcClient.sql(stmt).update());
@@ -120,7 +120,7 @@ public abstract class Loader {
         System.gc();
     }
 
-    protected void preInit() {
+    public void createSchema() {
     }
 
     final protected void initItems(int whCount) {
@@ -466,6 +466,7 @@ public abstract class Loader {
     }
 
     @Component
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE)
     public static class MysqlOrdinary extends Loader {
 
         public MysqlOrdinary(@Qualifier("mysqlTxManager") PlatformTransactionManager transactionManager,
@@ -481,6 +482,7 @@ public abstract class Loader {
     }
 
     @Component
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE)
     public static class MysqlEpoxy extends Loader {
 
         public MysqlEpoxy(@Qualifier("mysqlTxManager") PlatformTransactionManager transactionManager,
@@ -496,6 +498,7 @@ public abstract class Loader {
     }
 
     @Component
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
     public static class PgOrdinary extends Loader {
 
         public PgOrdinary(@Qualifier("pgTxManager") PlatformTransactionManager transactionManager,
@@ -504,13 +507,14 @@ public abstract class Loader {
         }
 
         @Override
-        protected void preInit() {
+        public void createSchema() {
             jdbcClient.sql(PgDdl.SCHEMA_DDL).update();
         }
 
     }
 
     @Component
+    @cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
     public static class PgEpoxy extends Loader {
 
         public PgEpoxy(@Qualifier("pgTxManager") PlatformTransactionManager transactionManager,
@@ -519,7 +523,7 @@ public abstract class Loader {
         }
 
         @Override
-        protected void preInit() {
+        public void createSchema() {
             jdbcClient.sql(((PgEpoxyDdl) ddl).schema()).update();
         }
 

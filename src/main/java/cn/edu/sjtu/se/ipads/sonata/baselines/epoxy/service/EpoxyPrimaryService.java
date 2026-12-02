@@ -9,6 +9,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import javax.sql.DataSource;
 
 @Service
+@cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
 public class EpoxyPrimaryService extends EpoxySecondaryService {
 
     public static final long GC_INTERVAL_MS = 1000;

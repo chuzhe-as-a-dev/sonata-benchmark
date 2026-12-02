@@ -19,10 +19,10 @@ public class TpccUtil {
     };
 
     // for non-uniform random
-    public static final int CUSTOMER_LASTNAME_IN_LOAD = 250;
-    public static final int CUSTOMER_LASTNAME_IN_RUN = 150;
-    public static final int CUSTOMER_ID = 987;
-    public static final int ORDER_LINE_ITEM_ID = 5987;
+    public static final int CUSTOMER_LASTNAME_IN_LOAD = 157;
+    public static final int CUSTOMER_LASTNAME_IN_RUN = 223;
+    public static final int CUSTOMER_ID = 259;
+    public static final int ORDER_LINE_ITEM_ID = 7911;
 
     /**
      * Returns a customer ID by scanning Customer table using secondary index.

@@ -1,0 +1,13 @@
+.git
+dependency/seata
+.idea
+.vscode
+sonata.log
+dumps
+runtime
+sessionStore
+scripts/eval/.venv
+src/main/resources/application.yml
+src/main/resources/scalar-mysql.properties
+src/main/resources/scalar-pg.properties
+target

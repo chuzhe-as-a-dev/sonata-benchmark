@@ -8,7 +8,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.District;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Stock;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.NewOrder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 
@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.NewOrder.Item;
+import static cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.NewOrder.Item;
 
 @Slf4j
 public class EpoxyNewOrder extends EpoxyTransaction {
@@ -58,13 +58,11 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         super(tables, dataSource, dbType);
     }
 
-    public NewOrder.PrologueResult prologue(SecondaryTxnContext secondaryTxnContext, NewOrder.Context context) {
-        var warehouseId = context.warehouseId();
-        var districtId = context.districtId();
-        var customerId = context.customerId();
-        var numItems = context.numItems();
-        var allLocal = context.allLocal();
-        var partitionLocalItems = context.partitionLocalItems();
+    public NewOrder.PrologueResult prologue(SecondaryTxnContext secondaryTxnContext,
+            NewOrder.PrologueInput input) {
+        var warehouseId = input.warehouseId();
+        var districtId = input.districtId();
+        var customerId = input.customerId();
 
         getCustomer(secondaryTxnContext, warehouseId, districtId, customerId);
         getWarehouse(secondaryTxnContext, warehouseId);
@@ -73,21 +71,21 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         int d_next_o_id = district.d_next_o_id();
 
         updateDistrict(secondaryTxnContext, district);
-        insertOrder(secondaryTxnContext, warehouseId, districtId, customerId, numItems, allLocal, d_next_o_id);
+        insertOrder(secondaryTxnContext, warehouseId, districtId, customerId, input.numItems(), input.allLocal(),
+                d_next_o_id);
         insertNewOrder(secondaryTxnContext, warehouseId, districtId, d_next_o_id);
 
         // Handle partition-local items
         var orderLines = handlePartitionItems(secondaryTxnContext, warehouseId, districtId, d_next_o_id,
-                partitionLocalItems);
+                input.partitionLocalItems());
 
         return new NewOrder.PrologueResult(d_next_o_id, orderLines);
     }
 
-    public void epilogue(SecondaryTxnContext secondaryTxnContext, NewOrder.Context context,
-            List<OrderLine> orderLines) {
-        var warehouseId = context.warehouseId();
+    public void epilogue(SecondaryTxnContext secondaryTxnContext, NewOrder.EpilogueInput input) {
+        var warehouseId = input.warehouseId();
 
-        for (OrderLine orderLine : orderLines) {
+        for (OrderLine orderLine : input.orderLines()) {
             int result = secondaryTxnContext.upsert(dbType, tables.orderLine(warehouseId),
                     orderLine.ol_w_id() + "|" + orderLine.ol_d_id() + "|" + orderLine.ol_o_id() + "|" +
                     orderLine.ol_number(), orderLine.ol_w_id(), orderLine.ol_d_id(), orderLine.ol_o_id(),
@@ -154,7 +152,8 @@ public class EpoxyNewOrder extends EpoxyTransaction {
         orderLines.add(new OrderLine(o_id, d_id, w_id, ol_number, ol_i_id, ol_supply_w_id, ol_quantity, null, ol_amount,
                 ol_dist_info));
 
-        return new Stock(s.s_i_id(), s.s_w_id(), s.s_order_cnt(), s.s_remote_cnt() + remoteIncr, newQuantity, s.s_ytd(),
+        return new Stock(s.s_i_id(), s.s_w_id(), s.s_order_cnt() + 1, s.s_remote_cnt() + remoteIncr, newQuantity,
+                s.s_ytd() + ol_quantity,
                 s.s_data(), s.s_dist_01(), s.s_dist_02(), s.s_dist_03(), s.s_dist_04(), s.s_dist_05(), s.s_dist_06(),
                 s.s_dist_07(), s.s_dist_08(), s.s_dist_09(), s.s_dist_10());
     }

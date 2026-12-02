@@ -7,8 +7,8 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Customer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Order;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.OrderLine;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Constants;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.Routines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.Delivery;
 import lombok.extern.slf4j.Slf4j;
 
 import javax.sql.DataSource;
@@ -62,8 +62,9 @@ public class EpoxyDelivery extends EpoxyTransaction {
         super(tables, dataSource, dbType);
     }
 
-    public void run(SecondaryTxnContext secondaryTxnContext, int warehouseId) throws Exception {
-        int o_carrier_id = Routines.randomNumber(1, 10);
+    public void run(SecondaryTxnContext secondaryTxnContext, Delivery.Input input) throws Exception {
+        int warehouseId = input.warehouseId();
+        int o_carrier_id = input.carrierId();
 
         for (int d_id = 1; d_id <= Constants.DIST_PER_WH; d_id++) {
             Integer no_o_id = getOrderId(secondaryTxnContext, warehouseId, d_id);

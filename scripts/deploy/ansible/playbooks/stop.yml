@@ -1,0 +1,13 @@
+---
+- name: Stop Sonata cluster containers
+  hosts: all
+  vars:
+    seconds_left: "{{ deadline - (now().timestamp() | int) }}"
+  tasks:
+    - name: Set the deadline
+      ansible.builtin.import_tasks: tasks/deadline.yml
+
+    - name: Stop this node's Compose project
+      ansible.builtin.command:
+        cmd: docker compose down --timeout {{ seconds_left }}
+        chdir: "{{ sonata_deploy_dir }}"

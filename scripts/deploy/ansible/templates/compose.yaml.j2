@@ -1,0 +1,111 @@
+name: sonata
+
+x-sonata-service: &sonata-service
+  image: sonata-server:cluster
+  network_mode: host
+  volumes:
+    - ./config/application.yml:/app/config/application.yml:ro
+    - ./config/scalar-mysql.properties:/app/config/scalar-mysql.properties:ro
+    - ./config/scalar-pg.properties:/app/config/scalar-pg.properties:ro
+    - {{ sonata_volume_root }}/dumps:/app/dumps
+  environment:
+    JAVA_TOOL_OPTIONS: {{ sonata_java_tool_options }}
+    SPRING_CONFIG_LOCATION: file:/app/config/application.yml
+
+services:
+  load-generator:
+    <<: *sonata-service
+    container_name: sonata-load-generator
+
+  mysql-service:
+    <<: *sonata-service
+    container_name: sonata-mysql-service
+
+  postgres-service:
+    <<: *sonata-service
+    container_name: sonata-pg-service
+
+  seata:
+    image: sonata-seata:cluster
+    container_name: sonata-seata
+    network_mode: host
+    environment:
+      SEATA_IP: {{ seata_tc_host }}
+      SEATA_PORT: {{ seata_port }}
+      JAVA_TOOL_OPTIONS: -Xms{{ seata_jvm_xms }} -Xmx{{ seata_jvm_xmx }}
+      LOGGING_LEVEL_ORG_APACHE_SEATA: {{ seata_log_level }}
+      # The TC otherwise waits 13 seconds at shutdown for clients to fail over to another TC, which this cluster lacks
+      SEATA_TRANSPORT_SHUTDOWN_WAIT: 0
+    volumes:
+      - {{ sonata_volume_root }}/seata-data:/seata-server/sessionStore
+      - {{ sonata_volume_root }}/seata-logs:/root/logs/seata
+
+  mysql-db:
+    image: {{ mysql_image }}
+    container_name: sonata-mysql
+    network_mode: host
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    command:
+      - --port={{ mysql_port }}
+      - --max-connections={{ mysql_max_connections }}
+      - --innodb-lock-wait-timeout={{ db_lock_wait_timeout_s }}
+      - --lock-wait-timeout={{ db_lock_wait_timeout_s }}
+      - --innodb-use-native-aio={{ mysql_innodb_use_native_aio }}
+      - --innodb-buffer-pool-size={{ mysql_innodb_buffer_pool_size }}
+      - --innodb-redo-log-capacity={{ mysql_innodb_redo_log_capacity }}
+      - --innodb-buffer-pool-dump-at-shutdown=OFF
+      - --innodb-buffer-pool-load-at-startup=OFF
+    volumes:
+      - {{ sonata_volume_root }}/mysql:/var/lib/mysql
+      - ./init/mysql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD, mysqladmin, ping, --host=127.0.0.1, --port={{ mysql_port }}, --user=root]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+      start_interval: 1s
+
+  postgres-db:
+    image: {{ postgres_image }}
+    container_name: sonata-postgres
+    network_mode: host
+    shm_size: {{ postgres_shm_size }}
+    environment:
+      POSTGRES_USER: sonata
+      POSTGRES_DB: sonata
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command:
+      - -c
+      - port={{ pg_port }}
+      - -c
+      - max_connections={{ postgres_max_connections }}
+      - -c
+      - lock_timeout={{ db_lock_wait_timeout_s }}s
+      - -c
+      - deadlock_timeout={{ postgres_deadlock_timeout }}
+      - -c
+      - max_prepared_transactions={{ postgres_max_prepared_transactions }}
+      - -c
+      - max_locks_per_transaction={{ postgres_max_locks_per_transaction }}
+      - -c
+      - max_pred_locks_per_transaction={{ postgres_max_pred_locks_per_transaction }}
+      - -c
+      - shared_buffers={{ postgres_shared_buffers }}
+      - -c
+      - effective_cache_size={{ postgres_effective_cache_size }}
+      - -c
+      - wal_buffers={{ postgres_wal_buffers }}
+      - -c
+      - max_wal_size={{ postgres_max_wal_size }}
+    volumes:
+      - {{ sonata_volume_root }}/postgres:/var/lib/postgresql/data
+      - ./init/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, sonata, -d, sonata, -p, "{{ pg_port }}"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+      start_interval: 1s

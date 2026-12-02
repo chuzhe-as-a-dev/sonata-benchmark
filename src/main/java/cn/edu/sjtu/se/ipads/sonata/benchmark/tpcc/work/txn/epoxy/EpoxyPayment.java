@@ -7,7 +7,7 @@ import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Customer;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.District;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.dtos.Warehouse;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.util.table.Tables;
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.Payment;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.Payment;
 
 import javax.sql.DataSource;
 import java.sql.Timestamp;
@@ -33,53 +33,42 @@ public class EpoxyPayment extends EpoxyTransaction {
         customerFinder = new EpoxyCustomerFinder(tables, dataSource);
     }
 
-    public Payment.Context prologue(SecondaryTxnContext secondaryTxnContext, Payment.Context context) {
-        int warehouseId = context.warehouseId;
-        int districtId = context.districtId;
-        float paymentAmount = context.paymentAmount;
+    public Payment.PrologueResult prologue(SecondaryTxnContext secondaryTxnContext, Payment.PrologueInput input) {
+        int warehouseId = input.warehouseId();
+        int districtId = input.districtId();
+        float paymentAmount = input.paymentAmount();
 
         Warehouse warehouse = getWarehouse(secondaryTxnContext, warehouseId);
-        context.warehouseName = warehouse.w_name();
         updateWarehouse(secondaryTxnContext, warehouse, paymentAmount);
 
         District district = getDistrict(secondaryTxnContext, warehouseId, districtId);
-        context.districtName = district.d_name();
         updateDistrict(secondaryTxnContext, district, paymentAmount);
 
-        return context;
+        Payment.CustomerHandlingResult customerHandlingResult = input.partitionLocalCustomer()
+                ? handleCustomer(secondaryTxnContext, Payment.makeCustomerHandlingInput(input))
+                : null;
+        return new Payment.PrologueResult(warehouse.w_name(), district.d_name(), customerHandlingResult);
     }
 
-    public Payment.Context handleCustomer(SecondaryTxnContext secondaryTxnContext,
-            Payment.Context context) {
-        int warehouseId = context.warehouseId;
-        int districtId = context.districtId;
-        float paymentAmount = context.paymentAmount;
-        int customerDistrictId = context.customerDistrictId;
-        int customerWarehouseId = context.customerWarehouseId;
-
-        context.customerId = handleCustomer(secondaryTxnContext, customerWarehouseId, customerDistrictId, paymentAmount,
-                warehouseId, districtId);
-
-        return context;
+    public Payment.CustomerHandlingResult handleCustomer(SecondaryTxnContext secondaryTxnContext,
+            Payment.CustomerHandlingInput input) {
+        int customerId = handleCustomer(secondaryTxnContext, input.customerWarehouseId(),
+                input.customerDistrictId(), input.paymentAmount(), input.paymentWarehouseId(),
+                input.paymentDistrictId(), input.customer());
+        return new Payment.CustomerHandlingResult(customerId);
     }
 
-    public void epilogue(SecondaryTxnContext secondaryTxnContext, Payment.Context context) {
-        int warehouseId = context.warehouseId;
-        int districtId = context.districtId;
-        float paymentAmount = context.paymentAmount;
-        String warehouseName = context.warehouseName;
-        String districtName = context.districtName;
-        int customerDistrictId = context.customerDistrictId;
-        int customerWarehouseId = context.customerWarehouseId;
-        int customerId = context.customerId;
-
-        insertHistory(secondaryTxnContext, warehouseId, districtId, customerDistrictId, customerWarehouseId,
-                paymentAmount, warehouseName, districtName, customerId);
+    public void epilogue(SecondaryTxnContext secondaryTxnContext, Payment.EpilogueInput input) {
+        insertHistory(secondaryTxnContext, input.warehouseId(), input.districtId(), input.customerDistrictId(),
+                input.customerWarehouseId(), input.paymentAmount(), input.warehouseName(), input.districtName(),
+                input.customerId());
     }
 
     private int handleCustomer(SecondaryTxnContext secondaryTxnContext, int customerWarehouseId, int customerDistrictId,
-            float paymentAmount, int paymentWarehouseId, int paymentDistrictId) {
-        Customer customer = customerFinder.getCustomer(secondaryTxnContext, customerDistrictId, customerWarehouseId);
+            float paymentAmount, int paymentWarehouseId, int paymentDistrictId,
+            cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.CustomerSelector selector) {
+        Customer customer = customerFinder.getCustomer(secondaryTxnContext, customerDistrictId, customerWarehouseId,
+                selector);
 
         if (customer.c_credit().equals("BC")) {
             // bad credit

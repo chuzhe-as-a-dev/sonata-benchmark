@@ -2,6 +2,7 @@ package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.TpccUtil;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.*;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.OrderStatus;
 import com.scalar.db.api.DistributedTransaction;
 import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.Result;
@@ -19,20 +20,20 @@ public class ScalarOrderStatus extends ScalarTransaction {
         super(twoPhaseCommitTransactionManager, distributedTransactionManager);
     }
 
-    public boolean run(int warehouseId) throws TransactionException {
+    public boolean run(OrderStatus.Input input) throws TransactionException {
         return runLocally(transaction -> {
-            int districtId = TpccUtil.randomInt(1, Warehouse.DISTRICTS);
-            boolean byLastName = TpccUtil.randomInt(1, 100) <= 60;
+            int warehouseId = input.warehouseId();
+            int districtId = input.districtId();
             int customerId;
-            if (byLastName) {
-                String lastName = TpccUtil.getNonUniformRandomLastNameForRun();
+            if (input.customer().lastName() != null) {
+                String lastName = input.customer().lastName();
                 if (useTableIndex) {
                     customerId = TpccUtil.getCustomerIdByTableIndex(transaction, warehouseId, districtId, lastName);
                 } else {
                     customerId = TpccUtil.getCustomerIdBySecondaryIndex(transaction, warehouseId, districtId, lastName);
                 }
             } else {
-                customerId = TpccUtil.getCustomerId();
+                customerId = input.customer().id();
             }
 
             // Get customer

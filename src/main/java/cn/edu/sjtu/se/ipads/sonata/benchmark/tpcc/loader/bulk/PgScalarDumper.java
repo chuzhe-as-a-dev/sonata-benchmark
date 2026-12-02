@@ -1,6 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.bulk;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.CommandRunner;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.DatabaseEndpoint;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -14,6 +15,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
+@cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
 public class PgScalarDumper implements Dumper {
 
     private final String DbName = "sonata";
@@ -38,7 +40,9 @@ public class PgScalarDumper implements Dumper {
         command.add("--user=" + dataSourceProperties.getUsername());
         command.add("--dbname=" + DbName);
         command.add("--schema=" + SchemaName);
-        command.add("--host=localhost");
+        DatabaseEndpoint endpoint = DatabaseEndpoint.from(dataSourceProperties, 5432);
+        command.add("--host=" + endpoint.host());
+        command.add("--port=" + endpoint.port());
         command.add("--file=" + dumpFile(warehouses));
 
         Map<String, String> env = Map.of("PGPASSWORD", dataSourceProperties.getPassword());

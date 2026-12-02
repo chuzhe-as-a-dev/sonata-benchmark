@@ -1,38 +1,61 @@
 spring.application.name: "Sonata Server"
+spring.threads.virtual.enabled: true
+# Capacity values target benchmark concurrency 1000; see scripts/deploy/README.md for sizing constraints.
 server:
-  port: 4778 # not keyed as 'server.port' as ansible playbook cannot recognize that name
+  port: 4778
+  tomcat:
+    max-connections: 3000
 
 sonata:
-  datasource: # Assume Hikari in use
+  roles: [LOAD_GENERATOR, MYSQL_SERVICE, PG_SERVICE]
+  membership:
+    mysql-service: {host: localhost}
+    pg-service: {host: localhost}
+  http:
+    max-connections: 1500
+  timeout-margin: 0.1
+  retry-delay: 1s
+  scalar:
+    mysql-config: classpath:scalar-mysql.properties
+    pg-config: classpath:scalar-pg.properties
+    tpcc-schema: classpath:scalar-tpcc-schema.json
+  datasource:
     mysql:
       url: jdbc:mysql://localhost:3306/sonata
       username: sonata
       password: sonata
-      hikari:
-        maximum-pool-size: 200
-        max-lifetime: 300000
+      hikari:  # the baselines without Seata XA
+        maximum-pool-size: 1500
+        minimum-idle: 1500
         data-source-properties:
           rewriteBatchedStatements: true
+          useLocalSessionState: true
+      xa-hikari:  # Seata XA branches
+        maximum-pool-size: 1500
+        minimum-idle: 1500
+        data-source-properties:
+          rewriteBatchedStatements: true
+          useLocalSessionState: true
     pg:
       url: jdbc:postgresql://localhost:5432/sonata
       username: sonata
       password: sonata
       hikari:
-        maximum-pool-size: 200
+        maximum-pool-size: 1500
+        minimum-idle: 1500
         data-source-properties:
           reWriteBatchedInserts: true
-  benchmark:
-    aggregate-service-host: localhost
-    dbHosts: [localhost]
-    mysql-service-host: localhost
-    pg-service-host: localhost
+      xa-hikari:
+        maximum-pool-size: 1500
+        minimum-idle: 1500
+        data-source-properties:
+          reWriteBatchedInserts: true
   epoxy:
     read-only-optimized: true
     colocating-one-pg-branch: true
 
 logging:
   level:
-#    org.springframework.jdbc.core: debug # To show SQLs
     com.zaxxer.hikari.pool.ProxyConnection: error
     com.scalar.db.transaction.consensuscommit.RecoveryHandler: error
     com.scalar.db.transaction.consensuscommit.ParallelExecutor: error
@@ -44,8 +67,12 @@ seata:
   data-source-proxy-mode: XA
   enable-auto-data-source-proxy: false
   sonata:
+    enable-global-serializability: true
     dummy-table: sonata_dummy
     dummy-table-size: 1000000
+  client:
+    tm:
+      default-global-transaction-timeout: 300000
   tx-service-group: default-group
   service:
     vgroup-mapping.default-group: default-tc

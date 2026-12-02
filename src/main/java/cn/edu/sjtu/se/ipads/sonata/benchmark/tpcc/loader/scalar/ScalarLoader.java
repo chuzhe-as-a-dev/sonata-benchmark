@@ -1,6 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar;
 
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.*;
+import cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.util.concurrent.Uninterruptibles;
 import com.scalar.db.api.DistributedTransaction;
@@ -9,12 +10,17 @@ import com.scalar.db.exception.transaction.TransactionException;
 import com.scalar.db.schemaloader.SchemaLoader;
 import com.scalar.db.schemaloader.SchemaLoaderException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Component;
 
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import static cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE;
+import static cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE;
 
 @Slf4j
 public class ScalarLoader {
@@ -247,4 +253,21 @@ public class ScalarLoader {
         }
     }
 
+    @Component
+    @ConditionalOnSonataRole(MYSQL_SERVICE)
+    public static class Mysql extends ScalarLoader {
+        public Mysql(@Qualifier("mysqlScalarManager") DistributedTransactionManager manager,
+                @Qualifier("mysqlScalarProps") Properties dbProps, Path tpccSchemaPath) {
+            super(manager, dbProps, tpccSchemaPath);
+        }
+    }
+
+    @Component
+    @ConditionalOnSonataRole(PG_SERVICE)
+    public static class Pg extends ScalarLoader {
+        public Pg(@Qualifier("pgScalarManager") DistributedTransactionManager manager,
+                @Qualifier("pgScalarProps") Properties dbProps, Path tpccSchemaPath) {
+            super(manager, dbProps, tpccSchemaPath);
+        }
+    }
 }

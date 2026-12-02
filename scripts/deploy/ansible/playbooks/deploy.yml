@@ -1,0 +1,92 @@
+---
+- name: Deploy Sonata cluster containers
+  hosts: all
+  vars:
+    seconds_left: "{{ deadline - (now().timestamp() | int) }}"
+  tasks:
+    - name: Set the deadline
+      ansible.builtin.import_tasks: tasks/deadline.yml
+
+    - name: Group the selected components by start order
+      ansible.builtin.set_fact:
+        database_components: "{{ components | intersect(['mysql-db', 'postgres-db']) }}"
+        sonata_components: "{{ components | intersect(['load-generator', 'mysql-service', 'postgres-service']) }}"
+        sonata_roles: >-
+          {{
+            (['LOAD_GENERATOR'] if 'load-generator' in components else [])
+            + (['MYSQL_SERVICE'] if 'mysql-service' in components else [])
+            + (['PG_SERVICE'] if 'postgres-service' in components else [])
+          }}
+        images: >-
+          {{
+            ([sonata_image] if components | intersect(['load-generator', 'mysql-service', 'postgres-service']) else [])
+            + ([seata_image] if 'seata' in components else [])
+          }}
+      vars:
+        artifacts: "{{ playbook_dir }}/../../.artifacts/"
+        sonata_image:
+          name: sonata-server:cluster
+          archive: "{{ artifacts }}sonata-server.tar.gz"
+          digest: "{{ lookup('ansible.builtin.file', artifacts + 'sonata-server.tar.gz.digest') }}"
+        seata_image:
+          name: sonata-seata:cluster
+          archive: "{{ artifacts }}sonata-seata.tar.gz"
+          digest: "{{ lookup('ansible.builtin.file', artifacts + 'sonata-seata.tar.gz.digest') }}"
+
+    # One script does what would otherwise take a round trip to the node per step, and reports the images to load
+    - name: Write the configuration, start the databases and apply their schemas
+      ansible.builtin.shell:
+        cmd: "{{ lookup('ansible.builtin.template', templates + 'provision.sh.j2') }}"
+      vars:
+        templates: "{{ playbook_dir }}/../templates/"
+        sources: "{{ playbook_dir }}/../../"
+        provisioned_files:
+          - dest: compose.yaml
+            content: "{{ lookup('ansible.builtin.template', templates + 'compose.yaml.j2') }}"
+          - dest: config/application.yml
+            content: "{{ lookup('ansible.builtin.template', templates + 'application.yml.j2') }}"
+          - dest: config/scalar-mysql.properties
+            content: "{{ lookup('ansible.builtin.template', templates + 'scalar-mysql.properties.j2') }}"
+          - dest: config/scalar-pg.properties
+            content: "{{ lookup('ansible.builtin.template', templates + 'scalar-pg.properties.j2') }}"
+          - dest: init/mysql/00-users.sql
+            content: "{{ lookup('ansible.builtin.file', sources + 'init/mysql/00-users.sql') }}"
+          - dest: init/mysql/10-schema.sql
+            content: "{{ lookup('ansible.builtin.file', sources + '../mysql_init.sql') }}"
+          - dest: init/postgres/10-schema.sql
+            content: "{{ lookup('ansible.builtin.file', sources + '../pg_init.sql') }}"
+        unselected_components: >-
+          {{ ['mysql-db', 'postgres-db', 'seata', 'mysql-service', 'postgres-service', 'load-generator']
+             | difference(components) }}
+      register: provisioned
+      timeout: "{{ seconds_left }}"
+
+    - name: Load the stale images
+      ansible.builtin.include_tasks: tasks/load-image.yml
+      vars:
+        image: "{{ item.name }}"
+        image_archive: "{{ item.archive }}"
+        staged_archive: "/tmp/{{ ansible_facts.user_id }}-{{ item.archive | basename }}"
+      loop: "{{ images }}"
+      when: "'stale ' + item.name in provisioned.stdout_lines"
+
+    - name: Start Seata and wait for its port
+      ansible.builtin.shell:
+        cmd: >-
+          docker compose up -d --wait --wait-timeout {{ seconds_left }} seata
+          && until (echo >/dev/tcp/127.0.0.1/{{ seata_port }}) 2>/dev/null; do sleep 0.2; done
+        chdir: "{{ sonata_deploy_dir }}"
+        executable: /bin/bash
+      when: "'seata' in components"
+      timeout: "{{ seconds_left }}"
+
+    - name: Start the selected Sonata components and wait for their port
+      ansible.builtin.shell:
+        cmd: >-
+          docker compose up -d --wait --wait-timeout {{ seconds_left }} --force-recreate
+          {{ sonata_components | join(' ') }}
+          && until (echo >/dev/tcp/127.0.0.1/{{ sonata_server_port }}) 2>/dev/null; do sleep 0.2; done
+        chdir: "{{ sonata_deploy_dir }}"
+        executable: /bin/bash
+      when: sonata_components | length > 0
+      timeout: "{{ seconds_left }}"

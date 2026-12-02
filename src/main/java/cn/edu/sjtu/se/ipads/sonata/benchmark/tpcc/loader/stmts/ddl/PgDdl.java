@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.List;
 
 @Component
+@cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
 public class PgDdl implements Ddl {
     //language=PostgreSQL
     static final public String SCHEMA_DDL = "create schema if not exists tpcc";

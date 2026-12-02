@@ -1,0 +1,15 @@
+scalar.db.storage=jdbc
+scalar.db.contact_points=jdbc:postgresql://{{ pg_db_host }}:{{ pg_port }}/sonata
+scalar.db.username=sonata
+scalar.db.password=
+scalar.db.jdbc.connection_pool.min_idle={{ scalar_main_pool_min_idle }}
+scalar.db.jdbc.connection_pool.max_idle={{ scalar_main_pool_max_idle }}
+scalar.db.jdbc.connection_pool.max_total={{ scalar_main_pool_size }}
+scalar.db.jdbc.table_metadata.connection_pool.min_idle={{ scalar_metadata_pool_min_idle }}
+scalar.db.jdbc.table_metadata.connection_pool.max_idle={{ scalar_metadata_pool_max_idle }}
+scalar.db.jdbc.table_metadata.connection_pool.max_total={{ scalar_metadata_pool_size }}
+scalar.db.jdbc.admin.connection_pool.min_idle={{ scalar_admin_pool_min_idle }}
+scalar.db.jdbc.admin.connection_pool.max_idle={{ scalar_admin_pool_max_idle }}
+scalar.db.jdbc.admin.connection_pool.max_total={{ scalar_admin_pool_size }}
+scalar.db.consensus_commit.isolation_level={{ scalar_isolation_level }}
+scalar.db.consensus_commit.serializable_strategy={{ scalar_serializable_strategy }}

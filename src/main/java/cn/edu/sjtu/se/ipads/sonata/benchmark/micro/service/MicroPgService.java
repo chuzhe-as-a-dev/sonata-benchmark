@@ -1,30 +1,29 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.micro.service;
 
-import cn.edu.sjtu.se.ipads.sonata.baselines.ticket.TicketRoutines;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.micro.dto.Row;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSourceUtils;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
-public class MicroPgService {
+@cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.PG_SERVICE)
+public class MicroPgService extends MicroServiceBase {
     private final JdbcClient jdbcClient;
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
-    private final TicketRoutines ticketRoutines;
 
     public MicroPgService(@Qualifier("pgSeataDataSource") DataSource dataSource) {
+        super(dataSource);
         this.jdbcClient = JdbcClient.create(dataSource);
         this.namedParameterJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-        this.ticketRoutines = new TicketRoutines(dataSource);
     }
 
     // for use in epoxy pg service for colocated branches. it needs to use a jdbc client created with non-seata pg data source.
@@ -50,6 +49,7 @@ public class MicroPgService {
         jdbcClient.sql("create schema if not exists micro").update();
 
         for (int i = 0; i < tables; i++) {
+            ticketRoutines.prepare(i);
 
             if (drop) {
                 jdbcClient.sql("drop table if exists micro.\"micro-" + i + "\"").update();
@@ -79,17 +79,15 @@ public class MicroPgService {
         }
     }
 
+    @Override
     public void doBranch(int tableId, List<Integer> readSet, List<Integer> writeSet) {
         doBranchImpl(tableId, readSet, writeSet, jdbcClient);
     }
 
-    @Transactional(value = "pgSeataTxManager", isolation = Isolation.SERIALIZABLE)
+    @Transactional(value = "pgSeataTxManager")
+    @Override
     public void doBranchTxn(int tableId, List<Integer> readSet, List<Integer> writeSet, Long ts) {
-        if (ts != null) {
-            ticketRoutines.takeTicket(tableId, ts);
-        }
-
-        doBranch(tableId, readSet, writeSet);
+        super.doBranchTxn(tableId, readSet, writeSet, ts);
     }
 
 }

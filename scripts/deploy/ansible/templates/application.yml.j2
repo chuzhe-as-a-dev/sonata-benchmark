@@ -1,0 +1,79 @@
+spring.application.name: "Sonata Server"
+spring.threads.virtual.enabled: true
+server:
+  port: {{ sonata_server_port }}
+  tomcat:
+    max-connections: {{ sonata_tomcat_max_connections }}
+
+sonata:
+  roles: {{ sonata_roles | to_json }}
+  membership:
+    mysql-service: {host: {{ mysql_service_host }}}
+    pg-service: {host: {{ pg_service_host }}}
+  http:
+    max-connections: {{ sonata_http_max_connections }}
+  timeout-margin: {{ timeout_margin }}
+  retry-delay: {{ sonata_retry_delay }}
+  scalar:
+    tpcc-schema: file:/app/config/scalar-tpcc-schema.json
+    mysql-config: file:/app/config/scalar-mysql.properties
+    pg-config: file:/app/config/scalar-pg.properties
+  datasource:
+    mysql:
+      url: jdbc:mysql://{{ mysql_db_host }}:{{ mysql_port }}/sonata
+      username: sonata
+      password: ""
+      hikari:
+        maximum-pool-size: {{ sonata_hikari_pool_size }}
+        minimum-idle: {{ sonata_hikari_min_idle }}
+        data-source-properties:
+          rewriteBatchedStatements: true
+          useLocalSessionState: true
+      xa-hikari:
+        maximum-pool-size: {{ sonata_hikari_pool_size }}
+        minimum-idle: {{ sonata_hikari_min_idle }}
+        data-source-properties:
+          rewriteBatchedStatements: true
+          useLocalSessionState: true
+    pg:
+      url: jdbc:postgresql://{{ pg_db_host }}:{{ pg_port }}/sonata
+      username: sonata
+      password: ""
+      hikari:
+        maximum-pool-size: {{ sonata_hikari_pool_size }}
+        minimum-idle: {{ sonata_hikari_min_idle }}
+        data-source-properties:
+          reWriteBatchedInserts: true
+      xa-hikari:
+        maximum-pool-size: {{ sonata_hikari_pool_size }}
+        minimum-idle: {{ sonata_hikari_min_idle }}
+        data-source-properties:
+          reWriteBatchedInserts: true
+  epoxy:
+    read-only-optimized: {{ epoxy_read_only_optimized | bool | lower }}
+    colocating-one-pg-branch: {{ epoxy_colocating_one_pg_branch | bool | lower }}
+
+logging:
+  level:
+    com.zaxxer.hikari.pool.ProxyConnection: error
+    com.scalar.db.transaction.consensuscommit.RecoveryHandler: error
+    com.scalar.db.transaction.consensuscommit.ParallelExecutor: error
+    com.scalar.db.transaction.consensuscommit.CommitHandler: error
+    org.apache.seata: warn
+    root: info
+
+seata:
+  data-source-proxy-mode: XA
+  enable-auto-data-source-proxy: false
+  sonata:
+    enable-global-serializability: {{ sonata_enable_global_serializability | bool | lower }}
+    dummy-table: sonata_dummy
+    dummy-table-size: {{ sonata_dummy_table_size }}
+  client:
+    tm:
+      default-global-transaction-timeout: {{ seata_global_transaction_timeout_ms }}
+  tx-service-group: default-group
+  service:
+    vgroup-mapping.default-group: default-tc
+    grouplist:
+      default-tc: {{ seata_tc_host }}:{{ seata_port }}

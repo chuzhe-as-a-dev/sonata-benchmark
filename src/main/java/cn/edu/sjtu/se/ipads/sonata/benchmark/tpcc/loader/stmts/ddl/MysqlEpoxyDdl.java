@@ -8,6 +8,7 @@ import java.util.List;
 
 // Due to multi versioning, and MySQL requires either restrict or cascade on update/write, we have to drop all foreign keys.
 @Component
+@cn.edu.sjtu.se.ipads.sonata.role.ConditionalOnSonataRole(cn.edu.sjtu.se.ipads.sonata.role.SonataRole.MYSQL_SERVICE)
 public class MysqlEpoxyDdl implements Ddl {
     //language=MySQL
     static final public String WH_DDL = """

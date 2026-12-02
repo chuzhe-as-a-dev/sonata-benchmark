@@ -37,6 +37,17 @@ build/
 dumps/*.sql
 
 sonata.log
+scripts/deploy/.artifacts/
+# Legacy location from before deployment scripts moved under scripts/.
+deploy/.artifacts/
+
+# Local runtime state
+runtime/seata/*
+!runtime/seata/.gitkeep
 
 # Python
 __pycache__/
+
+# Machine-specific deployment inventory and runtime configuration
+scripts/deploy/ansible/inventories/inventory.yml
+scripts/deploy/ansible/inventories/group_vars/all.yml

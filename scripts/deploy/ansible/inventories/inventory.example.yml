@@ -1,0 +1,18 @@
+all:
+  vars:
+    ansible_user: <ssh-user>
+    mysql_db_host: node1.example.com
+    pg_db_host: node1.example.com
+    mysql_service_host: node2.example.com
+    pg_service_host: node3.example.com
+    seata_tc_host: node1.example.com
+
+  hosts:
+    node1:
+      components: [mysql-db, postgres-db, seata, load-generator]
+
+    node2:
+      components: [mysql-service]
+
+    node3:
+      components: [postgres-service]

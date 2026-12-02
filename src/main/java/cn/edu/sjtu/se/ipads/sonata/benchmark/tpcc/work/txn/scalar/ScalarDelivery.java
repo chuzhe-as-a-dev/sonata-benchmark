@@ -1,7 +1,7 @@
 package cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.scalar;
 
-import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.TpccUtil;
 import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.loader.scalar.table.*;
+import cn.edu.sjtu.se.ipads.sonata.benchmark.tpcc.work.txn.shared.Delivery;
 import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.Result;
 import com.scalar.db.api.TwoPhaseCommitTransactionManager;
@@ -18,9 +18,10 @@ public class ScalarDelivery extends ScalarTransaction {
         super(twoPhaseCommitTransactionManager, distributedTransactionManager);
     }
 
-    public boolean run(int warehouseId) throws TransactionException {
+    public boolean run(Delivery.Input input) throws TransactionException {
         return runLocally(transaction -> {
-            int carrierId = TpccUtil.randomInt(1, 10);
+            int warehouseId = input.warehouseId();
+            int carrierId = input.carrierId();
             Date deliveryDate = new Date();
 
             for (int districtId = 1; districtId <= Warehouse.DISTRICTS; districtId++) {

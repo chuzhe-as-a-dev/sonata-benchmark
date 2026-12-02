@@ -1,0 +1,4 @@
+[submodule "dependency/seata"]
+	path = dependency/seata
+	url = https://github.com/chuzhe-as-a-dev/seata-sonata.git
+	branch = sonata-2.6

@@ -15,7 +15,4 @@ public class Transaction {
         this.jdbcClient = JdbcClient.create(dataSource);
         this.jdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
     }
-
-
-    public enum TxnType {NO, PAY, OS, DEL, SL}
 }
