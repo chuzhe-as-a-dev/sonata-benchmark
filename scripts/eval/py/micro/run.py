@@ -27,6 +27,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--execute", action="store_true", help="send requests; default is a dry run")
     parser.add_argument("--base-url", default="http://localhost:4778", help="Sonata server base URL")
+    parser.add_argument("--snapshot", help="before every run, restart the cluster from this snapshot")
     common.add_params(parser, PARAMS)
     common.add_result_arguments(parser)
     args = parser.parse_args()
@@ -39,7 +40,7 @@ if __name__ == "__main__":
         "py.micro.run",
         args.base_url.rstrip("/") + "/micro/run",
         options,
-        None,
+        (lambda _: common.restart_cluster_from_snapshot(args.snapshot)) if args.snapshot else None,
         args.execute,
         args.exp_name,
         args.results_root,

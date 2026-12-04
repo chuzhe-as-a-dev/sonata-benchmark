@@ -20,9 +20,9 @@ public class HttpClientConfig {
                 // Each service has its own limit, so the total adds none
                 .setMaxConnTotal(Integer.MAX_VALUE)
                 .build();
-        // A request waits for a pooled connection and for its response without limit, unless its client sets one
+        // A zero timeout waits for a response without limit, but makes a lease fail unless the pool completes it at once
         var requests = RequestConfig.custom()
-                .setConnectionRequestTimeout(Timeout.INFINITE)
+                .setConnectionRequestTimeout(Timeout.ofDays(Long.MAX_VALUE))
                 .setResponseTimeout(Timeout.INFINITE)
                 .build();
         return HttpClients.custom()

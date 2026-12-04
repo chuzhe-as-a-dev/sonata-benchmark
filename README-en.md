@@ -213,6 +213,7 @@ For actual performance experiments, size the connection pools according to concu
 #### Other
 
 Sonata is enabled by `seata.sonata.enable-global-serializability`, which the example configurations turn on.
+On PostgreSQL, every `seata.sonata.ssi-helper-batch-size` branches share one helper transaction, 50 by default.
 At startup, Sonata's helper cleanup records the Seata branches already prepared in the database, and once the TC finishes them all, rolls back the helper transactions left by the previous run.
 
 ### Database Tuning

@@ -147,12 +147,32 @@ ansible-playbook playbooks/snapshot-utils.yml --tags restore -e snapshot=<NAME>
 为了避免不必要的磁盘占用，停止集群前可在 MySQL 和 PostgreSQL 上分别执行 `scripts/deploy/mysql_shrink_logs.sql` 和 `scripts/deploy/pg_shrink_logs.sql`，去掉快照里与数据无关的几 GB 日志；`snapshot-utils.yml --tags shrink-logs` 会在集群上执行这两个脚本。
 
 除了 `save` 和 `restore`，它还支持 `list`、`clear-data` 和 `shrink-logs` 三个 tag，目前用于 `py.tpcc.prepare_snapshots` 脚本。
-该脚本为每个数据集类别和 warehouse 数准备一个名为 `tpcc-<jdbc|epoxy|scalar>-<warehouse 数>` 的快照，已存在的快照会跳过。
+
+`py.tpcc.run` 和 `py.micro.run` 的 `--snapshot NAME` 在每个 run 之前依次停止集群、恢复快照并重新部署，使每个 run 都从同一个快照开始。
+注意，一次调用只能指定一个快照，因此跨数据集类别的 sweep（例如同时扫 `GLOBAL_TXN` 和 `EPOXY`）需按类别分开调用，或使用同时包含各类别数据集的快照。
+
+### TPC-C 的快照
+
+`py.tpcc.prepare_snapshots` 脚本为每个数据集类别和 warehouse 数准备一个名为 `tpcc-<jdbc|epoxy|scalar>-<warehouse 数>` 的快照，已存在的快照会跳过。
 它会删除集群现有的数据，结束后集群处于停止状态：
 
 ```shell
 uv run python -m py.tpcc.prepare_snapshots --execute --categories jdbc epoxy scalar --warehouse-counts 2 4 10 40
 ```
 
-`py.tpcc.run` 的 `--snapshot NAME` 在每个 run 之前依次停止集群、恢复快照并重新部署，使每个 run 都从同一个快照开始。
-注意，一次调用只能指定一个快照，因此跨数据集类别的 sweep（例如同时扫 `GLOBAL_TXN` 和 `EPOXY`）需按类别分开调用，或使用同时包含各类别数据集的快照。
+### Micro 的快照
+
+Micro 的快照要手动准备，因为刚加载完的表不能直接作为起点。
+PostgreSQL 上刚加载的表每页都是满的，更新做不成 HOT，会在主键索引页上产生大量 serializable 冲突，开 Sonata 时尤其明显。
+表要在负载下膨胀并被 autovacuum 处理过几轮才会稳定，在此之前 run 的结果波动很大、不稳定。
+
+准备步骤如下，快照按 `micro-<类别>-<表大小>-<表数>` 命名，表数取要测的最大 branch 数：
+
+1. 用 `stop.yml`、`snapshot-utils.yml --tags clear-data` 和 `deploy.yml` 从空数据启动集群，部署时开启 Sonata，使 dummy 表一起进入稳态。
+2. 用 `py.micro.prep` 加载数据。
+3. 以 `GLOBAL_TXN` (sonata enabled) 和等于表数的 branch 数连续运行 `py.micro.run`，期间不要再执行 `py.micro.prep`。
+   一直跑到 PostgreSQL 上各表的页数不再增长、更新几乎全部是 HOT 更新为止。
+4. 在各节点上用 `docker compose stop` 停掉 Sonata 服务，确认 `pg_prepared_xacts` 和 MySQL 的 `xa recover` 都为空，再在 PostgreSQL 上执行一次 `VACUUM`。
+5. 依次执行 `snapshot-utils.yml --tags shrink-logs`、`stop.yml` 和 `snapshot-utils.yml --tags save -e snapshot=<NAME>`。
+
+以 8 张 100 万行的表为例，并发 100 下约需 2 小时，稳定时各表约为刚加载时的 1.7 倍。

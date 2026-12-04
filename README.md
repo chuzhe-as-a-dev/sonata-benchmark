@@ -212,6 +212,7 @@ ScalarDB 另外创建 main、metadata 和 admin 三组 JDBC 连接池，分别�
 #### 其他
 
 Sonata 由 `seata.sonata.enable-global-serializability` 控制是否启用，示例配置默认启用。
+PostgreSQL 上每 `seata.sonata.ssi-helper-batch-size` 个分支共用一个 helper 事务，默认 50。
 Sonata 的 helper 清理在启动时记录数据库中已 prepared 的 Seata 分支，等 TC 全部完成它们后，再回滚上一次运行残留的 helper 事务。
 
 ### 数据库调优

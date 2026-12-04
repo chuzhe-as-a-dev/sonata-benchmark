@@ -36,6 +36,7 @@ scalar_serializable_strategy: EXTRA_READ
 
 sonata_enable_global_serializability: true
 sonata_dummy_table_size: 1000000
+sonata_ssi_helper_batch_size: 50
 epoxy_read_only_optimized: true
 epoxy_colocating_one_pg_branch: true
 

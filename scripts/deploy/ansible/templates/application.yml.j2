@@ -69,6 +69,7 @@ seata:
     enable-global-serializability: {{ sonata_enable_global_serializability | bool | lower }}
     dummy-table: sonata_dummy
     dummy-table-size: {{ sonata_dummy_table_size }}
+    ssi-helper-batch-size: {{ sonata_ssi_helper_batch_size }}
   client:
     tm:
       default-global-transaction-timeout: {{ seata_global_transaction_timeout_ms }}
