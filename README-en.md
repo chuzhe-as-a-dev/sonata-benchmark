@@ -34,7 +34,7 @@ The repository's `.java-version` makes jenv select Java 25 automatically.
 
 ### Seata 2.6.0
 
-Sonata uses the `2.6.0-SNAPSHOT` client and server (Seata TC) from the `dependency/seata` submodule, which include fixes for XA timeout and rollback issues.
+Sonata uses the `2.6.0-SONATA-SNAPSHOT` client and server (Seata TC) from the `dependency/seata` submodule, which include fixes for XA timeout and rollback issues.
 Initialize the submodule, then use the shared script to build incrementally and install into the local Maven repository, while also building the Seata distribution:
 
 ```shell
@@ -46,10 +46,10 @@ Run the following commands in the Sonata repository root to extract the distribu
 
 ```shell
 SEATA_RUNTIME_DIR="$PWD/runtime/seata"
-SEATA_DIR="$SEATA_RUNTIME_DIR/apache-seata-2.6.0-SNAPSHOT-incubating-bin"
+SEATA_DIR="$SEATA_RUNTIME_DIR/apache-seata-2.6.0-SONATA-SNAPSHOT-incubating-bin"
 mkdir -p "$SEATA_RUNTIME_DIR/sessionStore"
 rm -rf "$SEATA_DIR"
-tar -xzf dependency/seata/distribution/target/apache-seata-2.6.0-SNAPSHOT-incubating-bin.tar.gz -C "$SEATA_RUNTIME_DIR"
+tar -xzf dependency/seata/distribution/target/apache-seata-2.6.0-SONATA-SNAPSHOT-incubating-bin.tar.gz -C "$SEATA_RUNTIME_DIR"
 ```
 
 ### MySQL
@@ -285,7 +285,7 @@ For multi-machine cluster deployment in environments without `sudo` but with roo
 
 ## TODOs
 
-`2.6.0-SNAPSHOT` has the following open items, which are not being changed for now; if the corresponding failures are observed later, use these notes to locate them:
+The Seata of the submodule has the following open items, which are not being changed for now; if the corresponding failures are observed later, use these notes to locate them:
 
 - MySQL closed-connection detection currently accepts SQLState `08003` and `S1009`, but `S1009` can also indicate other argument errors.
   If an XA rollback error is misclassified as a closed connection, narrow the check based on the actual exception structure instead of ignoring all `S1009` errors.

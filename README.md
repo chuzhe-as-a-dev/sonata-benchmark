@@ -34,7 +34,7 @@ jenv add /usr/lib/jvm/java-25-openjdk-amd64
 
 ### Seata 2.6.0
 
-Sonata 使用 `dependency/seata` 子模块中的 `2.6.0-SNAPSHOT` 客户端和服务端（Seata TC），其中包含 XA 超时和回滚问题的修复。
+Sonata 使用 `dependency/seata` 子模块中的 `2.6.0-SONATA-SNAPSHOT` 客户端和服务端（Seata TC），其中包含 XA 超时和回滚问题的修复。
 初始化子模块，并通过统一脚本增量编译、安装到本地 Maven 仓库，同时构建 Seata 发行包：
 
 ```shell
@@ -46,10 +46,10 @@ git submodule update --init dependency/seata
 
 ```shell
 SEATA_RUNTIME_DIR="$PWD/runtime/seata"
-SEATA_DIR="$SEATA_RUNTIME_DIR/apache-seata-2.6.0-SNAPSHOT-incubating-bin"
+SEATA_DIR="$SEATA_RUNTIME_DIR/apache-seata-2.6.0-SONATA-SNAPSHOT-incubating-bin"
 mkdir -p "$SEATA_RUNTIME_DIR/sessionStore"
 rm -rf "$SEATA_DIR"
-tar -xzf dependency/seata/distribution/target/apache-seata-2.6.0-SNAPSHOT-incubating-bin.tar.gz -C "$SEATA_RUNTIME_DIR"
+tar -xzf dependency/seata/distribution/target/apache-seata-2.6.0-SONATA-SNAPSHOT-incubating-bin.tar.gz -C "$SEATA_RUNTIME_DIR"
 ```
 
 ### MySQL
@@ -284,7 +284,7 @@ Benchmark 的准备、参数和执行方式见 [`scripts/eval/README.md`](script
 
 ## TODOs
 
-`2.6.0-SNAPSHOT` 还有以下待处理项，暂不修改；若以后观察到对应故障，再据此定位：
+子模块中的 Seata 还有以下待处理项，暂不修改；若以后观察到对应故障，再据此定位：
 
 - MySQL 连接关闭判断目前接受 SQLState `08003` 和 `S1009`，但 `S1009` 也可能表示其他参数错误。
   若出现 XA 回滚错误被误判为连接已关闭的情况，应根据实际异常结构收窄判断范围，不能直接忽略所有 `S1009` 错误。
